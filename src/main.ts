@@ -1,10 +1,47 @@
+import 'dotenv/config'; // must load first: app.module reads process.env when imported
 import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module.js';
+
+function requireEnv(name: string) {
+  if (!process.env[name]) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+}
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
-  await app.listen(process.env.PORT ?? 3000);
+  requireEnv('DATABASE_URL');
+
+  const app = await NestFactory.create(AppModule);
+
+  // Behind a reverse proxy / load balancer (Render, Railway, Nginx...), trust it so
+  // secure cookies and client IPs work correctly.
+  if (process.env.TRUST_PROXY === 'true') {
+    (app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set(
+      'trust proxy',
+      1,
+    );
+  }
+
+  const origins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: origins.length ? origins : false, credentials: true });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  app.enableShutdownHooks();
+
+  const port = Number(process.env.PORT ?? 3000);
+  await app.listen(port || 3000, '0.0.0.0');
+  new Logger('Bootstrap').log(`Listening on port ${port}`);
 }
+
 await bootstrap();

@@ -21,12 +21,30 @@ enum TableStatus {
 // ----------------------------------------------------
 
 model Admin {
-  admin_id        Int    @id @default(autoincrement())
-  name            String @db.VarChar(50)
-  email           String @unique @db.VarChar(50)
-  hashed_password String @db.VarChar(255)
+  admin_id        Int       @id @default(autoincrement())
+  name            String    @db.VarChar(50)
+  email           String    @unique @db.VarChar(50)
+  hashed_password String    @db.VarChar(255)
+  sessions        Session[]
 
   @@map("ADMIN")
+}
+
+// Server-side login sessions (cookie holds only an opaque token; the DB holds the session).
+model Session {
+  session_id     String   @id @db.VarChar(255)
+  admin_id       Int
+  created_at     DateTime @db.Timestamptz(3)
+  expires_at     DateTime @db.Timestamptz(3)
+  last_active_at DateTime @db.Timestamptz(3)
+  mfa            String?  @db.VarChar(20)
+  metadata       Json?
+
+  admin Admin @relation(fields: [admin_id], references: [admin_id], onDelete: Cascade)
+
+  @@index([admin_id])
+  @@index([expires_at])
+  @@map("SESSIONS")
 }
 
 model Customer {
