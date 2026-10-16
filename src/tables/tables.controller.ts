@@ -1,4 +1,5 @@
-
+import { Public } from '@nestjs/authentication';
+import { AvailabilityQueryDto } from './dto/availability-query.dto.js';
 import {
   Body,
   Controller,
@@ -8,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { TablesService } from './tables.service.js';
 import { TableStatus } from '@prisma/client';
@@ -16,6 +18,11 @@ import { TableStatus } from '@prisma/client';
 export class TablesController {
   constructor(private readonly tablesService: TablesService) {}
 
+  @Public()
+  @Get('availability')
+  availability(@Query() q: AvailabilityQueryDto) {
+    return this.tablesService.availability(q.date, q.time);
+   }
   @Post()
   create(
     @Body()

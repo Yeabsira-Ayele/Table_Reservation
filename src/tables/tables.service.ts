@@ -1,4 +1,5 @@
 
+
 import {
   BadRequestException,
   Injectable,
@@ -35,6 +36,36 @@ export class TablesService {
         seating_capacity: data.seating_capacity,
         status: data.status ?? TableStatus.available,
       },
+    });
+  }
+
+  // Public: which tables can be booked at this date and start time.
+  // Returns only yes/no and start times, never who booked.
+  async availability(date: string, time: string) {
+    const [tables, booked] = await Promise.all([
+      this.prisma.table.findMany({ orderBy: { table_id: 'asc' } }),
+      this.prisma.reservation.findMany({
+        where: { reservation_date: new Date(`${date}T00:00:00.000Z`) },
+        select: { table_id: true, reservation_time: true },
+      }),
+    ]);
+
+    const timesByTable = new Map<number, string[]>();
+    for (const r of booked) {
+      const hhmm = r.reservation_time.toISOString().slice(11, 16);
+      timesByTable.set(r.table_id, [...(timesByTable.get(r.table_id) ?? []), hhmm]);
+    }
+
+    return tables.map((t) => {
+      const times = (timesByTable.get(t.table_id) ?? []).sort();
+      return {
+        table_id: t.table_id,
+        name: t.name,
+        seating_capacity: t.seating_capacity,
+        status: t.status,
+        booked_times: times,
+        available: t.status === 'available' && !times.includes(time),
+      };
     });
   }
 
