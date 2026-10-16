@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --background: #faf6f0;
+  --card: #ffffff;
+  --foreground: #2a211b;
+  --muted-foreground: #7a6c60;
+  --border: #eadfd2;
+  --primary: #b4452a;
+  --primary-foreground: #ffffff;
+  --success: #2f7d4f;
+  --danger: #b3261e;
+  --soft: #f4ece1;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17120f;
+    --card: #221b16;
+    --foreground: #f3eae0;
+    --muted-foreground: #a99a8b;
+    --border: #3a2f27;
+    --primary: #e0694a;
+    --primary-foreground: #1a0f0a;
+    --success: #6cc58d;
+    --danger: #ff8a80;
+    --soft: #2c231c;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-soft: var(--soft);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
