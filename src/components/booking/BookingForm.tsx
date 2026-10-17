@@ -80,6 +80,11 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
           ...(f.special_requests.trim() && { special_requests: f.special_requests.trim() }),
         }),
       });
+      // Next.js keeps this page alive in the background, so clear it for the next booking.
+      setF({ first_name: "", last_name: "", phone_number: "", email: "", special_requests: "" });
+      setErrors({});
+      setTableId(null);
+      reload(); // the table you just booked should now show as unavailable
       router.push(`/confirmation?${new URLSearchParams({ ref: String(saved.reservation_id), date: range.date, time: range.from, table: saved.table.name })}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -89,6 +94,7 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
       } else {
         setFormError(err instanceof Error ? err.message : "Could not book the table. Try again.");
       }
+    } finally {
       setSubmitting(false);
     }
   }

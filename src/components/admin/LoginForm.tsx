@@ -14,21 +14,23 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      await api("/auth/sign-in", { method: "POST", body: JSON.stringify({ email, password }) });
-      router.push("/admin");
-    } catch (err) {
-      setError(
-        err instanceof ApiError && err.status === 401
-          ? "Wrong email or password"
-          : err instanceof Error ? err.message : "Could not sign in. Try again.",
-      );
-      setBusy(false);
-    }
+  e.preventDefault();
+  setError("");
+  setBusy(true);
+  try {
+    await api("/auth/sign-in", { method: "POST", body: JSON.stringify({ email, password }) });
+    setPassword("");
+    router.push("/admin");
+  } catch (err) {
+    setError(
+      err instanceof ApiError && err.status === 401
+        ? "Wrong email or password"
+        : err instanceof Error ? err.message : "Could not sign in. Try again.",
+    );
+  } finally {
+    setBusy(false);
   }
+}
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
