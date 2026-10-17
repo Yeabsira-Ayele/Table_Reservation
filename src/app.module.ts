@@ -12,7 +12,6 @@ const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .map((o) => o.trim())
   .filter(Boolean);
 
-// Browser on a different site than the API -> cookie must be SameSite=None (needs HTTPS).
 const crossSite = process.env.COOKIE_SAMESITE === 'none';
 @Module({
   imports: [

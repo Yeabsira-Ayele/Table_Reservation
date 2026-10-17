@@ -4,7 +4,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
-  Post,
+  Post, Delete,
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { ReservationsService } from './reservations.service.js';
@@ -31,4 +31,6 @@ export class ReservationsController {
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.reservationsService.findOne(id);
   }
+
+  
 }

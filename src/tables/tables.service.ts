@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TableStatus } from '@prisma/client';
+import {
+  TimeRange,
+  dbTimeToHHmm,
+  rangesOverlap,
+} from '../reservations/time-range.js';
 
 @Injectable()
 export class TablesService {
@@ -39,32 +44,47 @@ export class TablesService {
     });
   }
 
-  // Public: which tables can be booked at this date and start time.
-  // Returns only yes/no and start times, never who booked.
-  async availability(date: string, time: string) {
+  // Public: which tables are free for the whole requested time range.
+  // Returns only yes/no and booked time ranges, never who booked.
+  async availability(date: string, startTime: string, endTime: string) {
+    if (endTime <= startTime) {
+      throw new BadRequestException('end_time must be after start_time');
+    }
+    const requested = { start: startTime, end: endTime };
+
     const [tables, booked] = await Promise.all([
       this.prisma.table.findMany({ orderBy: { table_id: 'asc' } }),
       this.prisma.reservation.findMany({
         where: { reservation_date: new Date(`${date}T00:00:00.000Z`) },
-        select: { table_id: true, reservation_time: true },
+        select: { table_id: true, start_time: true, end_time: true },
       }),
     ]);
 
-    const timesByTable = new Map<number, string[]>();
+    const rangesByTable = new Map<number, TimeRange[]>();
     for (const r of booked) {
-      const hhmm = r.reservation_time.toISOString().slice(11, 16);
-      timesByTable.set(r.table_id, [...(timesByTable.get(r.table_id) ?? []), hhmm]);
+      const range = {
+        start: dbTimeToHHmm(r.start_time),
+        end: dbTimeToHHmm(r.end_time),
+      };
+      rangesByTable.set(r.table_id, [
+        ...(rangesByTable.get(r.table_id) ?? []),
+        range,
+      ]);
     }
 
     return tables.map((t) => {
-      const times = (timesByTable.get(t.table_id) ?? []).sort();
+      const ranges = (rangesByTable.get(t.table_id) ?? []).sort((a, b) =>
+        a.start.localeCompare(b.start),
+      );
       return {
         table_id: t.table_id,
         name: t.name,
         seating_capacity: t.seating_capacity,
         status: t.status,
-        booked_times: times,
-        available: t.status === 'available' && !times.includes(time),
+        booked_ranges: ranges,
+        available:
+          t.status === TableStatus.available &&
+          !ranges.some((r) => rangesOverlap(r, requested)),
       };
     });
   }

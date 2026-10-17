@@ -7,18 +7,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// ----------------------------------------------------
-// Enums
-// ----------------------------------------------------
 
 enum TableStatus {
   available
   unavailable
 }
 
-// ----------------------------------------------------
-// Models
-// ----------------------------------------------------
 
 model Admin {
   admin_id        Int       @id @default(autoincrement())
@@ -73,17 +67,15 @@ model Reservation {
   customer_id      Int
   table_id         Int
   reservation_date DateTime @db.Date
-  reservation_time DateTime @db.Time()
+  start_time       DateTime @db.Time()
+  end_time         DateTime @db.Time()
   special_requests String?  @db.Text
   created_at       DateTime @default(now()) @db.Timestamp()
 
   customer Customer @relation(fields: [customer_id], references: [customer_id])
   table    Table    @relation(fields: [table_id], references: [table_id])
 
-  // Prevents double booking: one table cannot have two reservations at the same date and time
-  @@unique([table_id, reservation_date, reservation_time])
-  @@index([reservation_date])
+  @@index([table_id, reservation_date])
   @@index([customer_id])
-
   @@map("RESERVATIONS")
 }

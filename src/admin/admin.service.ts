@@ -58,7 +58,7 @@ export class AdminService {
     return this.prisma.reservation.findMany({
       orderBy: [
         { reservation_date: 'desc' },
-        { reservation_time: 'desc' },
+        { start_time: 'desc' },
       ],
       include: {
         customer: {

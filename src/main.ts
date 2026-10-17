@@ -27,7 +27,11 @@ async function bootstrap() {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-  app.enableCors({ origin: origins.length ? origins : false, credentials: true });
+  app.enableCors({
+    origin: origins.length ? origins : false,
+    credentials: true,
+    exposedHeaders: ['Retry-After'], // lets the browser read it on 429 responses
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({

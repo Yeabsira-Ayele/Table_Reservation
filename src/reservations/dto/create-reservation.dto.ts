@@ -4,6 +4,8 @@ import {
   IsEmail, IsInt, IsOptional, IsString, Length, Matches, MaxLength,
 } from 'class-validator';
 
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export class CreateReservationDto {
   @IsString() @Length(1, 50)
   first_name: string;
@@ -23,8 +25,11 @@ export class CreateReservationDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'reservation_date must be YYYY-MM-DD' })
   reservation_date: string;
 
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'reservation_time must be HH:mm' })
-  reservation_time: string;
+  @Matches(TIME_REGEX, { message: 'start_time must be HH:mm' })
+  start_time: string;
+
+  @Matches(TIME_REGEX, { message: 'end_time must be HH:mm' })
+  end_time: string;
 
   @IsOptional() @IsString() @MaxLength(500)
   special_requests?: string;

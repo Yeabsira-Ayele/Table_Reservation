@@ -21,8 +21,9 @@ export class TablesController {
   @Public()
   @Get('availability')
   availability(@Query() q: AvailabilityQueryDto) {
-    return this.tablesService.availability(q.date, q.time);
-   }
+    return this.tablesService.availability(q.date, q.start_time, q.end_time);
+  }
+
   @Post()
   create(
     @Body()
