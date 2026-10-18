@@ -19,10 +19,12 @@ export class LoginRateLimiter {
   readonly windowMs =
     toPositiveInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MINUTES, 10) * 60_000;
 
+  // The clock. Tests replace it to control time. It must stay a property and not a
+  // constructor parameter, because NestJS would try to inject a constructor parameter.
+  now: () => number = Date.now;
+
   private readonly attempts = new Map<string, number[]>();
   private lastSweep = 0;
-
-  constructor(private readonly now: () => number = Date.now) {}
 
   // Records one attempt against every key, or rejects without recording if any
   // key is already at the limit (rejected attempts don't extend the lockout).

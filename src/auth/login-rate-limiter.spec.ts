@@ -4,7 +4,8 @@ const MIN = 60_000;
 
 function build() {
   let now = 1_000_000;
-  const limiter = new LoginRateLimiter(() => now);
+  const limiter = new LoginRateLimiter();
+  limiter.now = () => now;
   return { limiter, advance: (ms: number) => (now += ms) };
 }
 
