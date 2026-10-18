@@ -1,118 +1,129 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Saffron Table: Restaurant Table Reservation
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A web app where guests book a table for a time range and the restaurant's admin manages tables and reservations. Two guests can never hold the same table at overlapping times.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Repository layout
 
-## Description
+The project lives in two branches. Each branch is a complete, separate project at its root.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Branch | Contains | Stack | Deployed on |
+|---|---|---|---|
+| `backend` | REST API, database schema and migrations | NestJS 12, Prisma 6, PostgreSQL | Render (Node service) |
+| `frontend` | Guest booking site and admin screens | Next.js 16, React 19, Tailwind CSS 4 | Vercel |
 
-## Project setup
+Run the commands below from the root of the branch you are working on.
+
+## Features
+
+**Guests (no account needed)**
+- Choose a date and a time range (11:00 to 23:00, 30-minute steps, at least 1 hour), with quick picks for lunch, afternoon and dinner.
+- See which tables are free for the whole range, with seat counts.
+- Book with name, phone, optional email and special requests, then get a confirmation page.
+
+**Admin (sign-in required)**
+- Overview of today's bookings and totals.
+- Full reservation list with customer and table details.
+- Add, edit and delete tables.
+
+## How double booking is prevented
+
+A table cannot be reserved twice for overlapping times. This is checked three times, so a stale screen or two simultaneous requests cannot slip through:
+
+1. **Fresh check in the browser.** Right before saving, the booking form asks the server for availability again.
+2. **Check in the API.** `POST /reservations` looks for an overlapping booking inside a database transaction and answers `409` if it finds one.
+3. **Database constraint.** An exclusion constraint on the reservations table rejects overlaps even if two requests arrive at the same moment.
+
+Ranges are half-open, so a booking that ends at 19:00 does not block one that starts at 19:00.
+
+## Security
+
+- Admin sessions use an HTTP-only cookie stored in the database (14 days maximum, 3 days idle).
+- Admin sign-in is limited to 5 attempts per 10 minutes, counted per IP address and per email. The sixth attempt gets `429` with a `Retry-After` header, and the login form shows a countdown.
+- All API routes require a session except the public ones listed below.
+- Input is validated and unknown fields are rejected.
+
+## API overview
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `GET /health` | public | Liveness and database check |
+| `GET /tables/availability?date=&start_time=&end_time=` | public | Tables with `available` and `booked_ranges` |
+| `POST /reservations` | public | Create a booking (`409` on overlap) |
+| `POST /auth/sign-in` | public | Admin sign-in (`429` after too many attempts) |
+| `GET /auth/me` | admin | Current admin |
+| `POST /auth/sign-out` | admin | End the session |
+| `GET /admin/dashboard` | admin | Totals for the overview |
+| `GET /admin/reservations` | admin | Reservations with customer and table |
+| `GET /admin/tables` | admin | Tables for the management page |
+| `POST /tables`, `PATCH /tables/:id`, `DELETE /tables/:id` | admin | Manage tables |
+
+## Run it locally
+
+You need Node.js 22 or newer and a PostgreSQL database.
+
+### Backend (`backend` branch)
 
 ```bash
-$ npm install
+npm ci
+cp .env.example .env        # then fill in DATABASE_URL and the values below
+npx prisma generate
+npx prisma migrate deploy
+npm run seed                # creates the first admin (see the note below)
+npm run start:dev           # http://localhost:3000
 ```
 
-## Compile and run the project
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `CORS_ORIGINS` | Frontend address, comma separated, with no trailing slash |
+| `COOKIE_SECURE` | Set to `false` only for local development over plain HTTP |
+| `COOKIE_SAMESITE` | `none` if the frontend and API are on different domains, otherwise `lax` |
+| `TRUST_PROXY` | `true` behind a proxy or load balancer (needed for correct client IPs) |
+| `LOGIN_RATE_LIMIT_MAX`, `LOGIN_RATE_LIMIT_WINDOW_MINUTES` | Optional. Defaults are 5 and 10 |
+
+The seed script reads its admin email and password from `prisma/seed.mjs`. Set your own before seeding any shared or live database, and never keep a real password in the repository.
+
+### Frontend (`frontend` branch)
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm ci
+echo NEXT_PUBLIC_API_URL=http://localhost:3000 > .env
+npm run dev -- -p 3001      # http://localhost:3001
 ```
 
-## Run tests
+`NEXT_PUBLIC_API_URL` is baked in at build time, so redeploy after changing it. Add the frontend address (for example `http://localhost:3001`) to `CORS_ORIGINS` on the backend.
+
+## Tests
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm test                    # backend: unit tests with Vitest
+npm run lint                # frontend: ESLint
 ```
 
-## Deployment
+## Deploy
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+**Backend on Render (Node service)**
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Setting | Value |
+|---|---|
+| Branch | `backend` |
+| Build command | `npm ci --include=dev && npm run build:render` |
+| Start command | `npm run start:render` |
+| Health check path | `/health` |
+| Environment | `DATABASE_URL`, `NODE_ENV=production`, `NODE_VERSION=22`, `CORS_ORIGINS`, `TRUST_PROXY=true`, `COOKIE_SAMESITE` |
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+The start command applies pending database migrations and then starts the API. A `Dockerfile` is also included for hosts that run containers.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+**Frontend on Vercel**
 
-## Observability
+Set the production branch to `frontend` and add `NEXT_PUBLIC_API_URL` set to your Render address for Production and Preview. Use the stable branch address in the backend's `CORS_ORIGINS`, because every deployment also gets its own one-off address.
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+## Project notes
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. Create a free account at [observe.nestjs.com](https://observe.nestjs.com), add an application, and paste the generated app key and secret into the `ObserveModule.forRoot()` call in `src/app.module.ts`.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- The restaurant's time zone is fixed at UTC+3. The frontend and backend both use this offset to decide whether a booking is in the past.
+- The login rate limiter keeps its counters in memory, so run the backend as a single instance. Counters reset on restart.
+- The backend architecture diagram is in `docs/` on the `backend` branch, and the frontend guide is in `docs/FRONTEND_GUIDE.md` on the `frontend` branch.
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Private project. All rights reserved.
