@@ -30,6 +30,22 @@ npx prisma migrate deploy
 npm run seed        # once; then CHANGE the admin password
 npm run start:prod
 ```
+### Deploy as a Node service on Render (no Docker)
+`render.yaml` in the repo root describes the service. Either create it with
+**New > Blueprint**, or make a **Web Service** by hand with runtime **Node** and:
+
+| Setting | Value |
+|---|---|
+| Build command | `npm ci --include=dev && npm run build:render` |
+| Start command | `npm run start:render` |
+| Health check path | `/health` |
+| Env vars | `DATABASE_URL`, `NODE_ENV=production`, `NODE_VERSION=22`, `CORS_ORIGINS`, `TRUST_PROXY=true`, `COOKIE_SAMESITE` |
+
+`start:render` applies pending migrations and then starts the API, so every
+deploy picks up new migrations. Run the seed once from your own machine, then
+change the admin password. Do not set `COOKIE_SECURE=false` in production.
+The login rate limiter keeps its counters in memory, so run a single instance.
+
 Or with Docker:
 ```bash
 docker build -t reservation-backend .

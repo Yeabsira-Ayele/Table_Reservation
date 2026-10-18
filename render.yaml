@@ -1,0 +1,27 @@
+# Render Blueprint: deploys the API as a plain Node service (no Docker).
+# Create it from the dashboard: New > Blueprint > pick this repo.
+# Or ignore this file and type the same build/start commands into a Web Service by hand.
+services:
+  - type: web
+    name: reservation-backend
+    runtime: node
+    plan: free # change to starter or higher if you do not want the service to sleep when idle
+    # --include=dev: the build needs the Nest CLI, TypeScript and Prisma, which are dev packages.
+    buildCommand: npm ci --include=dev && npm run build:render
+    # Applies new database migrations, then starts the API.
+    startCommand: npm run start:render
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      # Asked for when you create the Blueprint, never stored in this file:
+      - key: DATABASE_URL # your Render Postgres connection string
+        sync: false
+      - key: CORS_ORIGINS # your frontend address, exact, no trailing slash
+        sync: false
+      - key: COOKIE_SAMESITE # none if frontend and API are on different domains, lax if same site
+        sync: false
