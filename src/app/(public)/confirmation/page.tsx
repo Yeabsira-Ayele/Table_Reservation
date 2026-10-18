@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
-import { fmtDate, t12 } from "@/lib/time";
+import { fmtDate, rangeLabel } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Booking confirmed" };
 
@@ -23,9 +23,9 @@ export default function ConfirmationPage({ searchParams }: { searchParams: Param
 async function Details({ searchParams }: { searchParams: Params }) {
   const p = await searchParams;
   const get = (k: string) => (typeof p[k] === "string" ? (p[k] as string).slice(0, 40) : "");
-  const [ref, date, time, table] = [get("ref"), get("date"), get("time"), get("table")];
+  const [ref, date, from, to, table] = [get("ref"), get("date"), get("from"), get("to"), get("table")];
 
-  if (!ref || !date || !time || !table) {
+  if (!ref || !date || !from || !to || !table) {
     return (
       <Card className="mt-6">
         <StateMessage title="No booking to show" description="Make a reservation and your confirmation will appear here.">
@@ -43,7 +43,7 @@ async function Details({ searchParams }: { searchParams: Params }) {
       <dl className="mx-auto my-6 grid max-w-xs grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-left">
         <dt className="text-muted-foreground">Reference</dt><dd className="font-medium">#{ref}</dd>
         <dt className="text-muted-foreground">Date</dt><dd>{fmtDate(date)}</dd>
-        <dt className="text-muted-foreground">Time</dt><dd>{t12(time)}</dd>
+        <dt className="text-muted-foreground">Time</dt><dd>{rangeLabel(from, to)}</dd>
         <dt className="text-muted-foreground">Table</dt><dd>{table}</dd>
       </dl>
       <Link href="/" className={buttonVariants({ size: "lg", full: true })}>Book another table</Link>

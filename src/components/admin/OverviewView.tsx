@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { useApi } from "@/hooks/use-api";
 import { toReservation, type ApiReservation } from "@/lib/adapters";
-import { t12, todayInRestaurant } from "@/lib/time";
+import { rangeLabel, todayInRestaurant } from "@/lib/time";
 import type { DashboardResponse } from "@/types/admin";
 import type { Reservation } from "@/types/reservation";
 import { StatCard } from "./StatCard";
@@ -38,7 +38,7 @@ export function OverviewView() {
 
 function Content({ stats, reservations }: { stats: DashboardResponse["data"]; reservations: Reservation[] }) {
   const today = todayInRestaurant(); // only runs in the browser, after the data has loaded
-  const todays = reservations.filter((r) => r.reservation_date === today).sort((a, b) => a.reservation_time.localeCompare(b.reservation_time));
+  const todays = reservations.filter((r) => r.reservation_date === today).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const upcoming = reservations.filter((r) => r.reservation_date > today).length;
 
   return (
@@ -60,7 +60,7 @@ function Content({ stats, reservations }: { stats: DashboardResponse["data"]; re
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3 last:border-0">
                 <div>
                   <p>
-                    <span className="font-semibold">{t12(r.reservation_time)}</span>
+                    <span className="font-semibold">{rangeLabel(r.start_time, r.end_time)}</span>
                     <span className="text-muted-foreground"> · </span>
                     {r.first_name} {r.last_name}
                   </p>

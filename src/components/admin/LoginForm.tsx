@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api"
@@ -12,6 +12,25 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // After too many attempts the server answers 429. Lock the button until it says to retry.
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    if (!lockedUntil) return;
+    const id = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n >= lockedUntil) {
+        setLockedUntil(null);
+        setError("");
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const secondsLeft = lockedUntil ? Math.max(0, Math.ceil((lockedUntil - now) / 1000)) : 0;
+  const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   async function onSubmit(e: React.FormEvent) {
   e.preventDefault();
@@ -22,11 +41,18 @@ export function LoginForm() {
     setPassword("");
     router.push("/admin");
   } catch (err) {
-    setError(
-      err instanceof ApiError && err.status === 401
-        ? "Wrong email or password"
-        : err instanceof Error ? err.message : "Could not sign in. Try again.",
-    );
+    if (err instanceof ApiError && err.status === 429) {
+      const start = Date.now();
+      setNow(start);
+      setLockedUntil(start + (err.retryAfter ?? 600) * 1000); // server limit is 5 per 10 minutes
+      setError("Too many sign-in attempts. Please wait before trying again.");
+    } else {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Wrong email or password"
+          : err instanceof Error ? err.message : "Could not sign in. Try again.",
+      );
+    }
   } finally {
     setBusy(false);
   }
@@ -41,7 +67,9 @@ export function LoginForm() {
         <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <Button type="submit" size="lg" full disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+      <Button type="submit" size="lg" full disabled={busy || secondsLeft > 0}>
+        {busy ? "Signing in…" : secondsLeft > 0 ? `Try again in ${clock}` : "Sign in"}
+      </Button>
     </form>
   );
 }

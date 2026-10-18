@@ -6,7 +6,7 @@ interface Props {
   name: string;
   seats: number;
   state: TableState;
-  detail?: string; // start times already booked that day
+  detail?: string; // booked time ranges
   selected: boolean;
   onSelect: () => void;
 }
@@ -32,7 +32,7 @@ export function TableCard({ name, seats, state, detail, selected, onSelect }: Pr
         {free ? "Available" : "Unavailable"}
       </span>
       <span className="mt-2 block text-sm text-muted-foreground">
-        {state === "booked" ? `Booked at ${detail}` : state === "offline" ? "Not in service" : `${seats} seats`}
+        {state === "booked" ? `Booked ${detail}` : state === "offline" ? "Not in service" : `${seats} seats`}
       </span>
     </button>
   );

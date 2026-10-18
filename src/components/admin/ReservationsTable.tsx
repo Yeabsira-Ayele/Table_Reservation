@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StateMessage } from "@/components/ui/state-message";
-import { fmtDate, t12 } from "@/lib/time";
+import { fmtDate, rangeLabel } from "@/lib/time";
 import type { Reservation } from "@/types/reservation";
 
 export function ReservationsTable({ reservations }: { reservations: Reservation[] }) {
@@ -13,7 +13,7 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
   const q = query.trim().toLowerCase();
   const rows = reservations
     .filter((r) => `${r.first_name} ${r.last_name} ${r.phone_number}`.toLowerCase().includes(q))
-    .sort((a, b) => (a.reservation_date + a.reservation_time).localeCompare(b.reservation_date + b.reservation_time));
+    .sort((a, b) => (a.reservation_date + a.start_time).localeCompare(b.reservation_date + b.start_time));
 
   return (
     <div className="space-y-4">
@@ -44,7 +44,7 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
                     <td className="whitespace-nowrap px-4 py-3">{fmtDate(r.reservation_date)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{t12(r.reservation_time)}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{rangeLabel(r.start_time, r.end_time)}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{r.first_name} {r.last_name}</td>
                     <td className="whitespace-nowrap px-4 py-3">{r.phone_number}</td>
                     <td className="whitespace-nowrap px-4 py-3">{r.table_name}</td>
@@ -67,7 +67,7 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
                     </div>
                     <Badge>{r.table_name}</Badge>
                   </div>
-                  <p className="mt-3 text-sm">{fmtDate(r.reservation_date)} · {t12(r.reservation_time)}</p>
+                  <p className="mt-3 text-sm">{fmtDate(r.reservation_date)} · {rangeLabel(r.start_time, r.end_time)}</p>
                   {r.special_requests && <p className="mt-1 text-sm text-muted-foreground">{r.special_requests}</p>}
                 </Card>
               </li>

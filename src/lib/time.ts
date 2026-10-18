@@ -26,6 +26,14 @@ export const rangeLabel = (from: string, to: string) => `${t12(from)} – ${t12(
 export const overlaps = (aFrom: string, aTo: string, bFrom: string, bTo: string) =>
   aFrom < bTo && bFrom < aTo;
 
+// Is a table free for the whole range? Mirrors the server rule (half-open ranges, so
+// back-to-back bookings are fine). The server stays the authority; this is a second look.
+export const isFreeFor = (
+  t: { status: string; booked_ranges: { start: string; end: string }[] },
+  from: string,
+  to: string,
+) => t.status === "available" && !t.booked_ranges.some((b) => overlaps(from, to, b.start, b.end));
+
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

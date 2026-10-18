@@ -3,9 +3,11 @@ const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  retryAfter?: number; // seconds, from the Retry-After header (sent with 429)
+  constructor(status: number, message: string, retryAfter?: number) {
     super(message);
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -29,7 +31,12 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 
   if (!res.ok) {
     const m = (data as { message?: string | string[] } | null)?.message;
-    throw new ApiError(res.status, (Array.isArray(m) ? m.join(", ") : m) ?? "Something went wrong");
+    const header = Number(res.headers.get("Retry-After"));
+    throw new ApiError(
+      res.status,
+      (Array.isArray(m) ? m.join(", ") : m) ?? "Something went wrong",
+      Number.isFinite(header) && header > 0 ? header : undefined,
+    );
   }
   return data as T;
 }

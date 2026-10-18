@@ -11,5 +11,5 @@ export interface Table {
 // Response item of GET /tables/availability (public).
 export interface TableAvailability extends Table {
   available: boolean;
-  booked_times: string[]; // start times already booked that day, "HH:mm"
+  booked_ranges: { start: string; end: string }[]; // time ranges already booked that day, "HH:mm"
 }

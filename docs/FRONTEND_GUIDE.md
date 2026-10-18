@@ -138,11 +138,11 @@ Guest booking, step by step:
 | `GET /auth/me` | Who is signed in |
 | `GET /admin/dashboard` | Admin overview data |
 
-**Backend work needed (agree with the backend owner):**
+**Backend rules the frontend relies on:**
 
-- Reservations currently have one `reservation_time`. Time ranges need an `end_time` field.
-- Double-booking checks must block **overlapping** ranges, not only identical start times.
-- Availability should come from the server for a given date and time range, so two guests never both see a table as free. The client check is a convenience only.
+- Reservations have `start_time` and `end_time`. Overlapping ranges on the same table are rejected (`409`); back-to-back bookings are allowed.
+- `GET /tables/availability?date=&start_time=&end_time=` returns `available` and `booked_ranges` per table. The booking form asks again right before saving, and the server checks once more when saving.
+- `POST /auth/sign-in` is limited to 5 attempts per 10 minutes. The sixth gets `429` with a `Retry-After` header, and the login form shows a countdown.
 
 ## 7. Design rules
 

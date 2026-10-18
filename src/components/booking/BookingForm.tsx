@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
-import { fmtDate, t12 } from "@/lib/time";
+import { MIN_MINUTES, fmtDate, isFreeFor, mins, rangeLabel } from "@/lib/time";
 import type { TableAvailability } from "@/types/table";
 import { TableGrid } from "./TableGrid";
 import { TimeRangePicker, type Range } from "./TimeRangePicker";
@@ -41,10 +41,9 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Availability depends on the date and start time. The server works it out.
-  const { data: tables, error, loading, reload } = useApi<TableAvailability[]>(
-    `/tables/availability?date=${range.date}&time=${range.from}`,
-  );
+  // Availability depends on the date and the whole time range. The server works it out.
+  const availabilityPath = `/tables/availability?${new URLSearchParams({ date: range.date, start_time: range.from, end_time: range.to })}`;
+  const { data: tables, error, loading, reload } = useApi<TableAvailability[]>(availabilityPath);
   const table = tables?.find((t) => t.table_id === tableId && t.available);
 
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -64,9 +63,26 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
     setErrors(e);
     if (Object.keys(e).length) return;
 
+    if (mins(range.to) < mins(range.from) + MIN_MINUTES) {
+      setFormError("Choose an end time at least one hour after the start.");
+      return;
+    }
+
     setFormError("");
     setSubmitting(true);
     try {
+      // Double check 1: ask the server again right now. The list on screen may be stale
+      // if someone else booked while this form was open.
+      const fresh = await api<TableAvailability[]>(availabilityPath);
+      const current = fresh.find((t) => t.table_id === table.table_id);
+      if (!current || !current.available || !isFreeFor(current, range.from, range.to)) {
+        setFormError("That table was just taken for those times. Please pick another table or time.");
+        setTableId(null);
+        reload();
+        return;
+      }
+
+      // Double check 2: the server checks again when saving and answers 409 on a clash.
       const saved = await api<Saved>("/reservations", {
         method: "POST",
         body: JSON.stringify({
@@ -75,7 +91,8 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
           phone_number: f.phone_number.trim(),
           table_id: table.table_id,
           reservation_date: range.date,
-          reservation_time: range.from,
+          start_time: range.from,
+          end_time: range.to,
           ...(f.email.trim() && { email: f.email.trim() }),
           ...(f.special_requests.trim() && { special_requests: f.special_requests.trim() }),
         }),
@@ -85,10 +102,10 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
       setErrors({});
       setTableId(null);
       reload(); // the table you just booked should now show as unavailable
-      router.push(`/confirmation?${new URLSearchParams({ ref: String(saved.reservation_id), date: range.date, time: range.from, table: saved.table.name })}`);
+      router.push(`/confirmation?${new URLSearchParams({ ref: String(saved.reservation_id), date: range.date, from: range.from, to: range.to, table: saved.table.name })}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setFormError("That table was just booked. Please pick another one.");
+        setFormError("Someone booked that table for part of those times. Please pick another table or time.");
         setTableId(null);
         reload();
       } else {
@@ -133,7 +150,7 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
       </Step>
 
       <p className="rounded-xl bg-soft px-4 py-3 text-sm text-muted-foreground" aria-live="polite">
-        {table ? `${fmtDate(range.date)} · ${t12(range.from)} · ${table.name}` : "Choose an available table to continue"}
+        {table ? `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)} · ${table.name}` : "Choose an available table to continue"}
       </p>
 
       {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}

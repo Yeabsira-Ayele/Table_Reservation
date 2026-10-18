@@ -7,6 +7,7 @@ export interface Reservation {
   table_id: number;
   table_name: string;
   reservation_date: string; // YYYY-MM-DD
-  reservation_time: string; // start time, HH:mm (24h)
+  start_time: string; // HH:mm (24h)
+  end_time: string; // HH:mm (24h)
   special_requests: string;
 }
