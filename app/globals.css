@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* NEW THEME (Tailwind v3 version of your v4 theme: same variables, same values).
+   Your file used "@import 'tailwindcss'" and "@theme inline", which only work in Tailwind v4;
+   this project runs Tailwind v3, so the variables live here and are mapped to class names in tailwind.config.ts. */
+:root {
+  --background: #fffcf7;
+  --card: #ffffff;
+  --foreground: #322111;
+  --muted-foreground: #695a39;
+  --border: #ebdabc;
+  --primary: #e7b454;
+  --primary-foreground: #322111;
+  --accent: #8f5e12;
+  --on-status: #ffffff;
+  --success: #2f7d4f;
+  --danger: #b3261e;
+  --soft: #f8f2e6;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17110b;
+    --card: #231a12;
+    --foreground: #fff8ec;
+    --muted-foreground: #cdbb9e;
+    --border: #4a3b26;
+    --primary: #e7b454;
+    --primary-foreground: #322111;
+    --accent: #e7b454;
+    --on-status: #17110b;
+    --success: #78c995;
+    --danger: #ff8a80;
+    --soft: #2e2316;
+    color-scheme: dark;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  /* PREVIOUS: background: #080f1c; color: #f1f4fa; */
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* PREVIOUS: input, select { color-scheme: dark; }  -> now follows the light/dark theme above */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
