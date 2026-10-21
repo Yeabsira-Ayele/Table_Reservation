@@ -25,7 +25,7 @@ export function AdminNav() {
             href={href}
             aria-current={isActive(href) ? "page" : undefined}
             className={clsx(
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-3.5 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+              "-mb-px whitespace-nowrap border-b-2 px-4 py-3.5 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
               isActive(href) ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

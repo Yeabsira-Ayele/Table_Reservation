@@ -37,7 +37,7 @@ async function Details({ searchParams }: { searchParams: Params }) {
 
   return (
     <Card className="mt-6 px-6 py-10 text-center">
-      <div aria-hidden className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success text-2xl text-primary-foreground">✓</div>
+      <div aria-hidden className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success text-2xl text-on-status">✓</div>
       <h1 className="font-serif text-2xl font-semibold">You&apos;re booked!</h1>
       <p className="mt-1 text-muted-foreground">Keep your reference handy when you arrive.</p>
       <dl className="mx-auto my-6 grid max-w-xs grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-left">

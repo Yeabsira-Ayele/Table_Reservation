@@ -21,7 +21,7 @@ export function TableCard({ name, seats, state, detail, selected, onSelect }: Pr
       aria-label={`${name}, ${free ? "available" : "unavailable"}`}
       onClick={onSelect}
       className={clsx(
-        "rounded-2xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "rounded-2xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         free && !selected && "border-border bg-background hover:border-success",
         free && selected && "border-primary bg-soft",
         !free && "cursor-not-allowed border-border bg-soft opacity-70",

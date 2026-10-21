@@ -1,31 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf6f0;
+  --background: #fffcf7;
   --card: #ffffff;
-  --foreground: #2a211b;
-  --muted-foreground: #7a6c60;
-  --border: #eadfd2;
-  --primary: #b4452a;
-  --primary-foreground: #ffffff;
+  --foreground: #322111;
+  --muted-foreground: #695a39;
+  --border: #ebdabc;
+  --primary: #e7b454;
+  --primary-foreground: #322111;
+  --accent: #8f5e12;
+  --on-status: #ffffff;
   --success: #2f7d4f;
   --danger: #b3261e;
-  --soft: #f4ece1;
+  --soft: #f8f2e6;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #17120f;
-    --card: #221b16;
-    --foreground: #f3eae0;
-    --muted-foreground: #a99a8b;
-    --border: #3a2f27;
-    --primary: #e0694a;
-    --primary-foreground: #1a0f0a;
-    --success: #6cc58d;
+    --background: #17110b;
+    --card: #231a12;
+    --foreground: #fff8ec;
+    --muted-foreground: #cdbb9e;
+    --border: #4a3b26;
+    --primary: #e7b454;
+    --primary-foreground: #322111;
+    --accent: #e7b454;
+    --on-status: #17110b;
+    --success: #78c995;
     --danger: #ff8a80;
-    --soft: #2c231c;
+    --soft: #2e2316;
     color-scheme: dark;
   }
 }
@@ -37,6 +41,8 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-on-status: var(--on-status);
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-soft: var(--soft);

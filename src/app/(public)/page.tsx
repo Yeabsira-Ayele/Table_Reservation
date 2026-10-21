@@ -1,25 +1,21 @@
-import { Suspense } from "react";
-import { connection } from "next/server";
-import { BookingForm } from "@/components/booking/BookingForm";
-import { Skeleton } from "@/components/ui/skeleton";
-import { addDays, todayInRestaurant } from "@/lib/time";
+import AboutSection from "@/components/home/AboutSection";
 
-async function Booking() {
-  await connection(); // today's date is only known when a visitor arrives
-  const today = todayInRestaurant();
-  return <BookingForm minDate={today} initialDate={addDays(today, 1)} />;
-}
+import ChefsSection from "@/components/home/ChefsSection";
+import ContactSection from "@/components/home/ContactSection";
+import HeroSection from "@/components/home/HeroSection";
+import MenuSection from "@/components/home/MenuSection";
+import ReviewsSection from "@/components/home/ReviewsSection";
 
-export default function BookPage() {
+export default function HomePage() {
   return (
     <>
-      <div className="mb-6 mt-2">
-        <h1 className="font-serif text-3xl font-semibold">Reserve your table</h1>
-        <p className="mt-1.5 text-muted-foreground">Choose your time, then see which tables are free. No account needed.</p>
-      </div>
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <Booking />
-      </Suspense>
+      <HeroSection />
+      <div id="about" className="scroll-mt-20"><AboutSection /></div>
+
+      <div id="chefs" className="scroll-mt-20"><ChefsSection /></div>
+      <div id="menu" className="scroll-mt-20"><MenuSection /></div>
+      <div id="reviews" className="scroll-mt-20"><ReviewsSection /></div>
+      <div id="contact" className="scroll-mt-20"><ContactSection /></div>
     </>
   );
 }

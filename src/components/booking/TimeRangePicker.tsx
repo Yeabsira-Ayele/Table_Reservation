@@ -51,7 +51,7 @@ export function TimeRangePicker({ value, onChange, minDate }: { value: Range; on
                 aria-pressed={on}
                 onClick={() => onChange({ date, from: p.from, to: p.to })}
                 className={clsx(
-                  "rounded-full border px-4 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "rounded-full border px-4 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                   on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-soft",
                 )}
               >
