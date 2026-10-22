@@ -1,7 +1,7 @@
 // dto/create-reservation.dto.ts
 import { Type } from 'class-transformer';
 import {
-  IsEmail, IsInt, IsOptional, IsString, Length, Matches, MaxLength,
+  IsEmail, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min,
 } from 'class-validator';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -21,6 +21,9 @@ export class CreateReservationDto {
 
   @Type(() => Number) @IsInt()
   table_id: number;
+
+  @Type(() => Number) @IsInt() @Min(1) @Max(20)
+  party_size: number;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'reservation_date must be YYYY-MM-DD' })
   reservation_date: string;

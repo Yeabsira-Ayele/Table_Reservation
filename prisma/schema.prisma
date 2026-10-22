@@ -7,19 +7,66 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// ───────────────────────── Enums ─────────────────────────
 
+enum AdminRole {
+  owner
+  admin
+  staff
+}
+
+// Admin on/off switch for a table. Per-date "reserved / occupied" is computed from reservations.
 enum TableStatus {
   available
   unavailable
 }
 
+enum TableShape {
+  rect
+  round
+}
+
+// Label shown on the frontend: "Table for 2", "Table for 4", "Family | Group"
+enum TableCategory {
+  for_2
+  for_4
+  group
+}
+
+enum AreaType {
+  indoor
+  outdoor
+}
+
+enum ReservationStatus {
+  pending
+  confirmed
+  seated
+  completed
+  cancelled
+  no_show
+}
+
+enum ReservationSource {
+  web
+  phone
+  walk_in
+  admin
+}
+
+// ───────────────────────── Auth ─────────────────────────
 
 model Admin {
   admin_id        Int       @id @default(autoincrement())
   name            String    @db.VarChar(50)
   email           String    @unique @db.VarChar(50)
   hashed_password String    @db.VarChar(255)
-  sessions        Session[]
+  role            AdminRole @default(admin)
+  is_active       Boolean   @default(true)
+  created_at      DateTime  @default(now()) @db.Timestamptz(3)
+
+  sessions  Session[]
+  auditLogs AuditLog[]
 
   @@map("ADMIN")
 }
@@ -41,41 +88,128 @@ model Session {
   @@map("SESSIONS")
 }
 
-model Customer {
-  customer_id  Int           @id @default(autoincrement())
-  first_name   String        @db.VarChar(50)
-  last_name    String        @db.VarChar(50)
-  phone_number String        @unique @db.VarChar(20)
-  email        String?       @db.VarChar(100)
-  reservations Reservation[]
+// ───────────────────────── Floor plan ─────────────────────────
 
-  @@map("CUSTOMERS")
+// "Left window", "Bar side", "Outside" ...
+model Zone {
+  zone_id    Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(50)
+  area_type  AreaType @default(indoor)
+  sort_order Int      @default(0)
+
+  tables Table[]
+
+  @@map("ZONES")
 }
 
 model Table {
   table_id         Int           @id @default(autoincrement())
   name             String        @db.VarChar(50)
+  category         TableCategory
+  shape            TableShape    @default(rect)
   seating_capacity Int
-  status           TableStatus
-  reservations     Reservation[]
+  min_capacity     Int           @default(1)
 
+  // Geometry for the 3D scene (metres). rect uses width/depth, round uses radius.
+  width    Float?
+  depth    Float?
+  radius   Float?
+  pos_x    Float
+  pos_z    Float
+  rotation Int    @default(0)
+
+  status     TableStatus @default(available)
+  zone_id    Int?
+  created_at DateTime    @default(now()) @db.Timestamptz(3)
+  updated_at DateTime    @updatedAt @db.Timestamptz(3)
+
+  zone         Zone?         @relation(fields: [zone_id], references: [zone_id], onDelete: SetNull)
+  reservations Reservation[]
+
+  @@index([zone_id])
+  @@index([status])
   @@map("TABLES")
 }
 
+// ───────────────────────── Customers & reservations ─────────────────────────
+
+model Customer {
+  customer_id  Int      @id @default(autoincrement())
+  first_name   String   @db.VarChar(50)
+  last_name    String   @db.VarChar(50)
+  phone_number String   @unique @db.VarChar(20)
+  email        String?  @db.VarChar(100)
+  created_at   DateTime @default(now()) @db.Timestamptz(3)
+
+  reservations Reservation[]
+
+  @@map("CUSTOMERS")
+}
+
 model Reservation {
-  reservation_id   Int      @id @default(autoincrement())
+  reservation_id   Int               @id @default(autoincrement())
   customer_id      Int
   table_id         Int
-  reservation_date DateTime @db.Date
-  start_time       DateTime @db.Time()
-  end_time         DateTime @db.Time()
-  special_requests String?  @db.Text
-  created_at       DateTime @default(now()) @db.Timestamp()
+  reservation_date DateTime          @db.Date
+  start_time       DateTime          @db.Time()
+  end_time         DateTime          @db.Time()
+  party_size       Int
+  status           ReservationStatus @default(confirmed)
+  source           ReservationSource @default(web)
+  special_requests String?           @db.Text
+  created_at       DateTime          @default(now()) @db.Timestamp()
+  updated_at       DateTime          @updatedAt @db.Timestamp()
 
   customer Customer @relation(fields: [customer_id], references: [customer_id])
   table    Table    @relation(fields: [table_id], references: [table_id])
 
   @@index([table_id, reservation_date])
   @@index([customer_id])
+  @@index([reservation_date, status])
   @@map("RESERVATIONS")
+}
+
+// ───────────────────────── Restaurant rules ─────────────────────────
+
+model OpeningHours {
+  id          Int      @id @default(autoincrement())
+  day_of_week Int      @unique // 0 = Sunday
+  open_time   DateTime @db.Time()
+  close_time  DateTime @db.Time()
+  is_closed   Boolean  @default(false)
+
+  @@map("OPENING_HOURS")
+}
+
+model BlackoutDate {
+  id     Int      @id @default(autoincrement())
+  date   DateTime @unique @db.Date
+  reason String?  @db.VarChar(100)
+
+  @@map("BLACKOUT_DATES")
+}
+
+// slot_minutes=30, default_duration_minutes=90, max_party_size=6 ...
+model Setting {
+  key   String @id @db.VarChar(50)
+  value String @db.VarChar(255)
+
+  @@map("SETTINGS")
+}
+
+// ───────────────────────── Audit ─────────────────────────
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  admin_id   Int?
+  action     String   @db.VarChar(50) // table.create, table.update, table.delete ...
+  entity     String   @db.VarChar(50)
+  entity_id  Int?
+  diff       Json?
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+
+  admin Admin? @relation(fields: [admin_id], references: [admin_id], onDelete: SetNull)
+
+  @@index([entity, entity_id])
+  @@map("AUDIT_LOG")
 }
