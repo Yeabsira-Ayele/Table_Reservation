@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MarkerState, ViewMode } from '@/lib/types';
+import type { Range } from './booking/TimeRangePicker';
 import { RestaurantEngine } from '@/three/RestaurantEngine';
+import AvailabilityControl from './AvailabilityControl';
 
 interface Props {
   view: ViewMode;
@@ -11,6 +13,14 @@ interface Props {
   onResetView: () => void;
   /** Called when the 2D/3D button is pressed. The parent owns `view`, so it must update it. */
   onViewChange?: (view: ViewMode) => void;
+  // availability (state lives in the parent page)
+  range: Range;
+  onRangeChange: (range: Range) => void;
+  freeCount: number;
+  totalCount: number;
+  loading?: boolean;
+  /** Rendered inside the container, so it stays visible in fullscreen (dialogs, toasts). */
+  children?: ReactNode;
 }
 
 const toolBtn =
@@ -20,7 +30,21 @@ const toolBtn =
 
 const activeBtn = '!border-primary !bg-primary !text-primary-foreground';
 
-export default function Viewport({ view, markers, onPick, onResetView, onViewChange }: Props) {
+const HINT_KEY = 'availabilityHintSeen';
+
+export default function Viewport({
+  view,
+  markers,
+  onPick,
+  onResetView,
+  onViewChange,
+  range,
+  onRangeChange,
+  freeCount,
+  totalCount,
+  loading,
+  children,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const needleRef = useRef<HTMLDivElement>(null);
@@ -31,8 +55,27 @@ export default function Viewport({ view, markers, onPick, onResetView, onViewCha
   const [spinning, setSpinning] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false); // native fullscreen
   const [isFakeFullscreen, setIsFakeFullscreen] = useState(false); // iPhone fallback
+  const [showHint, setShowHint] = useState(false); // starts hidden to avoid SSR mismatch
   const expanded = isFullscreen || isFakeFullscreen;
   const isPlan = view === 'plan';
+
+  // Show the "select date & time" hint only until the user has interacted once
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(HINT_KEY)) setShowHint(true);
+    } catch {
+      setShowHint(true);
+    }
+  }, []);
+
+  const dismissHint = useCallback(() => {
+    setShowHint(false);
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   // Create / destroy the Three.js engine
   useEffect(() => {
@@ -115,10 +158,39 @@ export default function Viewport({ view, markers, onPick, onResetView, onViewCha
         isFakeFullscreen ? 'fixed inset-0 z-50 h-dvh w-screen rounded-none' : 'h-full w-full rounded-2xl'
       }`}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full select-none outline-none" />
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 block h-full w-full select-none rounded-2xl outline-none"
+      />
 
-      {/* Compass (top left) */}
-      <div className="pointer-events-none absolute left-3 top-3 z-10 pt-[env(safe-area-inset-top)]">
+      {/* Availability (top left) */}
+      <div
+        className="absolute left-3 right-16 top-3 z-10 pt-[env(safe-area-inset-top)] sm:right-auto"
+        onClickCapture={dismissHint}
+      >
+        <div className="relative w-fit">
+          <AvailabilityControl
+            range={range}
+            onChange={onRangeChange}
+            freeCount={freeCount}
+            totalCount={totalCount}
+            loading={loading}
+          />
+
+          {showHint && (
+            <div className="pointer-events-none absolute left-6 top-full mt-2 animate-bounce">
+              {/* arrow */}
+              <span className="absolute -top-1 left-4 h-2.5 w-2.5 rotate-45 bg-primary" />
+              <span className="relative block whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-md">
+                Select your date &amp; time here
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Compass (bottom left) */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 pb-[env(safe-area-inset-bottom)]">
         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card/90 shadow-sm backdrop-blur">
           <div ref={needleRef} className="relative h-6 w-6">
             <span className="absolute left-1/2 top-0 h-3 w-0.5 -translate-x-1/2 rounded-full bg-primary" />
@@ -165,6 +237,8 @@ export default function Viewport({ view, markers, onPick, onResetView, onViewCha
           {expanded ? '✕' : '⛶'}
         </button>
       </div>
+
+      {children}
     </div>
   );
 }
