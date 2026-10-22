@@ -1,4 +1,4 @@
-import type { Seat, TableDef } from './types';
+import type { Seat, TableDef } from '../types';
 
 const CHAIR_GAP = 0.42; // distance from table edge to chair centre
 const CHAIR_SPACING = 0.7; // distance between chairs on the same side

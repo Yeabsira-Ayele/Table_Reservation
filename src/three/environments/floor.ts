@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROOM } from '@/lib/room';
+import { ROOM } from '@/lib/threeLib/room';
 import { mat, tileTexture, type Materials } from '../materials';
 
 /**
@@ -37,9 +37,9 @@ const ground = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ color: 0x000000 }),
 );
 
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.05;
-  ground.receiveShadow = true;
+  // ground.rotation.x = -Math.PI / 2;
+  // ground.position.y = -0.05;
+  // ground.receiveShadow = true;
 
-  root.add(ground);
+  // root.add(ground);
 }

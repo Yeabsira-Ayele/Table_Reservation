@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { useApi } from "@/hooks/use-api";
 import { toReservation, type ApiReservation } from "@/lib/adapters";
-import { rangeLabel, todayInRestaurant } from "@/lib/time";
+import { rangeLabel, todayInRestaurant } from "@/lib/threeLib/time";
 import type { DashboardResponse } from "@/types/admin";
 import type { Reservation } from "@/types/reservation";
 import { StatCard } from "./StatCard";

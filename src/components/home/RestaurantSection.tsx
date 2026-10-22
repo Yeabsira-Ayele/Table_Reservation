@@ -1,6 +1,6 @@
 'use client';
 
-import { TABLES } from '@/lib/tables';
+import { TABLES } from '@/lib/threeLib/tables';
 import type { MarkerState } from '@/lib/types';
 import Viewport from '@/components/Viewport';
 
@@ -22,7 +22,7 @@ export default function RestaurantSection() {
       </div>
 
       {/* The 3D view fills its parent, so this wrapper must have a height */}
-      <div className="h-[70vh] min-h-[520px] w-full overflow-hidden shadow-lg rounded-sm bg-black">
+      <div className="h-[70vh] min-h-[520px] w-full overflow-hidden shadow-xl bg-black">
         <Viewport
           view="3d"
           markers={markers}

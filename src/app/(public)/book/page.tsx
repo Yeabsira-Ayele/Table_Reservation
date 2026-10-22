@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { BookingForm } from "@/components/booking/BookingForm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { addDays, todayInRestaurant } from "@/lib/time";
+import { addDays, todayInRestaurant } from "@/lib/threeLib/time";
 
 async function Booking() {
   await connection(); // today's date is only known when a visitor arrives

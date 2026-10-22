@@ -55,11 +55,8 @@ export default function Viewport({ view, markers, onPick, onResetView }: Props) 
   };
 
   return (
-    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden max-[900px]:order-first max-[900px]:h-[65vh] max-[900px]:min-h-[420px]">
+    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden rounded-2xl bg-background shadow-[0_0_40px_rgba(0,0,0,0.25)] dark:shadow-[0_0_40px_rgba(231,180,84,0.25)] max-[900px]:order-first max-[900px]:h-[65vh] max-[900px]:min-h-[420px]">
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
-
-    
-
       {/* Zoom / reset / fullscreen */}
       <div className="absolute bottom-3 right-3 flex flex gap-1.5">  
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { seatPositions } from '@/lib/seats';
+import { seatPositions } from '@/lib/threeLib/seats';
 import type { TableDef } from '@/lib/types';
 import { makeBuilders } from './builders';
 import { makeCanvas } from './canvas';

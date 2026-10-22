@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 // [ROOM CHANGE 1] new import
-import { ROOM } from '@/lib/room';
-import { STATUS_COLORS, STATUS_LABEL, TABLES } from '@/lib/tables';
+import { ROOM } from '@/lib/threeLib/room';
+import { STATUS_COLORS, STATUS_LABEL, TABLES } from '@/lib/threeLib/tables';
 import type { MarkerState, ViewMode } from '@/lib/types';
 import { buildEnvironment } from './environments/index';
 import { buildTable, type BuiltTable } from './furniture';
@@ -39,7 +39,7 @@ export class RestaurantEngine {
     // Keep colours identical to the original page (no linear colour conversion).
     THREE.ColorManagement.enabled = false;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -47,11 +47,15 @@ export class RestaurantEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
 
-    this.scene.background = new THREE.Color(0x000000);
+    // this.scene.background = new THREE.Color(0x000000);
+
+    this.scene.background = null;
+this.renderer.setClearColor(0x000000, 0);
+
     this.camera.position.copy(HOME);
 
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
+    this.controls.enableDamping = false;
     // [ROOM CHANGE 3] orbit around the room centre (was 0, 0, 0)
     this.controls.target.set(ROOM.cx, 0, 0);
     this.controls.maxPolarAngle = 1.5;

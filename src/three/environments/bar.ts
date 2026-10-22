@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { makeBuilders } from '../builders';
 import { mat, type Materials } from '../materials';
+import { buildBakeryCase } from './bakeryCase';
+import { buildCoffeeShelves } from './coffeeShelves';
+import { buildEspressoMachine } from './espressomachine';
+import { buildWaitress } from './waitress';
 
 // ---------- canvas helpers ----------
 
@@ -389,13 +393,10 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
   const graphite = mat(0x1c1d20, { roughness: 0.32, metalness: 0.6 });
   const cognac = mat(0x6e3a1c, { roughness: 0.42, metalness: 0.05 });
   const bean = mat(0x2a170c, { roughness: 0.7 });
-  const bagDark = mat(0x16130f, { roughness: 0.85 });
-  const bagKraft = mat(0x8a6a44, { roughness: 0.9 });
   const leaf = mat(0x2f5a2f, { roughness: 0.8 });
   const leafLight = mat(0x4a7a3a, { roughness: 0.8 });
   const pot = mat(0xe8e2d6, { roughness: 0.7 });
   const led = new THREE.MeshBasicMaterial({ color: 0xffb457 });
-  const gaugeFace = new THREE.MeshBasicMaterial({ color: 0xf2ebdd });
 
   const pointLight = (
     color: number,
@@ -449,49 +450,6 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
     m.castShadow = true;
     barRoot.add(m);
     return m;
-  };
-
-  const plant = (x: number, y: number, z: number, s = 1, trail = false) => {
-    cyl(0.07 * s, 0.055 * s, 0.1 * s, pot, x, y + 0.05 * s, z, null, 12);
-    cyl(0.072 * s, 0.072 * s, 0.01 * s, brass, x, y + 0.1 * s, z, null, 12); // brass rim
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      blob(
-        i % 2 ? leaf : leafLight,
-        0.06 * s,
-        0.1 * s,
-        0.02 * s,
-        x + Math.cos(a) * 0.07 * s,
-        y + (0.17 + (i % 3) * 0.04) * s,
-        z + Math.sin(a) * 0.07 * s,
-        Math.cos(a) * 0.5,
-      );
-    }
-    if (trail) {
-      for (let i = 0; i < 9; i++) {
-        blob(
-          i % 2 ? leaf : leafLight,
-          0.05,
-          0.07,
-          0.015,
-          x + 0.1 + Math.sin(i) * 0.03,
-          y - 0.08 - i * 0.1,
-          z + 0.08,
-          0.4,
-        );
-      }
-    }
-  };
-
-  const coffeeBag = (x: number, y: number, z: number, h = 0.3, kraft = false) => {
-    box(0.2, h, 0.08, kraft ? bagKraft : bagDark, x, y + h / 2, z);
-    box(0.12, h * 0.35, 0.01, M.cream, x, y + h * 0.5, z + 0.045); // label
-    box(0.12, 0.012, 0.012, brass, x, y + h * 0.5 + h * 0.2, z + 0.05); // gold rule
-    box(0.2, 0.025, 0.085, brass, x, y + h - 0.01, z); // crimp band
-  };
-
-  const cup = (x: number, y: number, z: number, s = 1) => {
-    cyl(0.04 * s, 0.028 * s, 0.05 * s, M.ceramic, x, y + 0.025 * s, z, null, 14);
   };
 
   const TOP = 1.26; // counter surface height
@@ -551,7 +509,7 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
   // brass trim: crown line, base line and a vertical divider
   box(8.2, 0.03, 0.07, brass, -4, 3.65, -6.9);
   box(8.2, 0.02, 0.05, brass, -4, 0.96, -6.9);
-  box(0.025, 1.95, 0.02, brass, -4.3, 2.675, -6.885);
+  box(0.025, 1.95, 0.02, brass, -3.2, 2.675, -6.885);
 
   // marble backsplash behind the machines
   box(6.5, 0.7, 0.03, marble, -3.3, 1.35, -6.885);
@@ -562,7 +520,7 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
 
   // glowing halo behind the logo
   const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.6, 2.0),
+    new THREE.PlaneGeometry(3.8, 1.7),
     new THREE.MeshBasicMaterial({
       map: (() => {
         const t = new THREE.CanvasTexture(makeHaloCanvas());
@@ -574,106 +532,46 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
       blending: THREE.AdditiveBlending,
     }),
   );
-  halo.position.set(-2.55, 2.65, -6.89);
+  halo.position.set(-1.6, 2.85, -6.89);
   barRoot.add(halo);
 
   // logo
   const logo = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 1.6),
+    new THREE.PlaneGeometry(2.8, 1.4),
     canvasMaterial(makeLogoCanvas()),
   );
-  logo.position.set(-2.55, 2.6, -6.88);
+  logo.position.set(-1.6, 2.85, -6.88);
   barRoot.add(logo);
 
-  // ---------- menu board ----------
-  box(1.38, 1.98, 0.04, walnutPlain, -7.3, 2.2, -6.9);
-  box(1.31, 1.91, 0.02, brass, -7.3, 2.2, -6.885); // brass inner frame
+  // ---------- menu board (centre of the back wall) ----------
+  const MENU_X = -4.0; // change this to slide the menu left / right
+  const MENU_Y = 2.65;
+  const menuGroup = new THREE.Group();
+  menuGroup.position.set(MENU_X, MENU_Y, -6.9);
+  menuGroup.scale.setScalar(0.85);
+  barRoot.add(menuGroup);
+
+  const menuFrame = box(1.38, 1.98, 0.04, walnutPlain, 0, 0, 0);
+  const menuBrass = box(1.31, 1.91, 0.02, brass, 0, 0, 0.015); // brass inner frame
   const menu = new THREE.Mesh(
     new THREE.PlaneGeometry(1.24, 1.84),
     canvasMaterial(makeMenuCanvas(), false),
   );
-  menu.position.set(-7.3, 2.2, -6.87);
-  barRoot.add(menu);
+  menu.position.set(0, 0, 0.03);
   // brass picture light
-  box(0.9, 0.03, 0.08, brass, -7.3, 3.28, -6.84);
-  box(0.8, 0.01, 0.02, led, -7.3, 3.265, -6.82);
+  const menuLight = box(0.9, 0.03, 0.08, brass, 0, 1.08, 0.06);
+  const menuLed = box(0.8, 0.01, 0.02, led, 0, 1.065, 0.08);
+  menuGroup.add(menuFrame, menuBrass, menu, menuLight, menuLed);
 
-  // ---------- shelves with coffee bags ----------
-  [1.75, 2.35, 2.95].forEach((y, row) => {
-    box(2, 0.05, 0.4, M.wood, -5.5, y, -6.7);
-    box(2, 0.012, 0.012, brass, -5.5, y + 0.03, -6.5); // brass front edge
-    box(1.9, 0.02, 0.06, M.shelfGlow, -5.5, y - 0.04, -6.52);
-    box(1.9, 0.015, 0.03, led, -5.5, y - 0.06, -6.5);
+  // ---------- built-in coffee shelf unit, left of the menu (see coffeeShelves.ts) ----------
+  buildCoffeeShelves(barRoot, { M, bean, pot, leaf, leafLight, led });
 
-    if (row === 0) {
-      for (let k = 0; k < 4; k++) coffeeBag(-6.2 + k * 0.28, y + 0.025, -6.7, 0.3, k === 1);
-      plant(-5.1, y + 0.025, -6.62, 0.9);
-      // glass jar of beans
-      cyl(0.07, 0.07, 0.2, M.glass, -4.75, y + 0.125, -6.66, null, 14);
-      cyl(0.06, 0.06, 0.14, bean, -4.75, y + 0.095, -6.66, null, 12);
-      cyl(0.075, 0.075, 0.025, brass, -4.75, y + 0.235, -6.66, null, 14);
-    } else if (row === 1) {
-      for (let k = 0; k < 6; k++) coffeeBag(-6.3 + k * 0.26, y + 0.025, -6.7, 0.28 + (k % 2) * 0.04, k === 3);
-      // cup stack
-      for (let s = 0; s < 3; s++) cup(-4.7, y + 0.025 + s * 0.045, -6.66, 1);
-    } else {
-      for (let k = 0; k < 3; k++) coffeeBag(-5.95 + k * 0.28, y + 0.025, -6.7, 0.3, k === 2);
-      plant(-5.0, y + 0.025, -6.62, 1, true);
-    }
-  });
-
-  // ---------- espresso machine ----------
-  const mx = -5.2;
-  const mz = -5.85;
-  box(1.5, 0.5, 0.6, graphite, mx, TOP + 0.25, mz);
-  box(1.52, 0.04, 0.62, M.chrome, mx, TOP + 0.52, mz); // cup-warmer plate
-  // brass corner posts + gallery rails around the cup warmer
-  for (const sx of [-0.74, 0.74]) {
-    box(0.02, 0.5, 0.02, brass, mx + sx, TOP + 0.25, -5.55);
-  }
-  cylR(0.008, 0.008, 1.5, brass, mx, TOP + 0.61, -5.58, 0, 0, Math.PI / 2, 8);
-  cylR(0.008, 0.008, 1.5, brass, mx, TOP + 0.61, -6.12, 0, 0, Math.PI / 2, 8);
-  for (const sx of [-0.74, 0.74]) {
-    for (const sz of [-5.58, -6.12]) cyl(0.008, 0.008, 0.08, brass, mx + sx, TOP + 0.57, sz, null, 8);
-  }
-  // nameplate
-  box(0.5, 0.05, 0.012, brass, mx, TOP + 0.12, -5.545);
-
-  // pressure gauges
-  for (const gx of [mx - 0.47, mx + 0.47]) {
-    cylR(0.055, 0.055, 0.025, M.chrome, gx, TOP + 0.4, -5.54, Math.PI / 2, 0, 0, 24);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.043, 24), gaugeFace);
-    face.position.set(gx, TOP + 0.4, -5.5265);
-    barRoot.add(face);
-    const needle = box(0.004, 0.032, 0.002, M.black, gx + 0.006, TOP + 0.41, -5.524);
-    needle.rotation.z = -0.7;
-  }
-
-  // group heads, portafilters, cups and drip tray
-  box(1.4, 0.04, 0.3, M.chrome, mx, TOP + 0.03, -5.5); // drip tray
-  for (let i = 0; i < 14; i++) {
-    box(0.07, 0.006, 0.26, M.black, mx - 0.63 + i * 0.097, TOP + 0.055, -5.5); // grille bars
-  }
-  for (let i = 0; i < 2; i++) {
-    const gx = mx - 0.25 + i * 0.5;
-    cyl(0.065, 0.065, 0.08, M.chrome, gx, TOP + 0.38, -5.52, null, 16);
-    cyl(0.055, 0.05, 0.04, graphite, gx, TOP + 0.31, -5.52, null, 16); // basket
-    cylR(0.014, 0.014, 0.17, walnutPlain, gx, TOP + 0.31, -5.435, Math.PI / 2, 0, 0, 10); // handle
-    cup(gx, TOP + 0.05, -5.52, 0.95);
-  }
-
-  // steam wands with black knobs
-  for (const sx of [-0.66, 0.66]) {
-    cyl(0.012, 0.012, 0.26, M.chrome, mx + sx, TOP + 0.28, -5.54, null, 8);
-    cyl(0.022, 0.022, 0.04, M.black, mx + sx, TOP + 0.44, -5.54, null, 10);
-  }
-
-  // cups on the warmer
-  for (let i = 0; i < 7; i++) {
-    cup(mx - 0.6 + i * 0.2, TOP + 0.54, mz, 1.1);
-  }
+  // ---------- premium three-group espresso machine (see espressoMachine.ts) ----------
+  // centred at x = -5.1, z = -5.85, ~1.8 wide
+  buildEspressoMachine(barRoot, { M, TOP, brass, graphite, pointLight, x: -5.1, z: -5.85 });
 
   // ---------- grinders ----------
+  const mz = -5.85;
   [-3.95, -3.5].forEach((x) => {
     box(0.26, 0.45, 0.3, graphite, x, TOP + 0.225, mz);
     cyl(0.135, 0.135, 0.012, brass, x, TOP + 0.45, mz, null, 18); // brass collar
@@ -692,9 +590,11 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
     cyl(0.08, 0.08, 0.14, bean, x, TOP + 0.49, -6.1, null, 14);
     cyl(0.095, 0.095, 0.025, brass, x, TOP + 0.635, -6.1, null, 14);
   });
-  cyl(0.06, 0.055, 0.16, brass, -6.1, TOP + 0.08, -5.8, null, 14); // tool pot
+  // tool pot (moved left to clear the wider espresso machine)
+  const POT_X = -6.28;
+  cyl(0.06, 0.055, 0.16, brass, POT_X, TOP + 0.08, -5.8, null, 14);
   for (let i = 0; i < 4; i++) {
-    cylR(0.008, 0.008, 0.2, M.chrome, -6.115 + i * 0.02, TOP + 0.2, -5.8, 0, 0, (i - 1.5) * 0.12, 6);
+    cylR(0.008, 0.008, 0.2, M.chrome, POT_X - 0.015 + i * 0.02, TOP + 0.2, -5.8, 0, 0, (i - 1.5) * 0.12, 6);
   }
 
   // milk pitchers
@@ -724,194 +624,18 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
     cyl(0.045, 0.06, 0.07, bean, sx + 0.03, TOP + 0.065, sz, null, 16); // brewed coffee
   }
 
-  // ---------- pastry display ----------
-  const px = -1.6;
-  const pz = -5.7;
-  box(1.9, 0.04, 0.6, marble, px, TOP + 0.02, pz); // marble base
-  box(1.9, 0.72, 0.01, M.glass, px, TOP + 0.4, pz + 0.3); // front glass
-  box(1.9, 0.72, 0.01, M.glass, px, TOP + 0.4, pz - 0.3); // back glass
-  box(0.01, 0.72, 0.6, M.glass, px - 0.95, TOP + 0.4, pz);
-  box(0.01, 0.72, 0.6, M.glass, px + 0.95, TOP + 0.4, pz);
-  box(1.92, 0.025, 0.62, brass, px, TOP + 0.77, pz); // brass roof frame
-  box(1.7, 0.02, 0.5, M.glass, px, TOP + 0.4, pz); // mid shelf
-  for (const sx of [-0.95, 0.95]) {
-    for (const sz of [-0.3, 0.3]) box(0.025, 0.74, 0.025, brass, px + sx, TOP + 0.39, pz + sz);
-  }
-  // interior LED strips
-  box(1.8, 0.01, 0.02, M.warm, px, TOP + 0.75, pz + 0.26);
-  box(1.8, 0.01, 0.02, M.warm, px, TOP + 0.75, pz - 0.26);
-
-  // ---------- bakery items ----------
-  const unitSphere = new THREE.SphereGeometry(1, 16, 10);
-  const unitDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-
-  const croA = mat(0xdc9a45, { roughness: 0.55 });
-  const croB = mat(0xbf7a30, { roughness: 0.6 });
-  const glazeMat = mat(0xeabc6e, { roughness: 0.25 });
-  const doughMat = mat(0xcf8b3c, { roughness: 0.6 });
-  const creamMat = mat(0xf3e3b5, { roughness: 0.4 });
-  const jamMat = mat(0xa3262a, { roughness: 0.2 });
-  const chocMat = mat(0x3a1d10, { roughness: 0.45 });
-  const paperMat = mat(0xefe2c6, { roughness: 0.9 });
-  const muffinTop = mat(0xb9772f, { roughness: 0.8 });
-  const plateMat = mat(0xf4f1ea, { roughness: 0.35 });
-
-  const mkGroup = (x: number, y: number, z: number, ry = 0, s = 1) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    g.rotation.y = ry;
-    g.scale.setScalar(s);
-    barRoot.add(g);
-    return g;
-  };
-
-  const part = (
-    g: THREE.Group,
-    geo: THREE.BufferGeometry,
-    material: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-    sx = 1,
-    sy = 1,
-    sz = 1,
-    ry = 0,
-  ) => {
-    const m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.scale.set(sx, sy, sz);
-    m.rotation.y = ry;
-    m.castShadow = true;
-    g.add(m);
-    return m;
-  };
-
-  // plate / tray
-  const plate = (x: number, y: number, z: number, r = 0.13) => {
-    cyl(r, r * 0.92, 0.012, plateMat, x, y + 0.006, z, null, 28);
-  };
-
-  // croissant: stack of thin layered rings along a crescent
-  const croissantAt = (x: number, y: number, z: number, ry = 0, s = 1) => {
-    const g = mkGroup(x, y, z, ry, s);
-    const N = 11;
-    const span = 1.05;
-    const R = 0.085;
-    for (let i = 0; i < N; i++) {
-      const t = -span + (2 * span * i) / (N - 1);
-      const prof = Math.cos((t / span) * (Math.PI / 2));
-      const k = 0.32 + 0.68 * Math.pow(prof, 0.8);
-      const h = 0.032 * k + 0.008;
-      part(
-        g,
-        unitSphere,
-        i % 2 ? croA : croB,
-        R * Math.sin(t),
-        h,
-        R * (1 - Math.cos(t)),
-        0.019,
-        h,
-        0.042 * k + 0.006,
-        -t,
-      );
-    }
-    return g;
-  };
-
-  // muffin: pleated paper liner, mushroom top, chocolate chips
-  const muffinAt = (x: number, y: number, z: number, s = 1) => {
-    const g = mkGroup(x, y, z, 0, s);
-    part(g, new THREE.CylinderGeometry(0.058, 0.043, 0.055, 16), paperMat, 0, 0.0275, 0);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const r = 0.0505;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.006), mat(0xcdbb98, { roughness: 0.9 }));
-      m.position.set(Math.cos(a) * r, 0.027, Math.sin(a) * r);
-      m.rotation.y = -a;
-      g.add(m);
-    }
-    part(g, unitSphere, muffinTop, 0, 0.056, 0, 0.08, 0.026, 0.08);
-    part(g, unitDome, muffinTop, 0, 0.056, 0, 0.066, 0.05, 0.066);
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4;
-      const rr = 0.012 + (i % 4) * 0.012;
-      const yy = 0.056 + Math.sqrt(Math.max(0, 1 - Math.pow(rr / 0.066, 2))) * 0.05;
-      part(g, unitSphere, chocMat, Math.cos(a) * rr, yy, Math.sin(a) * rr, 0.008, 0.006, 0.008);
-    }
-    return g;
-  };
-
-  // glazed spiral roll (cinnamon / raisin swirl)
-  const swirlAt = (x: number, y: number, z: number, s = 1) => {
-    const g = mkGroup(x, y, z, 0, s);
-    part(g, new THREE.CylinderGeometry(0.078, 0.078, 0.016, 24), glazeMat, 0, 0.008, 0);
-    const pts: THREE.Vector3[] = [];
-    const turns = 2.6;
-    for (let i = 0; i <= 60; i++) {
-      const u = i / 60;
-      const a = u * turns * Math.PI * 2;
-      const r = 0.01 + u * 0.058;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.028, Math.sin(a) * r));
-    }
-    part(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.016, 8), doughMat, 0, 0, 0);
-    // inner glaze highlights + raisins
-    part(g, unitSphere, glazeMat, 0, 0.034, 0, 0.02, 0.012, 0.02);
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.3 + 0.4;
-      const r = 0.03 + (i % 3) * 0.012;
-      part(g, unitSphere, chocMat, Math.cos(a) * r, 0.04, Math.sin(a) * r, 0.007, 0.005, 0.007);
-    }
-    return g;
-  };
-
-  // square danish with cream and jam
-  const danishAt = (x: number, y: number, z: number, ry = 0, s = 1) => {
-    const g = mkGroup(x, y, z, ry, s);
-    const layers = [0.15, 0.14, 0.13];
-    layers.forEach((w, i) => {
-      part(g, new THREE.BoxGeometry(w, 0.016, w), i % 2 ? croA : croB, 0, 0.008 + i * 0.016, 0, 1, 1, 1, i * 0.12);
-    });
-    // folded corner ridges
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      part(g, unitSphere, croA, Math.cos(a) * 0.05, 0.058, Math.sin(a) * 0.05, 0.025, 0.012, 0.025);
-    }
-    part(g, unitSphere, creamMat, 0, 0.062, 0, 0.034, 0.014, 0.034);
-    part(g, unitSphere, jamMat, 0, 0.074, 0, 0.016, 0.01, 0.016);
-    return g;
-  };
-
-  // ---- top shelf ----
-  const yTop = TOP + 0.41;
-  plate(px - 0.62, yTop, pz, 0.2);
-  croissantAt(px - 0.72, yTop + 0.012, pz - 0.06, 0.2, 1);
-  croissantAt(px - 0.52, yTop + 0.012, pz + 0.08, -0.25, 1);
-
-  plate(px - 0.1, yTop, pz, 0.2);
-  danishAt(px - 0.18, yTop + 0.012, pz - 0.05, 0.3, 1);
-  danishAt(px + 0.0, yTop + 0.012, pz + 0.07, -0.2, 1);
-
-  plate(px + 0.5, yTop, pz, 0.2);
-  muffinAt(px + 0.42, yTop + 0.012, pz - 0.04);
-  muffinAt(px + 0.6, yTop + 0.012, pz + 0.07);
-
-  // ---- bottom shelf ----
-  const yBot = TOP + 0.04;
-  plate(px - 0.62, yBot, pz, 0.2);
-  croissantAt(px - 0.76, yBot + 0.012, pz - 0.08, 0.1, 1);
-  croissantAt(px - 0.58, yBot + 0.012, pz + 0.0, -0.1, 1);
-  croissantAt(px - 0.5, yBot + 0.012, pz + 0.1, 0.35, 0.95);
-
-  plate(px - 0.08, yBot, pz, 0.2);
-  muffinAt(px - 0.16, yBot + 0.012, pz - 0.03);
-  muffinAt(px + 0.02, yBot + 0.012, pz + 0.07);
-
-  plate(px + 0.44, yBot, pz, 0.15);
-  swirlAt(px + 0.44, yBot + 0.012, pz);
-  plate(px + 0.76, yBot, pz, 0.15);
-  swirlAt(px + 0.76, yBot + 0.012, pz, 0.95);
-
-  pointLight(0xffc27a, 0.4, 2, px, TOP + 0.7, pz);
+  // ---------- bakery display case (see bakeryCase.ts) ----------
+  buildBakeryCase(barRoot, {
+    M,
+    TOP,
+    brass,
+    bean,
+    pot,
+    leaf,
+    leafLight,
+    walnutPlain,
+    pointLight,
+  });
 
   // brass-framed sign
   box(0.54, 0.66, 0.03, brass, -0.35, TOP + 0.31, -5.955);
@@ -922,6 +646,11 @@ export function buildBar(root: THREE.Object3D, M: Materials) {
   );
   chalk.position.set(-0.35, TOP + 0.31, -5.925);
   barRoot.add(chalk);
+
+  // ---------- welcoming waitress in chef clothes (see waitress.ts) ----------
+  // she always faces the camera, smiles and waves with a "Welcome!" bubble.
+  // move x / z to put her next to your door; set voice: true to also say it aloud.
+  buildWaitress(barRoot, { x: 0.9, z: -5.3, hat: true, voice: false });
 
   // ---------- bar stools ----------
   const ringGeo = new THREE.TorusGeometry(0.17, 0.012, 6, 24);

@@ -1,6 +1,6 @@
 
 import * as THREE from 'three';
-import { ROOM } from '@/lib/room';
+import { ROOM } from '@/lib/threeLib/room';
 import { makeBuilders } from '../builders';
 import { type Materials, mat } from '../materials';
 import { makeCanvas } from '../canvas';

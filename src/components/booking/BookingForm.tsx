@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
-import { MIN_MINUTES, fmtDate, isFreeFor, mins, rangeLabel } from "@/lib/time";
+import { MIN_MINUTES, fmtDate, isFreeFor, mins, rangeLabel } from "@/lib/threeLib/time";
 import type { TableAvailability } from "@/types/table";
 import { TableGrid } from "./TableGrid";
 import { TimeRangePicker, type Range } from "./TimeRangePicker";

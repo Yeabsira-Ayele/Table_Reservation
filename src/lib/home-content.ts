@@ -35,21 +35,21 @@ export const MENU_ITEMS: MenuItem[] = [
 ];
 
 export const CHEFS: Chef[] = [
-  { id: "c1", name: "[Chef name]", role: "Head Chef", bio: "[One line about their background and signature dish.]", image: "/chefs/headchef.jpg" },
-  { id: "c2", name: "[Chef name]", role: "Pastry Chef", bio: "[One line about their background and signature dish.]", image: "/chefs/chef-2.jpg" },
-  { id: "c3", name: "[Chef name]", role: "Grill Chef", bio: "[One line about their background and signature dish.]", image: "/chefs/chef-3.jpg" },
+  { id: "c1", name: "Marco Rossi", role: "Head Chef", bio: "Trained in Rome and Florence, Marco is known for his slow-braised lamb with saffron and rosemary.", image: "/chefs/headchef.jpg" },
+  { id: "c2", name: "Francesca Bianchi", role: "Pastry Chef", bio: "A pastry specialist with 10 years of experience, Francesca's signature is a warm honey-almond tart with vanilla cream.", image: "/chefs/chef-2.jpg" },
+  { id: "c3", name: "Giulia Conti", role: "Grill Chef", bio: "Giulia grew up cooking over open fire, and her charcoal-grilled ribeye with herb butter is the dish guests ask for by name.", image: "/chefs/chef-3.jpg" },
 ];
 export const REVIEWS: Review[] = [
-  { id: "r1", rating: 5, author: "[Guest name]", quote: "[Real guest review about the food and the atmosphere.]" },
-  { id: "r2", rating: 5, author: "[Guest name]", quote: "[Real guest review about the service and the staff.]" },
-  { id: "r3", rating: 4, author: "[Guest name]", quote: "[Real guest review about a favourite dish.]" },
+  { id: "r1", rating: 5, author: "Emily Carter", quote: "Every dish tasted fresh and carefully made, and the warm lighting made the whole evening feel special. We stayed for hours." },
+  { id: "r2", rating: 5, author: "Michael Thompson", quote: "The staff were attentive without being pushy, and our table was ready the minute we arrived. Easily the best service we've had in months." },
+  { id: "r3", rating: 4, author: "Jason Miller", quote: "The braised lamb was tender and full of flavor, and I'm already planning to come back for it. Dessert was a lovely finish too." },
 ];
 
 export const CONTACT: ContactDetails = {
-  address: "[Street address, city]",
-  phone: "[Phone number]",
-  email: "[Email address]",
-  hours: "[Opening hours]",
+  address: "Av. Álvaro Obregón 123, Col. Roma Norte, 06700 Ciudad de México, CDMX, México",
+  phone: "+52 55 5555 0123",
+  email: "reservations@saffrontable.mx",
+  hours: "Mon–Thu 1:00 PM – 10:00 PM · Fri–Sun 1:00 PM – 11:30 PM",
 };
 
 

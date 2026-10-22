@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
-import { fmtDate, rangeLabel } from "@/lib/time";
+import { fmtDate, rangeLabel } from "@/lib/threeLib/time";
 
 export const metadata: Metadata = { title: "Booking confirmed" };
 

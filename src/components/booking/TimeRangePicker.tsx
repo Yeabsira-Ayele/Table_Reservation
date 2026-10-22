@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { Field, Input, Select } from "@/components/ui/input";
-import { MIN_MINUTES, PRESETS, mins, slots, t12 } from "@/lib/time";
+import { MIN_MINUTES, PRESETS, mins, slots, t12 } from "@/lib/threeLib/time";
 
 export interface Range {
   date: string;

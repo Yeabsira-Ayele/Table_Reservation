@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StateMessage } from "@/components/ui/state-message";
-import { fmtDate, rangeLabel } from "@/lib/time";
+import { fmtDate, rangeLabel } from "@/lib/threeLib/time";
 import type { Reservation } from "@/types/reservation";
 
 export function ReservationsTable({ reservations }: { reservations: Reservation[] }) {
