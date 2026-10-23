@@ -40,7 +40,7 @@ export const FLOORPLAN = {
   },
 
   // The outdoor seating strip in front of the glass wall (tables 16-21 live here).
-  patio: { x0: ROOM.minX, z0: ROOM.maxZ, x1: ROOM.maxX, z1: ROOM.maxZ + 2.9 } as Rect,
+  patio: { x0: ROOM.minX - 0.5, z0: ROOM.maxZ, x1: ROOM.maxX + 0.5, z1: ROOM.maxZ + 2.9 } as Rect,
 } as const;
 
 /**
@@ -57,21 +57,24 @@ export const KEEP_OUT: { name: string; rect: Rect }[] = [
 // ---------- geometry helpers ----------
 
 const CHAIR_REACH = 0.62; // table edge -> far edge of a chair (matches seats.ts: gap 0.42 + chair 0.2)
+// Between two tables a chair may tuck half-way under the next table, so tables are allowed
+// to be this close (this is also how close your existing patio tables already are).
+const NEIGHBOUR_REACH = 0.5;
 
 export const rectPoly = (r: Rect): Pt[] => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
 
 /** Outline of a table PLUS its chairs, rotated and placed in the room. Used for collision checks. */
-export function tablePolygon(t: TableDef): Pt[] {
+export function tablePolygon(t: TableDef, reach = CHAIR_REACH): Pt[] {
   const local: Pt[] =
     t.shape === 'round'
       ? Array.from({ length: 24 }, (_, i) => {
           const a = (i / 24) * Math.PI * 2;
-          const r = t.r + CHAIR_REACH;
+          const r = t.r + reach;
           return [Math.cos(a) * r, Math.sin(a) * r] as Pt;
         })
       : (() => {
           const hx = t.w / 2 + 0.1;
-          const hz = t.d / 2 + CHAIR_REACH;
+          const hz = t.d / 2 + reach;
           return [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]] as Pt[];
         })();
   const th = ((t.rot ?? 0) * Math.PI) / 180; // same convention as three.js rotation.y
@@ -101,12 +104,28 @@ export function polygonsOverlap(a: Pt[], b: Pt[]): boolean {
 export const insideRoom = (poly: Pt[], margin = 0.1) =>
   poly.every(([x, z]) => x >= ROOM.minX + margin && x <= ROOM.maxX - margin && z >= ROOM.minZ + margin && z <= ROOM.maxZ - margin);
 
+/** Is the outline completely inside the outdoor seating area (and clear of the glass wall)? */
+const insidePatio = (poly: Pt[]) =>
+  poly.every(([x, z]) => x >= FLOORPLAN.patio.x0 + 0.05 && x <= FLOORPLAN.patio.x1 - 0.05 && z >= FLOORPLAN.patio.z0 + 0.2 && z <= FLOORPLAN.patio.z1 - 0.05);
+
+/** Tables whose centre is in front of the glass wall belong to the outdoor seating. */
+export const isOutdoor = (t: TableDef) => t.z > ROOM.maxZ;
+
 /** Why a table can't sit here, or null if the spot is fine. */
 export function placementProblem(t: TableDef, others: TableDef[]): string | null {
   const poly = tablePolygon(t);
-  if (!insideRoom(poly)) return 'It would go through a wall.';
-  for (const k of KEEP_OUT) if (polygonsOverlap(poly, rectPoly(k.rect))) return `It would block the ${k.name.toLowerCase()}.`;
-  for (const o of others) if (o.id !== t.id && polygonsOverlap(poly, tablePolygon(o))) return 'It would overlap another table.';
+  if (isOutdoor(t)) {
+    if (!insidePatio(poly)) return 'It would leave the outdoor seating area.';
+  } else {
+    if (!insideRoom(poly)) return 'It would go through a wall.';
+    for (const k of KEEP_OUT) if (polygonsOverlap(poly, rectPoly(k.rect))) return `It would block the ${k.name.toLowerCase()}.`;
+  }
+  const mine = tablePolygon(t, NEIGHBOUR_REACH);
+  for (const o of others) {
+    if (o.id !== t.id && isOutdoor(o) === isOutdoor(t) && polygonsOverlap(mine, tablePolygon(o, NEIGHBOUR_REACH))) {
+      return 'It would overlap another table.';
+    }
+  }
   return null;
 }
 
