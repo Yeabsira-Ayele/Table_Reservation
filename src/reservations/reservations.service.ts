@@ -44,9 +44,14 @@ export class ReservationsService {
       throw new BadRequestException('Reservation must be in the future');
     }
 
-    const table = await this.prisma.table.findUnique({
-      where: { table_id: dto.table_id },
-    });
+    const date = new Date(`${dto.reservation_date}T00:00:00.000Z`);
+
+    // Independent reads: fetch together so a slow database link is waited on once.
+    const [table, blackout, hours] = await Promise.all([
+      this.prisma.table.findUnique({ where: { table_id: dto.table_id } }),
+      this.prisma.blackoutDate.findUnique({ where: { date } }),
+      this.prisma.openingHours.findUnique({ where: { day_of_week: date.getUTCDay() } }),
+    ]);
     if (!table) throw new NotFoundException('Table not found');
     if (table.status !== TableStatus.available) {
       throw new BadRequestException('This table is unavailable');
@@ -58,18 +63,10 @@ export class ReservationsService {
       throw new BadRequestException('Party is smaller than this table minimum');
     }
 
-    const date = new Date(`${dto.reservation_date}T00:00:00.000Z`);
-
-    const blackout = await this.prisma.blackoutDate.findUnique({
-      where: { date },
-    });
     if (blackout) {
       throw new BadRequestException('The restaurant is closed on that date');
     }
 
-    const hours = await this.prisma.openingHours.findUnique({
-      where: { day_of_week: date.getUTCDay() },
-    });
     if (hours) {
       const open = hours.open_time.toISOString().slice(11, 16);
       const close = hours.close_time.toISOString().slice(11, 16);
@@ -126,7 +123,7 @@ export class ReservationsService {
           },
           select: publicReservationSelect,
         });
-      });
+      }, { maxWait: 10_000, timeout: 20_000 });
     } catch (error) {
       // Exclusion constraint violation (SQLSTATE 23P01) is not a known Prisma code.
       if (

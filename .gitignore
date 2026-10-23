@@ -59,3 +59,9 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /generated/prisma
+
+.env
+src_backup
+preview.sql
+prisma.config.old.ts
+*.zip
