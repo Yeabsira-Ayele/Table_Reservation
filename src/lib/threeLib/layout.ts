@@ -1,5 +1,5 @@
 import type { TableDef } from '../types';
-import type { Table } from '@/types/table';
+import { CATEGORY_LABEL, type Table, type TableCategory } from '@/types/table';
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? parseFloat(v) : (v as number);
@@ -9,8 +9,6 @@ const num = (v: unknown): number | null => {
 // Sensible footprint when a rect table has no width/depth saved yet.
 const rectSize = (cap: number) => ({ w: cap <= 2 ? 0.9 : cap <= 4 ? 1.5 : 2.5, d: 0.9 });
 
-const label = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-
 /** Turns a table row from the API into what the 3D engine draws. Returns null if it has no position. */
 export function toTableDef(t: Table): TableDef | null {
   const x = num(t.pos_x);
@@ -19,7 +17,7 @@ export function toTableDef(t: Table): TableDef | null {
 
   const base = {
     id: t.table_id,
-    type: t.category ? label(t.category) : `Table for ${t.seating_capacity}`,
+    type: CATEGORY_LABEL[t.category as TableCategory] ?? `Table for ${t.seating_capacity}`,
     cap: t.seating_capacity,
     x,
     z,

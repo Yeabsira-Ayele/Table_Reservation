@@ -1,9 +1,8 @@
 // One-off: loads the 23 tables that used to be hardcoded in the 3D scene into the backend.
 // Usage (Node 18+, backend running, an owner/admin account):
 //   API_URL=http://localhost:3000 ADMIN_EMAIL=you@x.com ADMIN_PASSWORD=secret node scripts/seed-tables.mjs
-// Set CATEGORY_* below to values that exist in enum TableCategory in schema.prisma.
 const API = process.env.API_URL ?? 'http://localhost:3000';
-const CATEGORY = { two: 'standard', four: 'standard', family: 'family' };
+const CATEGORY = { two: 'for_2', four: 'for_4', family: 'group' }; // enum TableCategory
 
 const rect = (cap, w, d) => ({ shape: 'rect', width: w, depth: d, seating_capacity: cap });
 const two = rect(2, 0.9, 0.9), four = rect(4, 1.5, 0.9);

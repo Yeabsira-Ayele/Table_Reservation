@@ -4,8 +4,13 @@ export type TableStatus = "available" | "unavailable";
 // Per-table state computed by the server (GET /tables/availability).
 export type ApiTableState = "available" | "reserved" | "occupied" | "too_small" | "unavailable";
 
-// Must match enum TableCategory in schema.prisma.
-export const TABLE_CATEGORIES = ["standard", "family", "bar", "outdoor"] as const;
+// Matches enum TableCategory in schema.prisma.
+export const TABLE_CATEGORIES = ["for_2", "for_4", "group"] as const;
+export const CATEGORY_LABEL: Record<TableCategory, string> = {
+  for_2: "Table for 2",
+  for_4: "Table for 4",
+  group: "Family | Group",
+};
 export type TableCategory = (typeof TABLE_CATEGORIES)[number];
 
 export interface Table {

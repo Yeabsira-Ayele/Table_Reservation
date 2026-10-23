@@ -7,14 +7,16 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { TABLE_CATEGORIES, type Table } from "@/types/table";
+import { type Table, type TableCategory } from "@/types/table";
 
 // The screen changes only after the server says yes.
+// Chosen automatically from the seat count (matches enum TableCategory in the database).
+const categoryFor = (seats: number): TableCategory => (seats <= 2 ? "for_2" : seats <= 4 ? "for_4" : "group");
+
 export function TableManager({ initialTables }: { initialTables: Table[] }) {
   const [tables, setTables] = useState(initialTables);
   const [name, setName] = useState("");
   const [seats, setSeats] = useState("4");
-  const [category, setCategory] = useState<string>(TABLE_CATEGORIES[0]);
   const [shape, setShape] = useState<"rect" | "round">("rect");
   const [posX, setPosX] = useState("0");
   const [posZ, setPosZ] = useState("0");
@@ -47,7 +49,7 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
         body: JSON.stringify({
           name: label,
           seating_capacity: n,
-          category,
+          category: categoryFor(n),
           shape,
           // 3D size. Round tables need a radius, rectangular ones a width and depth.
           ...(shape === "round" ? { radius: 0.7 } : { width: n <= 2 ? 0.9 : n <= 4 ? 1.5 : 2.5, depth: 0.9 }),
@@ -100,12 +102,7 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
           <Field label="Name" htmlFor="table-name"><Input id="table-name" placeholder="Table 7" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Seats" htmlFor="table-seats"><Input id="table-seats" type="number" min={1} max={20} value={seats} onChange={(e) => setSeats(e.target.value)} /></Field>
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label="Category" htmlFor="table-category">
-            <Select id="table-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              {TABLE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </Select>
-          </Field>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Shape" htmlFor="table-shape">
             <Select id="table-shape" value={shape} onChange={(e) => setShape(e.target.value as "rect" | "round")}>
               <option value="rect">Rectangular</option>

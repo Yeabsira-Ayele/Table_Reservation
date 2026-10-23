@@ -9,7 +9,7 @@ import { availabilityPath } from '@/lib/Tablemap';
 import { toTableDef } from '@/lib/threeLib/layout';
 import { rangeLabel, todayInRestaurant } from '@/lib/threeLib/time';
 import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
-import type { TableAvailability } from '@/types/table';
+import { CATEGORY_LABEL, type TableAvailability, type TableCategory } from '@/types/table';
 
 export default function RestaurantSection() {
   const [view, setView] = useState<ViewMode>('3d');
@@ -58,7 +58,13 @@ export default function RestaurantSection() {
 
   const pickedBackend = pickedId === null ? undefined : byBackendId.get(pickedId);
   const reserveTable = pickedBackend
-    ? { backendId: pickedBackend.table_id, name: pickedBackend.name, capacity: pickedBackend.seating_capacity }
+    ? {
+        backendId: pickedBackend.table_id,
+        name: pickedBackend.name,
+        capacity: pickedBackend.seating_capacity,
+        place: pickedBackend.zone?.name,
+        kind: CATEGORY_LABEL[pickedBackend.category as TableCategory],
+      }
     : null;
 
   function handlePick(id: number | null) {

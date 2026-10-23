@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { Range } from '@/components/booking/TimeRangePicker';
-import { Field, Input } from '@/components/ui/input';
 import { api, ApiError } from '@/lib/api';
 import { availabilityPath } from '@/lib/Tablemap';
 import { fmtDate, isFreeFor, rangeLabel } from '@/lib/threeLib/time';
@@ -22,6 +21,10 @@ export interface ReserveTable {
   backendId: number;
   name: string;
   capacity: number;
+  /** Where it is, e.g. the zone name ("Left window"). */
+  place?: string;
+  /** e.g. "Table for 2". */
+  kind?: string;
 }
 
 interface Props {
@@ -34,14 +37,29 @@ interface Props {
 }
 
 const primaryBtn =
-  'h-11 cursor-pointer rounded-xl bg-primary px-5 font-medium text-primary-foreground transition-opacity ' +
+  'h-10 w-full cursor-pointer rounded-lg bg-primary px-4 text-[15px] font-medium text-primary-foreground transition-opacity ' +
   'hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 const ghostBtn =
-  'h-11 cursor-pointer rounded-xl border border-border bg-background px-5 text-foreground transition-colors ' +
+  'h-10 w-full cursor-pointer rounded-lg border border-border bg-background px-4 text-[15px] text-foreground transition-colors ' +
   'hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+const inputCls =
+  'h-10 w-full rounded-lg border border-border bg-background px-2.5 text-[15px] text-foreground placeholder:text-muted-foreground ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent';
+
+// Small field: label above, error below. Text stays at least 14px so it is easy to read.
+function F({ label, id, error, children }: { label: string; id: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm text-muted-foreground">{label}</label>
+      {children}
+      {error && <p id={`${id}-error`} className="text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
@@ -53,7 +71,6 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 export default function ReserveDialog({ open, table, range, onClose, onBooked }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [step, setStep] = useState<Step>('form');
   const [f, setF] = useState<Fields>(EMPTY);
@@ -62,19 +79,24 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
   const [submitting, setSubmitting] = useState(false);
   const [reference, setReference] = useState<number | null>(null);
 
-  // Native <dialog>: focus trap and Esc come from the browser. It lives inside the
-  // viewport container, so it also shows in fullscreen.
+  // Start from the form whenever the panel opens or another table is picked.
+  const tableId = table?.backendId;
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      setStep('form');
-      setErrors({});
-      setFormError('');
-      d.showModal();
-    }
-    if (!open && d.open) d.close();
-  }, [open]);
+    if (!open) return;
+    setStep('form');
+    setErrors({});
+    setFormError('');
+  }, [open, tableId]);
+
+  // Esc closes the panel (not while a booking is being sent).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, submitting, onClose]);
 
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF((p) => ({ ...p, [k]: e.target.value }));
@@ -146,57 +168,81 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
 
   const when = `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)}`;
 
+  if (!open || !table) return null;
+
+  // Docked panel inside the 3D view: the room stays visible and clickable.
+  // Right side on wider screens (left of the view buttons), bottom sheet on phones.
   return (
-    <dialog
-      ref={ref}
+    <aside
+      role="dialog"
+      aria-modal="false"
       aria-labelledby={titleId}
-      onClose={onClose}
-      onCancel={(e) => submitting && e.preventDefault()}
-      onClick={(e) => e.target === ref.current && !submitting && onClose()}
-      className="m-auto w-[min(94vw,34rem)] rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/60"
+      className="absolute inset-x-2 bottom-2 z-30 flex max-h-[85%] flex-col rounded-xl border border-border bg-card/95 text-foreground shadow-2xl backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-20 sm:top-3 sm:max-h-[calc(100%-1.5rem)] sm:w-[17.5rem]"
     >
-      <div className="max-h-[88dvh] overflow-y-auto p-5 sm:p-6">
+      <button
+        type="button"
+        aria-label="Close"
+        disabled={submitting}
+        onClick={onClose}
+        className="absolute right-2 top-2 z-10 grid size-7 cursor-pointer place-items-center rounded-full border border-border bg-background text-base leading-none hover:bg-soft disabled:opacity-50"
+      >
+        ×
+      </button>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {table && step === 'form' && (
           <>
-            <h2 id={titleId} className="font-serif text-xl font-semibold">Reserve {table.name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{when} · seats up to {table.capacity}</p>
+            {/* Table details first, so the guest knows exactly what they picked */}
+            <header className="border-b border-border pb-2 pr-8">
+              <h2 id={titleId} className="font-serif text-lg font-semibold leading-tight">{table.name}</h2>
+              <p className="text-sm text-muted-foreground">
+                Seats up to {table.capacity}{table.kind ? ` · ${table.kind}` : ''}
+              </p>
+              {table.place && <p className="text-sm text-muted-foreground">Place: {table.place}</p>}
+              <p className="mt-1 text-sm font-medium">{when}</p>
+            </header>
 
-            <form onSubmit={toConfirm} noValidate className="mt-5 space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="First name" htmlFor="rd_first" error={errors.first_name}>
-                  <Input id="rd_first" autoComplete="given-name" value={f.first_name} onChange={set('first_name')} aria-invalid={!!errors.first_name} />
-                </Field>
-                <Field label="Last name" htmlFor="rd_last" error={errors.last_name}>
-                  <Input id="rd_last" autoComplete="family-name" value={f.last_name} onChange={set('last_name')} aria-invalid={!!errors.last_name} />
-                </Field>
-                <Field label="Phone" htmlFor="rd_phone" error={errors.phone_number}>
-                  <Input id="rd_phone" type="tel" autoComplete="tel" placeholder="+251911000000" value={f.phone_number} onChange={set('phone_number')} aria-invalid={!!errors.phone_number} />
-                </Field>
-                <Field label="Email (optional)" htmlFor="rd_email" error={errors.email}>
-                  <Input id="rd_email" type="email" autoComplete="email" placeholder="you@example.com" value={f.email} onChange={set('email')} aria-invalid={!!errors.email} />
-                </Field>
+            <form onSubmit={toConfirm} noValidate className="mt-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <F label="First name" id="rd_first" error={errors.first_name}>
+                  <input id="rd_first" className={inputCls} autoComplete="given-name" value={f.first_name} onChange={set('first_name')} aria-invalid={!!errors.first_name} />
+                </F>
+                <F label="Last name" id="rd_last" error={errors.last_name}>
+                  <input id="rd_last" className={inputCls} autoComplete="family-name" value={f.last_name} onChange={set('last_name')} aria-invalid={!!errors.last_name} />
+                </F>
               </div>
-              <Field label="Guests" htmlFor="rd_guests" error={errors.guests}>
-                <Input id="rd_guests" type="number" inputMode="numeric" min={1} max={20} value={f.guests} onChange={set('guests')} aria-invalid={!!errors.guests} />
-              </Field>
-              <Field label="Special requests (optional)" htmlFor="rd_notes">
-                <Input id="rd_notes" placeholder="Allergies, occasion, high chair…" value={f.special_requests} onChange={set('special_requests')} />
-              </Field>
+              <F label="Phone" id="rd_phone" error={errors.phone_number}>
+                <input id="rd_phone" type="tel" className={inputCls} autoComplete="tel" placeholder="+251911000000" value={f.phone_number} onChange={set('phone_number')} aria-invalid={!!errors.phone_number} />
+              </F>
+              <F label="Guests" id="rd_guests" error={errors.guests}>
+                <div className="w-24">
+                  <input id="rd_guests" type="number" inputMode="numeric" min={1} max={20} className={inputCls} value={f.guests} onChange={set('guests')} aria-invalid={!!errors.guests} />
+                </div>
+              </F>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" className={ghostBtn} onClick={onClose}>Cancel</button>
-                <button type="submit" className={primaryBtn}>Continue</button>
-              </div>
+              <details className="text-sm">
+                <summary className="cursor-pointer select-none text-muted-foreground underline-offset-2 hover:underline">
+                  Add email or a note (optional)
+                </summary>
+                <div className="mt-2 space-y-2.5">
+                  <F label="Email" id="rd_email" error={errors.email}>
+                    <input id="rd_email" type="email" className={inputCls} autoComplete="email" placeholder="you@example.com" value={f.email} onChange={set('email')} aria-invalid={!!errors.email} />
+                  </F>
+                  <F label="Special requests" id="rd_notes">
+                    <input id="rd_notes" className={inputCls} placeholder="Allergies, occasion…" value={f.special_requests} onChange={set('special_requests')} />
+                  </F>
+                </div>
+              </details>
+
+              <button type="submit" className={primaryBtn}>Continue</button>
             </form>
           </>
         )}
 
         {table && step === 'confirm' && (
           <>
-            <h2 id={titleId} className="font-serif text-xl font-semibold">Confirm your reservation?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Please check the details before you confirm.</p>
+            <h2 id={titleId} className="pr-8 font-serif text-lg font-semibold leading-tight">Confirm your reservation?</h2>
 
-            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl bg-soft p-4 text-sm">
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg bg-soft p-3 text-sm">
               <Row k="Table" v={table.name} />
               <Row k="Date" v={fmtDate(range.date)} />
               <Row k="Time" v={rangeLabel(range.from, range.to)} />
@@ -208,24 +254,24 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
             </dl>
 
             {formError && (
-              <p role="alert" className="mt-4 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>
+              <p role="alert" className="mt-3 rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">{formError}</p>
             )}
 
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" className={ghostBtn} disabled={submitting} onClick={() => setStep('form')}>Go back</button>
+            <div className="mt-3 space-y-2">
               <button type="button" className={primaryBtn} disabled={submitting} onClick={submit}>
                 {submitting ? 'Booking…' : 'Confirm reservation'}
               </button>
+              <button type="button" className={ghostBtn} disabled={submitting} onClick={() => setStep('form')}>Go back</button>
             </div>
           </>
         )}
 
         {table && step === 'done' && (
           <div role="status" className="text-center">
-            <div aria-hidden className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success text-2xl text-on-status">✓</div>
-            <h2 id={titleId} className="font-serif text-2xl font-semibold">You&apos;re booked!</h2>
-            <p className="mt-1 text-muted-foreground">Keep your reference handy when you arrive.</p>
-            <dl className="mx-auto my-6 grid max-w-xs grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-left text-sm">
+            <div aria-hidden className="mx-auto mb-2 grid size-10 place-items-center rounded-full bg-success text-lg text-on-status">✓</div>
+            <h2 id={titleId} className="font-serif text-lg font-semibold">You&apos;re booked!</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Keep your reference for arrival.</p>
+            <dl className="mx-auto my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-left text-sm">
               {reference !== null && <Row k="Reference" v={`#${reference}`} />}
               <Row k="Table" v={table.name} />
               <Row k="Date" v={fmtDate(range.date)} />
@@ -237,16 +283,16 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
 
         {table && step === 'taken' && (
           <div role="alert">
-            <h2 id={titleId} className="font-serif text-xl font-semibold">That table was just taken</h2>
-            <p className="mt-2 text-muted-foreground">
+            <h2 id={titleId} className="pr-8 font-serif text-lg font-semibold leading-tight">That table was just taken</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
               Someone booked {table.name} for part of those times. Pick another table or change the time.
             </p>
-            <div className="mt-5 flex justify-end">
+            <div className="mt-3">
               <button type="button" className={primaryBtn} onClick={onClose}>Choose another table</button>
             </div>
           </div>
         )}
       </div>
-    </dialog>
+    </aside>
   );
 }
