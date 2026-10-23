@@ -5,16 +5,16 @@ import Viewport from '@/components/Viewport';
 import ReserveDialog from '@/components/ReserveDialog';
 import type { Range } from '@/components/booking/TimeRangePicker';
 import { useApi } from '@/hooks/use-api';
-import { availabilityPath, toBackendId } from '@/lib/Tablemap';
-import { TABLES } from '@/lib/threeLib/tables';
+import { availabilityPath } from '@/lib/Tablemap';
+import { toTableDef } from '@/lib/threeLib/layout';
 import { rangeLabel, todayInRestaurant } from '@/lib/threeLib/time';
-import type { MarkerState, ViewMode } from '@/lib/types';
+import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
 import type { TableAvailability } from '@/types/table';
 
 export default function RestaurantSection() {
   const [view, setView] = useState<ViewMode>('3d');
   const [range, setRange] = useState<Range>(() => ({ date: todayInRestaurant(), from: '19:00', to: '21:00' }));
-  const [pickedId, setPickedId] = useState<number | null>(null); // 3D layout id
+  const [pickedId, setPickedId] = useState<number | null>(null); // backend table_id
   const [notice, setNotice] = useState('');
 
   // Real availability from the backend, for the chosen date and time range
@@ -28,26 +28,35 @@ export default function RestaurantSection() {
 
   const byBackendId = useMemo(() => new Map((tables ?? []).map((t) => [t.table_id, t])), [tables]);
 
+  // What the 3D scene draws: straight from the backend rows (position, shape, size, seats).
+  const layout = useMemo<TableDef[]>(
+    () => (tables ?? []).map(toTableDef).filter((t): t is TableDef => t !== null),
+    [tables],
+  );
+
   const markers = useMemo(() => {
     const out: Record<number, MarkerState> = {};
-    if (!tables) return out;
-    for (const t of TABLES) {
-      const bt = byBackendId.get(toBackendId(t.id));
+    for (const t of layout) {
+      const bt = byBackendId.get(t.id);
       out[t.id] =
         t.id === pickedId
           ? 'selected'
           : !bt || bt.status !== 'available'
-            ? 'occupied' // not in the backend, or switched off by the restaurant
+            ? 'occupied' // switched off by the restaurant
             : bt.available
               ? 'available'
-              : 'reserved';
+              : bt.state === 'occupied'
+                ? 'occupied'
+                : bt.state === 'too_small'
+                  ? 'too_small'
+                  : 'reserved';
     }
     return out;
-  }, [tables, byBackendId, pickedId]);
+  }, [layout, byBackendId, pickedId]);
 
-  const freeCount = TABLES.filter((t) => byBackendId.get(toBackendId(t.id))?.available).length;
+  const freeCount = layout.filter((t) => byBackendId.get(t.id)?.available).length;
 
-  const pickedBackend = pickedId === null ? undefined : byBackendId.get(toBackendId(pickedId));
+  const pickedBackend = pickedId === null ? undefined : byBackendId.get(pickedId);
   const reserveTable = pickedBackend
     ? { backendId: pickedBackend.table_id, name: pickedBackend.name, capacity: pickedBackend.seating_capacity }
     : null;
@@ -58,7 +67,7 @@ export default function RestaurantSection() {
       setNotice('Availability is still loading. Try again in a moment.');
       return;
     }
-    const bt = byBackendId.get(toBackendId(id));
+    const bt = byBackendId.get(id);
     if (!bt || !bt.available) {
       setNotice(`${bt?.name ?? `Table ${id}`} isn't available ${rangeLabel(range.from, range.to)}. Pick another table or time.`);
       return;
@@ -86,6 +95,7 @@ export default function RestaurantSection() {
       {/* The 3D view fills its parent, so this wrapper must have a height */}
       <div className="h-[70vh] min-h-[520px] w-full overflow-hidden bg-black shadow-xl">
         <Viewport
+          tables={layout}
           view={view}
           markers={markers}
           onPick={handlePick}
@@ -97,22 +107,22 @@ export default function RestaurantSection() {
             setNotice('');
           }}
           freeCount={freeCount}
-          totalCount={TABLES.length}
+          totalCount={layout.length}
           loading={loading}
         >
-          {(notice || (error && !tables)) && (
+          {(notice || (error && !tables) || (tables && layout.length === 0)) && (
             <div
               role="status"
               className="absolute left-1/2 top-3 z-20 w-[min(92%,26rem)] -translate-x-1/2 rounded-xl border border-border bg-card/95 px-4 py-2.5 text-center text-sm text-foreground shadow-lg backdrop-blur"
             >
-              {notice || (
+              {notice || (tables && layout.length === 0 ? 'No tables have been placed on the floor plan yet.' : (
                 <>
                   Couldn&apos;t load availability.{' '}
                   <button type="button" className="font-semibold underline" onClick={reload}>
                     Try again
                   </button>
                 </>
-              )}
+              ))}
             </div>
           )}
 

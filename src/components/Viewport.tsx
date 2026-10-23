@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { MarkerState, ViewMode } from '@/lib/types';
+import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
 import type { Range } from './booking/TimeRangePicker';
 import { RestaurantEngine } from '@/three/RestaurantEngine';
 import AvailabilityControl from './AvailabilityControl';
 
 interface Props {
+  /** Tables to draw, from the backend. */
+  tables: TableDef[];
   view: ViewMode;
   markers: Record<number, MarkerState>;
   onPick: (id: number | null) => void;
@@ -33,6 +35,7 @@ const activeBtn = '!border-primary !bg-primary !text-primary-foreground';
 const HINT_KEY = 'availabilityHintSeen';
 
 export default function Viewport({
+  tables,
   view,
   markers,
   onPick,
@@ -93,6 +96,10 @@ export default function Viewport({
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    engineRef.current?.setTables(tables);
+  }, [tables]);
 
   useEffect(() => {
     engineRef.current?.setMarkers(markers);

@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
+import { availabilityPath as apiAvailabilityPath } from "@/lib/Tablemap";
 import { MIN_MINUTES, fmtDate, isFreeFor, mins, rangeLabel } from "@/lib/threeLib/time";
 import type { TableAvailability } from "@/types/table";
 import { TableGrid } from "./TableGrid";
@@ -16,7 +17,7 @@ import { TimeRangePicker, type Range } from "./TimeRangePicker";
 const PHONE = /^\+?[0-9]{7,15}$/; // same rule as the backend
 const EMAIL = /^\S+@\S+\.\S+$/;
 
-type Fields = { first_name: string; last_name: string; phone_number: string; email: string; special_requests: string };
+type Fields = { first_name: string; last_name: string; phone_number: string; email: string; special_requests: string; guests: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 type Saved = { reservation_id: number; table: { name: string } };
 
@@ -36,13 +37,15 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
   const router = useRouter();
   const [range, setRange] = useState<Range>({ date: initialDate, from: "15:00", to: "19:00" });
   const [tableId, setTableId] = useState<number | null>(null);
-  const [f, setF] = useState<Fields>({ first_name: "", last_name: "", phone_number: "", email: "", special_requests: "" });
+  const [f, setF] = useState<Fields>({ first_name: "", last_name: "", phone_number: "", email: "", special_requests: "", guests: "2" });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // Availability depends on the date and the whole time range. The server works it out.
-  const availabilityPath = `/tables/availability?${new URLSearchParams({ date: range.date, start_time: range.from, end_time: range.to })}`;
+  const partySize = Number(f.guests);
+  const partyOk = Number.isInteger(partySize) && partySize >= 1 && partySize <= 20;
+  const availabilityPath = apiAvailabilityPath(range, partyOk ? partySize : undefined);
   const { data: tables, error, loading, reload } = useApi<TableAvailability[]>(availabilityPath);
   const table = tables?.find((t) => t.table_id === tableId && t.available);
 
@@ -53,6 +56,9 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
     if (!f.first_name.trim()) e.first_name = "Enter your first name";
     if (!f.last_name.trim()) e.last_name = "Enter your last name";
     if (!PHONE.test(f.phone_number.trim())) e.phone_number = "Use 7–15 digits, for example +251911000000";
+    if (!partyOk) e.guests = "Enter a party size from 1 to 20";
+    else if (table && partySize > table.seating_capacity) e.guests = `${table.name} seats up to ${table.seating_capacity}`;
+    else if (table?.min_capacity && partySize < table.min_capacity) e.guests = `${table.name} needs at least ${table.min_capacity} guests`;
     if (f.email.trim() && !EMAIL.test(f.email.trim())) e.email = "That email looks incorrect";
     return e;
   }
@@ -90,6 +96,7 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
           last_name: f.last_name.trim(),
           phone_number: f.phone_number.trim(),
           table_id: table.table_id,
+          party_size: partySize,
           reservation_date: range.date,
           start_time: range.from,
           end_time: range.to,
@@ -98,7 +105,7 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
         }),
       });
       // Next.js keeps this page alive in the background, so clear it for the next booking.
-      setF({ first_name: "", last_name: "", phone_number: "", email: "", special_requests: "" });
+      setF({ first_name: "", last_name: "", phone_number: "", email: "", special_requests: "", guests: "2" });
       setErrors({});
       setTableId(null);
       reload(); // the table you just booked should now show as unavailable
@@ -120,6 +127,11 @@ export function BookingForm({ initialDate, minDate }: { initialDate: string; min
     <div className="space-y-4">
       <Step n={1} title="When would you like to dine?">
         <TimeRangePicker minDate={minDate} value={range} onChange={(next) => { setRange(next); setTableId(null); setFormError(""); }} />
+        <div className="mt-4 max-w-[12rem]">
+          <Field label="Guests" htmlFor="guests" error={errors.guests}>
+            <Input id="guests" type="number" inputMode="numeric" min={1} max={20} value={f.guests} onChange={set("guests")} aria-invalid={!!errors.guests} />
+          </Field>
+        </div>
       </Step>
 
       <Step n={2} title="Choose a table">

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-export type TableState = "available" | "booked" | "offline";
+export type TableState = "available" | "booked" | "offline" | "too_small";
 
 interface Props {
   name: string;
@@ -32,7 +32,7 @@ export function TableCard({ name, seats, state, detail, selected, onSelect }: Pr
         {free ? "Available" : "Unavailable"}
       </span>
       <span className="mt-2 block text-sm text-muted-foreground">
-        {state === "booked" ? `Booked ${detail}` : state === "offline" ? "Not in service" : `${seats} seats`}
+        {state === "booked" ? `Booked ${detail}` : state === "offline" ? "Not in service" : state === "too_small" ? `Doesn't suit your party · ${seats} seats` : `${seats} seats`}
       </span>
     </button>
   );

@@ -8,5 +8,7 @@ export interface DashboardResponse {
     unavailableTables: number;
     totalReservations: number;
     totalAdmins: number;
+    todayReservations: number;
+    reservationsByStatus: Record<string, number>;
   };
 }

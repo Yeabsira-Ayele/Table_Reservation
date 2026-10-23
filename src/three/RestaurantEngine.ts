@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 // [ROOM CHANGE 1] new import
 import { ROOM } from '@/lib/threeLib/room';
-import { STATUS_COLORS, STATUS_LABEL, TABLES } from '@/lib/threeLib/tables';
-import type { MarkerState, ViewMode } from '@/lib/types';
+import { STATUS_COLORS, STATUS_LABEL } from '@/lib/threeLib/tables';
+import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
 import { buildEnvironment } from './environments/index';
 import { buildTable, type BuiltTable } from './furniture';
-import { createMaterials } from './materials';
+import { createMaterials, type Materials } from './materials';
 
 export interface EngineCallbacks {
   /** Called with a table id, or null when the empty scene is clicked. */
@@ -39,6 +39,9 @@ export class RestaurantEngine {
   private camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
   private controls: OrbitControls;
   private tables = new Map<number, BuiltTable>();
+  private M!: Materials;
+  private layoutKey = '';
+  private lastMarkers: Record<number, MarkerState> = {};
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
   private goal: THREE.Vector3 | null = null;
@@ -77,9 +80,9 @@ export class RestaurantEngine {
 
     this.addLights();
 
-    const M = createMaterials();
-    buildEnvironment(this.scene, M);
-    TABLES.forEach((t) => this.tables.set(t.id, buildTable(t, M, this.scene)));
+    this.M = createMaterials();
+    buildEnvironment(this.scene, this.M);
+    // Tables are added later by setTables(), once the backend has answered.
 
     // Dev helper: shows the real extents of everything built, to help tune PLAN_* above.
     if (process.env.NODE_ENV !== 'production') {
@@ -128,7 +131,31 @@ export class RestaurantEngine {
     this.controls.autoRotateSpeed = 1.5; // higher = faster
   }
 
+  /** Replaces the tables in the scene with the ones from the backend. Skips work if nothing changed. */
+  setTables(defs: TableDef[]) {
+    const key = JSON.stringify(defs);
+    if (key === this.layoutKey) return;
+    this.layoutKey = key;
+
+    this.tables.forEach(({ group }) => {
+      this.scene.remove(group);
+      group.traverse((o) => {
+        const m = o as THREE.Mesh & THREE.Sprite;
+        if (m.isMesh) m.geometry?.dispose(); // materials are shared, keep them
+        if (m.isSprite) {
+          (m.material as THREE.SpriteMaterial).map?.dispose();
+          m.material.dispose();
+        }
+      });
+    });
+    this.tables.clear();
+
+    defs.forEach((t) => this.tables.set(t.id, buildTable(t, this.M, this.scene)));
+    this.setMarkers(this.lastMarkers);
+  }
+
   setMarkers(states: Record<number, MarkerState>) {
+    this.lastMarkers = states;
     this.tables.forEach((t, id) => {
       const state = states[id];
       if (state) t.marker.draw(STATUS_COLORS[state], STATUS_LABEL[state]);

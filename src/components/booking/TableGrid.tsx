@@ -19,7 +19,7 @@ function bookedDetail(ranges: { start: string; end: string }[], range: Range) {
 // The server decides which tables are free. This component only shows the result.
 export function TableGrid({ tables, range, selectedId, onSelect }: Props) {
   const rows = tables.map((t) => {
-    const state: TableState = t.available ? "available" : t.status !== "available" ? "offline" : "booked";
+    const state: TableState = t.available ? "available" : t.state === "too_small" ? "too_small" : t.status !== "available" ? "offline" : "booked";
     return { t, state };
   });
   const free = rows.filter((r) => r.state === "available").length;

@@ -12,11 +12,11 @@ import type { TableAvailability } from '@/types/table';
 const PHONE = /^\+?[0-9]{7,15}$/;
 const EMAIL = /^\S+@\S+\.\S+$/;
 
-type Fields = { first_name: string; last_name: string; phone_number: string; email: string; special_requests: string };
+type Fields = { first_name: string; last_name: string; phone_number: string; email: string; special_requests: string; guests: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 type Step = 'form' | 'confirm' | 'done' | 'taken';
 
-const EMPTY: Fields = { first_name: '', last_name: '', phone_number: '', email: '', special_requests: '' };
+const EMPTY: Fields = { first_name: '', last_name: '', phone_number: '', email: '', special_requests: '', guests: '2' };
 
 export interface ReserveTable {
   backendId: number;
@@ -84,6 +84,9 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
     if (!f.first_name.trim()) e.first_name = 'Enter your first name';
     if (!f.last_name.trim()) e.last_name = 'Enter your last name';
     if (!PHONE.test(f.phone_number.trim())) e.phone_number = 'Use 7–15 digits, for example +251911000000';
+    const n = Number(f.guests);
+    if (!Number.isInteger(n) || n < 1 || n > 20) e.guests = 'Enter a party size from 1 to 20';
+    else if (table && n > table.capacity) e.guests = `This table seats up to ${table.capacity}`;
     if (f.email.trim() && !EMAIL.test(f.email.trim())) e.email = 'That email looks incorrect';
     return e;
   }
@@ -101,7 +104,7 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
     setFormError('');
     try {
       // Check 1: ask the server again right now, the list on screen may be stale.
-      const fresh = await api<TableAvailability[]>(availabilityPath(range));
+      const fresh = await api<TableAvailability[]>(availabilityPath(range, Number(f.guests)));
       const current = fresh.find((t) => t.table_id === table.backendId);
       if (!current || !current.available || !isFreeFor(current, range.from, range.to)) {
         setStep('taken');
@@ -117,6 +120,7 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
           last_name: f.last_name.trim(),
           phone_number: f.phone_number.trim(),
           table_id: table.backendId,
+          party_size: Number(f.guests),
           reservation_date: range.date,
           start_time: range.from,
           end_time: range.to,
@@ -172,6 +176,9 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
                   <Input id="rd_email" type="email" autoComplete="email" placeholder="you@example.com" value={f.email} onChange={set('email')} aria-invalid={!!errors.email} />
                 </Field>
               </div>
+              <Field label="Guests" htmlFor="rd_guests" error={errors.guests}>
+                <Input id="rd_guests" type="number" inputMode="numeric" min={1} max={20} value={f.guests} onChange={set('guests')} aria-invalid={!!errors.guests} />
+              </Field>
               <Field label="Special requests (optional)" htmlFor="rd_notes">
                 <Input id="rd_notes" placeholder="Allergies, occasion, high chair…" value={f.special_requests} onChange={set('special_requests')} />
               </Field>
@@ -193,6 +200,7 @@ export default function ReserveDialog({ open, table, range, onClose, onBooked }:
               <Row k="Table" v={table.name} />
               <Row k="Date" v={fmtDate(range.date)} />
               <Row k="Time" v={rangeLabel(range.from, range.to)} />
+              <Row k="Guests" v={f.guests} />
               <Row k="Name" v={`${f.first_name.trim()} ${f.last_name.trim()}`} />
               <Row k="Phone" v={f.phone_number.trim()} />
               {f.email.trim() && <Row k="Email" v={f.email.trim()} />}
