@@ -7,7 +7,11 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { findFreeSpot } from "@/lib/floorplan";
+import { defaultFootprint, toTableDef } from "@/lib/threeLib/layout";
+import type { TableDef } from "@/lib/types";
 import { type Table, type TableCategory } from "@/types/table";
+import { FloorPlan } from "./FloorPlan";
 
 // The screen changes only after the server says yes.
 // Chosen automatically from the seat count (matches enum TableCategory in the database).
@@ -18,9 +22,6 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
   const [name, setName] = useState("");
   const [seats, setSeats] = useState("4");
   const [shape, setShape] = useState<"rect" | "round">("rect");
-  const [posX, setPosX] = useState("0");
-  const [posZ, setPosZ] = useState("0");
-  const [rotation, setRotation] = useState("0");
   const [toDelete, setToDelete] = useState<Table | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,15 +31,17 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
   async function add() {
     const label = name.trim();
     const n = Number(seats);
-    const x = Number(posX);
-    const z = Number(posZ);
-    const rot = Number(rotation);
     if (!label || !Number.isInteger(n) || n < 1) {
       setError("Enter a table name and a whole number of seats.");
       return;
     }
-    if (![x, z].every((v) => Number.isFinite(v) && v >= -50 && v <= 50) || !Number.isInteger(rot) || rot < 0 || rot > 359) {
-      setError("Position must be between -50 and 50, and rotation a whole number from 0 to 359.");
+    // The admin never types coordinates: the table goes on the first free spot of the floor plan.
+    const size = defaultFootprint(n, shape);
+    const draft: TableDef = { id: -1, type: "", cap: n, x: 0, z: 0, loc: "", rot: 0, ...size };
+    const existing = tables.map(toTableDef).filter((d): d is TableDef => d !== null);
+    const spot = findFreeSpot(draft, existing);
+    if (!spot) {
+      setError("There is no free space left on the floor plan for a table this size.");
       return;
     }
     setError("");
@@ -52,10 +55,10 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
           category: categoryFor(n),
           shape,
           // 3D size. Round tables need a radius, rectangular ones a width and depth.
-          ...(shape === "round" ? { radius: 0.7 } : { width: n <= 2 ? 0.9 : n <= 4 ? 1.5 : 2.5, depth: 0.9 }),
-          pos_x: x,
-          pos_z: z,
-          rotation: rot,
+          ...(size.shape === "round" ? { radius: size.r } : { width: size.w, depth: size.d }),
+          pos_x: spot.x,
+          pos_z: spot.z,
+          rotation: 0,
         }),
       });
       setTables((t) => [...t, created]);
@@ -97,22 +100,23 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
       {error && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{error}</p>}
 
       <Card>
+        <CardTitle>Floor plan</CardTitle>
+        <FloorPlan tables={tables} />
+      </Card>
+
+      <Card>
         <CardTitle>Add a table</CardTitle>
-        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_8rem_12rem]">
           <Field label="Name" htmlFor="table-name"><Input id="table-name" placeholder="Table 7" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Seats" htmlFor="table-seats"><Input id="table-seats" type="number" min={1} max={20} value={seats} onChange={(e) => setSeats(e.target.value)} /></Field>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Shape" htmlFor="table-shape">
             <Select id="table-shape" value={shape} onChange={(e) => setShape(e.target.value as "rect" | "round")}>
               <option value="rect">Rectangular</option>
               <option value="round">Round</option>
             </Select>
           </Field>
-          <Field label="Floor X" htmlFor="table-x"><Input id="table-x" type="number" step="0.1" value={posX} onChange={(e) => setPosX(e.target.value)} /></Field>
-          <Field label="Floor Z" htmlFor="table-z"><Input id="table-z" type="number" step="0.1" value={posZ} onChange={(e) => setPosZ(e.target.value)} /></Field>
-          <Field label="Rotation°" htmlFor="table-rot"><Input id="table-rot" type="number" min={0} max={359} value={rotation} onChange={(e) => setRotation(e.target.value)} /></Field>
         </div>
+        <p className="mt-3 text-sm text-muted-foreground">The new table is placed on the first free spot in the floor plan above.</p>
         <div className="mt-4 flex justify-end">
           <Button size="lg" onClick={add} disabled={busy}>{busy ? "Adding…" : "Add table"}</Button>
         </div>
