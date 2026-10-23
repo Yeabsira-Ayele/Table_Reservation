@@ -14,3 +14,13 @@ export function rangesOverlap(a: TimeRange, b: TimeRange): boolean {
 export function dbTimeToHHmm(value: Date): string {
   return value.toISOString().slice(11, 16);
 }
+
+// Inverse of dbTimeToHHmm: how a wall-clock "HH:mm" is written to a Postgres TIME column.
+export function hhmmToDbTime(hhmm: string): Date {
+  return new Date(`1970-01-01T${hhmm}:00.000Z`);
+}
+
+// Inclusive on both ends: from <= time <= to.
+export function isTimeBetween(time: string, from: string, to: string): boolean {
+  return from <= time && time <= to;
+}

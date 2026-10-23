@@ -28,10 +28,11 @@ export class SessionAuth extends SessionCookieProvider<{
         admin_id: true,
         name: true,
         email: true,
+        is_active: true,
       },
     });
 
-    if (!admin) {
+    if (!admin || !admin.is_active) {
       return null;
     }
 

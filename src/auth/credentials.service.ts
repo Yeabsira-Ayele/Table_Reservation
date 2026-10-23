@@ -11,7 +11,7 @@ export class CredentialsService {
 
   async verify(email: string, password: string) {
     const admin = await this.prisma.admin.findUnique({
-      where: { email },
+      where: { email: email.trim().toLowerCase() },
     });
 
     // Always run verify (even for an unknown email) so timing doesn't leak which emails exist.
@@ -20,7 +20,7 @@ export class CredentialsService {
       admin?.hashed_password,
     );
 
-    if (!admin || !valid) {
+    if (!admin || !admin.is_active || !valid) {
       return null;
     }
 

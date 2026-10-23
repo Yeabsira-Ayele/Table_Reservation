@@ -1,26 +1,19 @@
-// Time ranges are "HH:mm" strings, which sort correctly as plain strings.
-export interface TimeRange {
-  start: string;
-  end: string;
-}
+import {
+  dbTimeToHHmm, hhmmToDbTime, isTimeBetween, rangesOverlap,
+} from './time-range.js';
 
-// Half-open intervals [start, end): a booking ending at 19:00 does not clash
-// with one starting at 19:00. This matches the tsrange() default used by the
-// reservations_no_overlap exclusion constraint in the database.
-export function rangesOverlap(a: TimeRange, b: TimeRange): boolean {
-  return a.start < b.end && b.start < a.end;
-}
-
-export function dbTimeToHHmm(value: Date): string {
-  return value.toISOString().slice(11, 16);
-}
-
-// Inverse of dbTimeToHHmm: how a wall-clock "HH:mm" is written to a Postgres TIME column.
-export function hhmmToDbTime(hhmm: string): Date {
-  return new Date(`1970-01-01T${hhmm}:00.000Z`);
-}
-
-// Inclusive on both ends: from <= time <= to.
-export function isTimeBetween(time: string, from: string, to: string): boolean {
-  return from <= time && time <= to;
-}
+describe('time-range', () => {
+  it('treats back-to-back ranges as non-overlapping', () => {
+    expect(rangesOverlap({ start: '18:00', end: '19:00' }, { start: '19:00', end: '20:00' })).toBe(false);
+  });
+  it('detects overlap', () => {
+    expect(rangesOverlap({ start: '18:00', end: '19:00' }, { start: '18:30', end: '19:30' })).toBe(true);
+  });
+  it('round-trips HH:mm through a DB time', () => {
+    expect(dbTimeToHHmm(hhmmToDbTime('18:30'))).toBe('18:30');
+  });
+  it('isTimeBetween is inclusive on both ends', () => {
+    expect(isTimeBetween('21:00', '12:00', '21:00')).toBe(true);
+    expect(isTimeBetween('21:30', '12:00', '21:00')).toBe(false);
+  });
+});

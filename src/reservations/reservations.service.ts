@@ -1,9 +1,11 @@
 import {
   BadRequestException, ConflictException, Injectable, NotFoundException,
 } from '@nestjs/common';
-import { Prisma, TableStatus } from '@prisma/client';
+import { Prisma, ReservationSource, ReservationStatus, TableStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
+import { LIVE_RESERVATION_STATUSES } from './reservation-status.js';
+import { isTimeBetween } from './time-range.js';
 
 const RESTAURANT_UTC_OFFSET = '+03:00';
 const OVERLAP_MESSAGE =
@@ -49,10 +51,36 @@ export class ReservationsService {
     if (table.status !== TableStatus.available) {
       throw new BadRequestException('This table is unavailable');
     }
+    if (dto.party_size > table.seating_capacity) {
+      throw new BadRequestException('Party is larger than this table seats');
+    }
+    if (dto.party_size < table.min_capacity) {
+      throw new BadRequestException('Party is smaller than this table minimum');
+    }
+
+    const date = new Date(`${dto.reservation_date}T00:00:00.000Z`);
+
+    const blackout = await this.prisma.blackoutDate.findUnique({
+      where: { date },
+    });
+    if (blackout) {
+      throw new BadRequestException('The restaurant is closed on that date');
+    }
+
+    const hours = await this.prisma.openingHours.findUnique({
+      where: { day_of_week: date.getUTCDay() },
+    });
+    if (hours) {
+      const open = hours.open_time.toISOString().slice(11, 16);
+      const close = hours.close_time.toISOString().slice(11, 16);
+      // close_time is the last seating time (inclusive).
+      if (hours.is_closed || !isTimeBetween(dto.start_time, open, close)) {
+        throw new BadRequestException('Outside opening hours');
+      }
+    }
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const date = new Date(`${dto.reservation_date}T00:00:00.000Z`);
         const start = new Date(`1970-01-01T${dto.start_time}:00.000Z`);
         const end = new Date(`1970-01-01T${dto.end_time}:00.000Z`);
 
@@ -62,6 +90,7 @@ export class ReservationsService {
           where: {
             table_id: dto.table_id,
             reservation_date: date,
+            status: { in: LIVE_RESERVATION_STATUSES },
             start_time: { lt: end },
             end_time: { gt: start },
           },
@@ -90,6 +119,9 @@ export class ReservationsService {
             reservation_date: date,
             start_time: start,
             end_time: end,
+            party_size: dto.party_size,
+            source: ReservationSource.web,
+            status: ReservationStatus.confirmed,
             special_requests: dto.special_requests,
           },
           select: publicReservationSelect,
