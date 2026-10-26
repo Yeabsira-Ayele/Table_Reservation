@@ -12,8 +12,10 @@ const VideoWall = dynamic(() => import("../components/VideoWall"), { ssr: false 
 const OpenKitchen = dynamic(() => import("../components/OpenKitchen"), { ssr: false });
 const YarrowBouquet = dynamic(() => import("../components/YarrowBouquet"), { ssr: false });
 const FlowerVase = dynamic(() => import("../components/FlowerVase"), { ssr: false });
+const ArecaPalm = dynamic(() => import("../components/ArecaPalm"), { ssr: false });
 
 type Id =
+  | "palm"
   | "vase"
   | "yarrow"
   | "kitchen"
@@ -27,7 +29,8 @@ type Id =
 type View = Id | "all";
 
 const TABS: { id: View; label: string }[] = [
-  { id: "vase", label: "Flower vase" },
+  { id: "palm", label: "Areca palm" },
+  { id: "vase", label: "Sunflower vase" },
   { id: "yarrow", label: "Yarrow flowers" },
   { id: "kitchen", label: "Open kitchen" },
   { id: "wall", label: "TV video wall" },
@@ -41,6 +44,7 @@ const TABS: { id: View; label: string }[] = [
 ];
 
 const SCENES: Record<Id, React.ComponentType> = {
+  palm: ArecaPalm,
   vase: FlowerVase,
   yarrow: YarrowBouquet,
   kitchen: OpenKitchen,
@@ -63,7 +67,7 @@ const btn = (active: boolean): React.CSSProperties => ({
 });
 
 export default function Page() {
-  const [view, setView] = useState<View>("vase");
+  const [view, setView] = useState<View>("palm");
   const ids = (view === "all" ? Object.keys(SCENES) : [view]) as Id[];
 
   return (
