@@ -1,5 +1,0 @@
-workspace:
-  id: b4b234fd-06e8-40b3-8f65-209f6c9e28ad
-cloudResources:
-  globals:
-    ../postman/globals/workspace.globals.yaml: ed328b32-5c2a-4fae-8b0c-25c7cf2c052d
