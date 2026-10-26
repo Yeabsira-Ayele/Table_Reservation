@@ -13,8 +13,18 @@ const OpenKitchen = dynamic(() => import("../components/OpenKitchen"), { ssr: fa
 const YarrowBouquet = dynamic(() => import("../components/YarrowBouquet"), { ssr: false });
 const FlowerVase = dynamic(() => import("../components/FlowerVase"), { ssr: false });
 const ArecaPalm = dynamic(() => import("../components/ArecaPalm"), { ssr: false });
+const BraidedFicus = dynamic(() => import("../components/BraidedFicus"), { ssr: false });
+const LushFicus = dynamic(() => import("../components/LushFicus"), { ssr: false });
+const PolishedFloor = dynamic(() => import("../components/PolishedFloor"), { ssr: false });
+const OakFloor = dynamic(() => import("../components/OakFloor"), { ssr: false });
+const WineGlass = dynamic(() => import("../components/WineGlass"), { ssr: false });
 
 type Id =
+  | "wineglass"
+  | "oakfloor"
+  | "floor"
+  | "lush"
+  | "ficus"
   | "palm"
   | "vase"
   | "yarrow"
@@ -29,6 +39,11 @@ type Id =
 type View = Id | "all";
 
 const TABS: { id: View; label: string }[] = [
+  { id: "wineglass", label: "Wine glass" },
+  { id: "oakfloor", label: "Oak floor" },
+  { id: "floor", label: "Polished floor" },
+  { id: "lush", label: "Lush ficus" },
+  { id: "ficus", label: "Braided ficus" },
   { id: "palm", label: "Areca palm" },
   { id: "vase", label: "Sunflower vase" },
   { id: "yarrow", label: "Yarrow flowers" },
@@ -44,6 +59,11 @@ const TABS: { id: View; label: string }[] = [
 ];
 
 const SCENES: Record<Id, React.ComponentType> = {
+  wineglass: WineGlass,
+  oakfloor: OakFloor,
+  floor: PolishedFloor,
+  lush: LushFicus,
+  ficus: BraidedFicus,
   palm: ArecaPalm,
   vase: FlowerVase,
   yarrow: YarrowBouquet,
@@ -67,7 +87,7 @@ const btn = (active: boolean): React.CSSProperties => ({
 });
 
 export default function Page() {
-  const [view, setView] = useState<View>("palm");
+  const [view, setView] = useState<View>("wineglass");
   const ids = (view === "all" ? Object.keys(SCENES) : [view]) as Id[];
 
   return (
