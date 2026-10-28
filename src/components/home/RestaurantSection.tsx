@@ -5,6 +5,7 @@ import Viewport from '@/components/Viewport';
 import ReserveDialog from '@/components/ReserveDialog';
 import type { Range } from '@/components/booking/TimeRangePicker';
 import { useApi } from '@/hooks/use-api';
+import { useSceneLayout } from '@/hooks/useSceneLayout';
 import { availabilityPath } from '@/lib/Tablemap';
 import { toTableDef } from '@/lib/threeLib/layout';
 import { rangeLabel, todayInRestaurant } from '@/lib/threeLib/time';
@@ -16,6 +17,7 @@ export default function RestaurantSection() {
   const [range, setRange] = useState<Range>(() => ({ date: todayInRestaurant(), from: '19:00', to: '21:00' }));
   const [pickedId, setPickedId] = useState<number | null>(null); // backend table_id
   const [notice, setNotice] = useState('');
+  const scene = useSceneLayout(); // decor and floor finish saved by the admin
 
   // Real availability from the backend, for the chosen date and time range
   const { data, error, loading, reload } = useApi<TableAvailability[]>(availabilityPath(range));
@@ -104,6 +106,9 @@ export default function RestaurantSection() {
           tables={layout}
           view={view}
           markers={markers}
+          sceneObjects={scene.objects}
+          floor={scene.floor}
+          parts={scene.parts}
           onPick={handlePick}
           onResetView={() => setView('3d')}
           onViewChange={setView}

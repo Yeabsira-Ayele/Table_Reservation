@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { api, ApiError } from "@/lib/api";
 import { findFreeSpot, placementProblem } from "@/lib/floorplan";
 import {
-  clearDraft, type Draft, type DraftTable, fromPublished, loadDraft, signature, snap, storeDraft, summarize,
+  type Draft, type DraftTable, fromPublished, restoreDraft, signature, snap, summarize, toPayload,
 } from "@/lib/layoutDraft";
 import { defaultFootprint } from "@/lib/threeLib/layout";
 import type { TableDef } from "@/lib/types";
+import type { BlockingBooking, LayoutProblem, PublishResponse, SaveDraftResponse, ServerDraft } from "@/types/layout";
 import type { Table } from "@/types/table";
 import { C, PLAN_VIEWBOX, PlanBackdrop, PlanLegend, PlanTable } from "./FloorPlan";
 
@@ -27,6 +29,12 @@ const LIMITS = { x0: -10.9, x1: 6.9, z0: -9.9, z1: 10.1 }; // can't drag a table
 
 type Drag = { key: string; dx: number; dz: number; before: Draft; moved: boolean };
 
+type Failure = { message: string; status: number; problems?: LayoutProblem[]; bookings?: BlockingBooking[] };
+type Busy = "draft" | "publish" | "discard" | null;
+
+const DRAFT_URL = "/admin/layout/draft";
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 function Swatch({ type }: { type: PaletteType }) {
   return (
     <svg viewBox="-1.2 -1.2 2.4 2.4" className="size-9 shrink-0" aria-hidden>
@@ -39,41 +47,70 @@ function Swatch({ type }: { type: PaletteType }) {
   );
 }
 
-export function LayoutEditor({ published }: { published: Table[] }) {
+type Props = {
+  published: Table[];
+  version: string; // version of the published layout these tables belong to
+  serverDraft: ServerDraft | null; // this admin's saved draft, if any
+  onPublished: (message: string) => void; // the live layout changed: the parent reloads everything
+  onReload: () => void; // reload the page data (used after a version conflict)
+};
+
+export function LayoutEditor({ published, version, serverDraft, onPublished, onReload }: Props) {
   const base = useMemo(() => fromPublished(published), [published]);
   const baseSig = useMemo(() => signature(base), [base]);
 
-  const [draft, setDraft] = useState<Draft>(base);
+  // Work out the starting point once: the saved draft if it still fits the published layout, else the published layout.
+  const [init] = useState(() => {
+    if (!serverDraft) return { draft: base, restored: false, stale: false };
+    const restored = serverDraft.base_version === version ? restoreDraft(serverDraft.data, published) : null;
+    return restored ? { draft: restored, restored: true, stale: false } : { draft: base, restored: false, stale: true };
+  });
+
+  const [draft, setDraft] = useState<Draft>(init.draft);
   const [undo, setUndo] = useState<Draft[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null);
+  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(
+    init.restored
+      ? { text: "Your saved draft was restored.", warn: false }
+      : init.stale
+        ? { text: "Your saved draft was discarded because the published layout has changed since.", warn: true }
+        : null,
+  );
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+
+  // What the server holds for this admin, and when it was saved.
+  const [hasServerDraft, setHasServerDraft] = useState(init.restored);
+  const [savedSig, setSavedSig] = useState(() => (init.restored ? signature(init.draft) : baseSig));
+  const [savedAt, setSavedAt] = useState<string | null>(init.restored ? serverDraft?.updated_at ?? null : null);
+
+  const [busy, setBusy] = useState<Busy>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  // Bring back an unsaved draft after a refresh (only if the published layout is still the one it started from).
+  // A draft that no longer fits is useless: remove it from the server too (best effort).
   useEffect(() => {
-    const stored = loadDraft();
-    if (stored && stored.base === baseSig) {
-      setDraft(stored.draft);
-      setNote({ text: "Your unsaved draft was restored.", warn: false });
-    } else if (stored) {
-      clearDraft();
-      setNote({ text: "An older draft was discarded because the published layout has changed since.", warn: true });
-    }
-    setHydrated(true);
-  }, [baseSig]);
+    if (init.stale) api(DRAFT_URL, { method: "DELETE" }).catch(() => {});
+  }, [init.stale]);
 
-  const dirty = useMemo(() => signature(draft) !== baseSig, [draft, baseSig]);
+  const sig = useMemo(() => signature(draft), [draft]);
+  const dirty = sig !== baseSig; // differs from what customers see
+  const unsaved = sig !== savedSig; // differs from what is saved on the server
+
+  // Warn before leaving the page with edits that are not saved anywhere.
   useEffect(() => {
-    if (!hydrated) return;
-    if (dirty) storeDraft(baseSig, draft);
-    else clearDraft();
-  }, [draft, dirty, baseSig, hydrated]);
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   const available = useMemo(() => new Map(published.map((t) => [t.table_id, t.status === "available"])), [published]);
   const zone = useMemo(() => new Map(published.map((t) => [t.table_id, t.zone?.name])), [published]);
@@ -81,6 +118,16 @@ export function LayoutEditor({ published }: { published: Table[] }) {
   const defs = useMemo(() => draft.tables.map((t) => t.def), [draft]);
   const problems = useMemo(() => new Map(draft.tables.map((t) => [t.key, placementProblem(t.def, defs)])), [draft, defs]);
   const invalidCount = [...problems.values()].filter(Boolean).length;
+  // Tables the server pointed at in its last refusal.
+  const serverIssues = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of failure?.problems ?? []) {
+      const key = p.table_id != null ? `t${p.table_id}` : p.client_id;
+      if (key) m.set(key, p.problem);
+    }
+    return m;
+  }, [failure]);
+  const issueOf = (key: string) => problems.get(key) ?? serverIssues.get(key) ?? null;
   const changes = useMemo(() => summarize(base, draft), [base, draft]);
 
   const sel = draft.tables.find((t) => t.key === selected) ?? null;
@@ -91,6 +138,7 @@ export function LayoutEditor({ published }: { published: Table[] }) {
   const commit = (next: Draft, prev: Draft = draftRef.current) => {
     setUndo((u) => [...u.slice(-(MAX_UNDO - 1)), prev]);
     setDraft(next);
+    setFailure(null);
   };
   const withDef = (key: string, patch: Partial<TableDef>): Draft => ({
     ...draftRef.current,
@@ -171,15 +219,102 @@ export function LayoutEditor({ published }: { published: Table[] }) {
     setDraft(prev);
     setSelected(null);
     setNote(null);
+    setFailure(null);
   }
 
-  function discard() {
-    setDraft(base);
-    setUndo([]);
-    setSelected(null);
-    clearDraft();
-    setNote({ text: "Draft discarded. The plan shows the published layout again.", warn: false });
+  function fail(e: unknown) {
+    if (e instanceof ApiError) {
+      const body = e.body as { problems?: LayoutProblem[]; bookings?: BlockingBooking[] } | null;
+      setFailure({ message: e.message, status: e.status, problems: body?.problems, bookings: body?.bookings });
+    } else {
+      setFailure({ message: "Something went wrong. Nothing was changed.", status: 0 });
+    }
+  }
+
+  /** Save draft: stores the plan on the server for this admin only. Customers are not affected. */
+  async function saveDraft() {
+    if (busy) return;
+    setBusy("draft");
+    setFailure(null);
+    const current = draftRef.current;
+    try {
+      if (signature(current) === baseSig) {
+        // Back to the published layout: there is nothing worth keeping.
+        await api(DRAFT_URL, { method: "DELETE" });
+        setHasServerDraft(false);
+        setSavedAt(null);
+        setSavedSig(baseSig);
+        setNote({ text: "The plan matches the published layout, so the saved draft was removed.", warn: false });
+      } else {
+        const res = await api<SaveDraftResponse>(DRAFT_URL, {
+          method: "PUT",
+          body: JSON.stringify(toPayload(current, version)),
+        });
+        setHasServerDraft(true);
+        setSavedAt(res.updated_at);
+        setSavedSig(signature(current));
+        setNote({ text: "Draft saved. Only you can see it. Customers still see the published layout.", warn: false });
+      }
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Save layout: publishes the plan. The only action that changes what customers see. */
+  async function publish() {
+    if (busy) return;
+    setConfirmPublish(false);
+    setBusy("publish");
+    setFailure(null);
+    setNote(null);
+    try {
+      const res = await api<PublishResponse>("/admin/layout/publish", {
+        method: "POST",
+        body: JSON.stringify(toPayload(draftRef.current, version)),
+      });
+      // The draft is live now. Remove it (if this fails the draft just shows as out of date next time).
+      if (hasServerDraft) await api(DRAFT_URL, { method: "DELETE" }).catch(() => {});
+      const s = res.summary;
+      const parts = s
+        ? [
+            s.added.length && `${s.added.length} added`,
+            s.moved.length && `${s.moved.length} moved`,
+            s.retired.length + s.deleted.length && `${s.retired.length + s.deleted.length} removed`,
+          ].filter(Boolean)
+        : [];
+      onPublished(
+        res.changed
+          ? `Layout saved${parts.length ? `: ${parts.join(" · ")}` : ""}. Customers see it now.`
+          : "Nothing changed: the plan already matched the published layout.",
+      );
+      if (!res.changed) setBusy(null); // the version is the same, so the parent keeps this editor
+    } catch (e) {
+      fail(e);
+      setBusy(null);
+    }
+    // On success the parent reloads and replaces this editor, so there is nothing more to reset here.
+  }
+
+  async function discard() {
     setConfirmDiscard(false);
+    setBusy("discard");
+    setFailure(null);
+    try {
+      if (hasServerDraft) await api(DRAFT_URL, { method: "DELETE" });
+      setDraft(base);
+      setUndo([]);
+      setSelected(null);
+      setHasServerDraft(false);
+      setSavedAt(null);
+      setSavedSig(baseSig);
+      setNote({ text: "Draft discarded. The plan shows the published layout again.", warn: false });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
   }
 
   // ---------- pointer: drag to move ----------
@@ -280,20 +415,61 @@ export function LayoutEditor({ published }: { published: Table[] }) {
       <div aria-live="polite" className="space-y-2">
         <p className={`rounded-xl px-4 py-2 text-sm ${dirty ? "bg-accent/15 text-foreground" : "bg-soft text-muted-foreground"}`}>
           {dirty
-            ? `Draft${sentence ? `: ${sentence}` : ""}. Only you can see this. Customers still see the published layout.`
-            : "No unsaved changes. This is the layout customers see."}
+            ? `Draft${sentence ? `: ${sentence}` : ""}. ${
+                unsaved
+                  ? "Not saved yet."
+                  : `Saved${savedAt ? ` at ${timeOf(savedAt)}` : ""}.`
+              } Only you can see this. Customers still see the published layout.`
+            : unsaved
+              ? "The plan matches the published layout, but an older draft is still saved. Press Save draft to clear it."
+              : "No changes. This is the layout customers see."}
         </p>
+        {failure && (
+          <div role="alert" className="space-y-2 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">
+            <p className="font-medium">{failure.message}</p>
+            {failure.problems && failure.problems.length > 0 && (
+              <ul className="list-disc pl-5">
+                {failure.problems.map((p, i) => (
+                  <li key={`${p.table_id ?? p.client_id}-${i}`}>
+                    <span className="font-medium">{p.name}:</span> {p.problem}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failure.bookings && failure.bookings.length > 0 && (
+              <ul className="list-disc pl-5">
+                {failure.bookings.map((b, i) => (
+                  <li key={`${b.table_id}-${b.date}-${b.start_time}-${i}`}>
+                    {b.table_name}: {b.guest}, {b.date} {b.start_time}–{b.end_time}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failure.status === 409 && !failure.bookings && (
+              <Button variant="outline" size="sm" onClick={onReload}>Reload the layout</Button>
+            )}
+          </div>
+        )}
         {note && <p role="status" className={`rounded-xl px-4 py-2 text-sm ${note.warn ? "bg-danger/15 text-danger" : "bg-soft text-muted-foreground"}`}>{note.text}</p>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_17rem]">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={undoLast} disabled={undo.length === 0}>Undo</Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirmDiscard(true)} disabled={!dirty}>Discard draft</Button>
+            <Button variant="outline" size="sm" onClick={undoLast} disabled={undo.length === 0 || !!busy}>Undo</Button>
+            <Button variant="outline" size="sm" onClick={() => setConfirmDiscard(true)} disabled={(!dirty && !hasServerDraft) || !!busy}>Discard draft</Button>
             <span className="grow" />
-            {/* Connected to the server in the next step. */}
-            <Button size="sm" disabled title="Publishing is connected in the next step">Save layout</Button>
+            <Button variant="outline" size="sm" onClick={saveDraft} disabled={!unsaved || !!busy} title="Keep this plan for later. Customers are not affected.">
+              {busy === "draft" ? "Saving…" : "Save draft"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setConfirmPublish(true)}
+              disabled={!dirty || invalidCount > 0 || !!busy}
+              title={invalidCount > 0 ? "Fix the red tables first" : "Publish this plan: customers see it straight away"}
+            >
+              {busy === "publish" ? "Saving…" : "Save layout"}
+            </Button>
           </div>
 
           <div tabIndex={0} className="rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent" aria-label="Floor plan editor. Click a table, then use the arrow keys to move it, R to turn it, Delete to remove it.">
@@ -317,7 +493,7 @@ export function LayoutEditor({ published }: { published: Table[] }) {
                   name={t.name}
                   available={t.table_id === null ? true : available.get(t.table_id) ?? true}
                   zone={t.table_id === null ? undefined : zone.get(t.table_id)}
-                  invalid={problems.get(t.key)}
+                  invalid={issueOf(t.key) ?? undefined}
                   selected={t.key === selected}
                   onPointerDown={(e) => onTablePointerDown(e, t)}
                 />
@@ -361,7 +537,7 @@ export function LayoutEditor({ published }: { published: Table[] }) {
                   {sel.table_id === null ? <Badge tone="success">New</Badge> : null}
                 </div>
                 <p className="text-sm text-muted-foreground">Seats {sel.def.cap}</p>
-                {problems.get(sel.key) && <p className="mt-1 text-sm text-danger">{problems.get(sel.key)}</p>}
+                {issueOf(sel.key) && <p className="mt-1 text-sm text-danger">{issueOf(sel.key)}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => rotate(sel.key, -15)} aria-label="Turn left 15 degrees">↺ 15°</Button>
                   <Button variant="outline" size="sm" onClick={() => rotate(sel.key, 15)} aria-label="Turn right 15 degrees">↻ 15°</Button>
@@ -393,7 +569,17 @@ export function LayoutEditor({ published }: { published: Table[] }) {
         </aside>
       </div>
 
-      <Dialog open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Discard your draft?" description="Your unsaved changes to the floor plan will be lost. The published layout isn't affected.">
+      <Dialog
+        open={confirmPublish}
+        onClose={() => setConfirmPublish(false)}
+        title="Save this layout?"
+        description={`Customers will see the new floor plan straight away${sentence ? ` (${sentence})` : ""}. Tables with booking history are retired, not erased.`}
+      >
+        <Button variant="outline" onClick={() => setConfirmPublish(false)}>Keep editing</Button>
+        <Button onClick={publish}>Save layout</Button>
+      </Dialog>
+
+      <Dialog open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Discard your draft?" description="Your changes to the floor plan, including a saved draft, will be lost. The published layout isn't affected.">
         <Button variant="outline" onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
         <Button variant="danger" onClick={discard}>Discard draft</Button>
       </Dialog>

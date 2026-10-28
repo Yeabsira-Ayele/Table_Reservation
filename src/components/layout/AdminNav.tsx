@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/tables", label: "Tables" },
+  { href: "/admin/scene", label: "3D scene" },
 ];
 
 // Tab strip for the admin dashboard.

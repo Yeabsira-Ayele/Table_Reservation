@@ -1,0 +1,179 @@
+
+// app/components/BoothSofa.tsx
+// npm i three @types/three
+import * as THREE from "three";
+
+// ---- Dimensions (meters) ----
+const W = 1.4; // overall width
+const D = 0.68; // depth
+const H = 1.0; // overall height
+const LEG_H = 0.12;
+const SEAT_TOP = 0.46;
+const PANEL_T = 0.04; // oak side panel thickness
+const CHANNELS = 10;
+
+function makeOakTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#c98f4d";
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++) {
+    const x = Math.random() * 512;
+    const len = 40 + Math.random() * 220;
+    const y = Math.random() * 512;
+    g.strokeStyle = `rgba(${90 + Math.random() * 50},${50 + Math.random() * 30},20,${
+      0.05 + Math.random() * 0.12
+    })`;
+    g.lineWidth = 0.5 + Math.random() * 1.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.bezierCurveTo(x + 3, y + len * 0.3, x - 3, y + len * 0.6, x + 1, y + len);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function roundedRect(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  const x = -w / 2,
+    y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+/** Rounded, softly bevelled block (upholstery). Centered on origin. */
+function cushionGeometry(w: number, h: number, d: number, r = 0.03, bevel = 0.012) {
+  const geo = new THREE.ExtrudeGeometry(roundedRect(w - bevel * 2, h - bevel * 2, r), {
+    depth: d - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 5,
+    curveSegments: 8,
+  });
+  geo.translate(0, 0, -(d - bevel * 2) / 2);
+  return geo;
+}
+
+/** Side panel profile: tall back, lower seat-height front, rounded corners. Shape x = world z. */
+function sidePanelGeometry() {
+  const back = -D / 2;
+  const front = D / 2;
+  const s = new THREE.Shape();
+  s.moveTo(front - 0.05, LEG_H);
+  s.lineTo(back, LEG_H);
+  s.lineTo(back, H - 0.1);
+  s.quadraticCurveTo(back, H, back + 0.1, H); // rounded top-back corner
+  s.lineTo(back + 0.12, H);
+  s.quadraticCurveTo(back + 0.2, H, back + 0.2, H - 0.1); // shoulder
+  s.lineTo(back + 0.2, SEAT_TOP + 0.16);
+  s.quadraticCurveTo(back + 0.2, SEAT_TOP + 0.01, back + 0.3, SEAT_TOP + 0.01); // step down to seat
+  s.lineTo(front - 0.06, SEAT_TOP + 0.01);
+  s.quadraticCurveTo(front, SEAT_TOP + 0.01, front, SEAT_TOP - 0.05); // rounded front
+  s.lineTo(front, LEG_H + 0.05);
+  s.quadraticCurveTo(front, LEG_H, front - 0.05, LEG_H);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: PANEL_T - 0.012,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.006,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  geo.translate(0, 0, -(PANEL_T - 0.012) / 2);
+  geo.rotateY(-Math.PI / 2); // shape x -> world z, extrusion -> x
+  return geo;
+}
+
+/** Builds the model with its floor contact at y = 0 and its centre at x = z = 0. No lights, no ground, no camera. */
+export function buildBoothSofa(): THREE.Group {
+  const scene = new THREE.Group();
+
+  // Lighting
+
+  // Materials
+  const leather = new THREE.MeshStandardMaterial({
+    color: "#7da184",
+    roughness: 0.42,
+    metalness: 0,
+  });
+  const oakTex = makeOakTexture();
+  const oak = new THREE.MeshStandardMaterial({
+    map: oakTex,
+    color: "#ffffff",
+    roughness: 0.55,
+  });
+
+  const sofa = new THREE.Group();
+
+  // Seat
+  const seatH = SEAT_TOP - LEG_H;
+  const seat = new THREE.Mesh(
+    cushionGeometry(W - PANEL_T * 2, seatH, D, 0.035, 0.014),
+    leather
+  );
+  seat.position.set(0, LEG_H + seatH / 2, 0);
+  seat.castShadow = seat.receiveShadow = true;
+  sofa.add(seat);
+
+  // Channel-tufted back: vertical pillows with a slightly curved top
+  const innerW = W - PANEL_T * 2;
+  const chW = innerW / CHANNELS;
+  const backBottom = SEAT_TOP;
+  for (let i = 0; i < CHANNELS; i++) {
+    const x = -innerW / 2 + chW * (i + 0.5);
+    const edge = Math.abs(i - (CHANNELS - 1) / 2) / ((CHANNELS - 1) / 2);
+    const top = H - 0.015 - edge * edge * 0.03; // subtle arch
+    const hh = top - backBottom;
+    const pillow = new THREE.Mesh(cushionGeometry(chW - 0.004, hh, 0.12, 0.03, 0.014), leather);
+    pillow.position.set(x, backBottom + hh / 2, -D / 2 + 0.06);
+    pillow.castShadow = pillow.receiveShadow = true;
+    sofa.add(pillow);
+  }
+
+  // Oak side panels
+  const panelGeo = sidePanelGeometry();
+  for (const side of [-1, 1]) {
+    const p = new THREE.Mesh(panelGeo, oak);
+    p.position.x = side * (W / 2 - PANEL_T / 2);
+    p.castShadow = p.receiveShadow = true;
+    sofa.add(p);
+  }
+
+  // Legs (tapered)
+  const legGeo = new THREE.CylinderGeometry(0.03, 0.025, LEG_H, 4, 1);
+  legGeo.rotateY(Math.PI / 4);
+  const legPos: [number, number][] = [
+    [-W / 2 + 0.07, -D / 2 + 0.08],
+    [W / 2 - 0.07, -D / 2 + 0.08],
+    [-W / 2 + 0.07, D / 2 - 0.08],
+    [W / 2 - 0.07, D / 2 - 0.08],
+  ];
+  for (const [x, z] of legPos) {
+    const leg = new THREE.Mesh(legGeo, oak);
+    leg.position.set(x, LEG_H / 2, z);
+    leg.castShadow = true;
+    sofa.add(leg);
+  }
+
+  scene.add(sofa);
+
+  // Ground shadow catcher
+
+  // Controls
+  return scene;
+}

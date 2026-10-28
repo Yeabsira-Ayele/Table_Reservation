@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
+import type { FloorKind, PartOverrides, SceneObject } from '@/types/scene';
 import type { Range } from './booking/TimeRangePicker';
 import { RestaurantEngine } from '@/three/RestaurantEngine';
 import AvailabilityControl from './AvailabilityControl';
@@ -11,6 +12,11 @@ interface Props {
   tables: TableDef[];
   view: ViewMode;
   markers: Record<number, MarkerState>;
+  /** Decor and furniture placed in the admin 3D editor. */
+  sceneObjects?: SceneObject[];
+  floor?: FloorKind;
+  /** Built-in parts (bar, toilet, kitchen...) the admin moved, resized or hid. */
+  parts?: PartOverrides;
   onPick: (id: number | null) => void;
   onResetView: () => void;
   /** Called when the 2D/3D button is pressed. The parent owns `view`, so it must update it. */
@@ -38,6 +44,9 @@ export default function Viewport({
   tables,
   view,
   markers,
+  sceneObjects,
+  floor,
+  parts,
   onPick,
   onResetView,
   onViewChange,
@@ -104,6 +113,19 @@ export default function Viewport({
   useEffect(() => {
     engineRef.current?.setMarkers(markers);
   }, [markers]);
+
+  // Decor and floor finish from the admin scene editor
+  useEffect(() => {
+    engineRef.current?.setSceneObjects(sceneObjects ?? []);
+  }, [sceneObjects]);
+
+  useEffect(() => {
+    engineRef.current?.setFloor(floor ?? 'tile');
+  }, [floor]);
+
+  useEffect(() => {
+    engineRef.current?.setParts(parts);
+  }, [parts]);
 
   useEffect(() => {
     engineRef.current?.setView(view);

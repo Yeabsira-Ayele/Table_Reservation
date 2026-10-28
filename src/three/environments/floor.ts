@@ -28,6 +28,7 @@ export function buildFloor(
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(ROOM.cx, 0, ROOM.cz);
   floor.receiveShadow = true;
+  floor.name = 'restaurant-floor'; // [SCENE] lets the engine swap the floor finish
 
   root.add(floor);
 

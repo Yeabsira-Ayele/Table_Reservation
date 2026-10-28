@@ -166,3 +166,13 @@ export function buildTable(t: TableDef, M: Materials, scene: THREE.Scene): Built
   scene.add(g);
   return { def: t, group: g, marker };
 }
+
+// [SCENE] A single horn chair on its own, for the scene editor. Reuses addChair() above.
+export function buildHornChair(M: Materials): THREE.Group {
+  const g = new THREE.Group();
+  addChair(g, M, 0, 0, 0);
+  g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+  });
+  return g;
+}

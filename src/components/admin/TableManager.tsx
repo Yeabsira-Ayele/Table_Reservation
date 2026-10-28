@@ -5,10 +5,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import type { ServerDraft } from "@/types/layout";
 import type { Table } from "@/types/table";
 import { LayoutEditor } from "./LayoutEditor";
 
-export function TableManager({ initialTables }: { initialTables: Table[] }) {
+type Props = {
+  initialTables: Table[];
+  version: string; // version of the published layout
+  serverDraft: ServerDraft | null;
+  onPublished: (message: string) => void;
+  onReload: () => void;
+};
+
+export function TableManager({ initialTables, version, serverDraft, onPublished, onReload }: Props) {
   const [tables, setTables] = useState(initialTables);
   const [error, setError] = useState("");
 
@@ -32,7 +41,7 @@ export function TableManager({ initialTables }: { initialTables: Table[] }) {
 
       <Card>
         <CardTitle>Floor plan</CardTitle>
-        <LayoutEditor published={tables} />
+        <LayoutEditor published={tables} version={version} serverDraft={serverDraft} onPublished={onPublished} onReload={onReload} />
       </Card>
 
       <Card>

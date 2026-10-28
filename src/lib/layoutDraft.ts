@@ -1,11 +1,12 @@
-import { toTableDef } from '@/lib/threeLib/layout';
+import { CATEGORY_LABEL, type Table, type TableCategory } from '@/types/table';
+import type { LayoutPayload, LayoutTablePayload } from '@/types/layout';
+import { defaultFootprint, toTableDef } from '@/lib/threeLib/layout';
 import type { TableDef } from '@/lib/types';
-import type { Table } from '@/types/table';
 
 /**
- * The admin's unsaved version of the floor plan.
- * It lives in this browser only. Nothing here reaches the server, so customers keep seeing the
- * published layout until the admin saves (that button is connected in the next step).
+ * The admin's unsaved version of the floor plan, in the shape the editor works with.
+ * "Save draft" sends it to the server (toPayload); opening the page brings it back (restoreDraft).
+ * Customers keep seeing the published layout until "Save layout" publishes it.
  */
 
 export type DraftTable = {
@@ -36,7 +37,7 @@ export const snap = (v: number, step = 0.25) => Number((Math.round(v / step) * s
 
 const sizeKey = (d: TableDef) => (d.shape === 'round' ? `r${d.r}` : `${d.w}x${d.d}`);
 
-/** A string that changes whenever the layout changes (used to detect unsaved edits and stale drafts). */
+/** A string that changes whenever the layout changes (used to detect unsaved edits). */
 export function signature(draft: Draft): string {
   const rows = draft.tables
     .map((t) => `${t.key}|${t.name}|${t.def.shape}|${sizeKey(t.def)}|${t.def.cap}|${t.def.x}|${t.def.z}|${t.def.rot ?? 0}`)
@@ -59,49 +60,105 @@ export function summarize(published: Draft, draft: Draft) {
   return { added, moved, removed: draft.removed.length };
 }
 
-// ---------- browser storage ----------
+// ---------- to / from the server ----------
 
-const KEY = 'layout-draft-v1';
+const categoryForSeats = (cap: number): TableCategory => (cap <= 2 ? 'for_2' : cap <= 4 ? 'for_4' : 'group');
 
-type Stored = { base: string; draft: Draft };
+/** The request body for PUT /admin/layout/draft and POST /admin/layout/publish. */
+export function toPayload(draft: Draft, baseVersion: string): LayoutPayload {
+  const tables: LayoutTablePayload[] = draft.tables.map((t) => {
+    const d = t.def;
+    return {
+      table_id: t.table_id,
+      client_id: t.key,
+      name: t.name,
+      category: t.category || categoryForSeats(d.cap),
+      shape: d.shape,
+      seating_capacity: d.cap,
+      width: d.shape === 'rect' ? d.w : null,
+      depth: d.shape === 'rect' ? d.d : null,
+      radius: d.shape === 'round' ? d.r : null,
+      pos_x: d.x,
+      pos_z: d.z,
+      rotation: Math.round(d.rot ?? 0), // the server wants whole degrees
+    };
+  });
+  return { base_version: baseVersion, tables, removed: draft.removed };
+}
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-function looksValid(s: unknown): s is Stored {
-  const d = (s as Stored | null)?.draft;
-  return (
-    typeof (s as Stored | null)?.base === 'string' &&
-    !!d &&
-    Array.isArray(d.tables) &&
-    Array.isArray(d.removed) &&
-    d.tables.every((t) => typeof t?.key === 'string' && typeof t?.name === 'string' && isNum(t?.def?.x) && isNum(t?.def?.z) && isNum(t?.def?.cap)) &&
-    d.removed.every(isNum)
-  );
-}
+/**
+ * Turns a draft stored on the server back into an editor draft.
+ * Existing tables keep their published shape, size and seats (the server only ever applies position and
+ * rotation to them), so only x, z and rotation come from the draft.
+ * Returns null if the draft doesn't fit the published tables any more or is damaged.
+ */
+export function restoreDraft(data: unknown, published: Table[]): Draft | null {
+  const d = data as { tables?: unknown; removed?: unknown } | null;
+  if (!d || !Array.isArray(d.tables) || !Array.isArray(d.removed)) return null;
 
-export function loadDraft(): Stored | null {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return looksValid(parsed) ? parsed : null;
-  } catch {
-    return null; // storage blocked or corrupted: just start from the published layout
-  }
-}
+  const pub = new Map(published.map((t) => [t.table_id, t]));
+  const raws = d.tables as Partial<LayoutTablePayload>[];
 
-export function storeDraft(base: string, draft: Draft) {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify({ base, draft }));
-  } catch {
-    /* storage full or blocked: the draft simply won't survive a refresh */
+  // Keys "n<number>" for new tables must be unique and must not clash with the ones we add later.
+  const used = new Set<number>();
+  const nextIndex = () => {
+    let i = 1;
+    while (used.has(i)) i += 1;
+    used.add(i);
+    return i;
+  };
+  for (const r of raws) {
+    const hit = r && r.table_id == null ? /^n(\d+)$/.exec(String(r.client_id ?? '')) : null;
+    if (hit) used.add(Number(hit[1]));
   }
-}
 
-export function clearDraft() {
-  try {
-    window.localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
+  const out: DraftTable[] = [];
+  const seenKeys = new Set<string>();
+  for (const r of raws) {
+    if (!r || !isNum(r.pos_x) || !isNum(r.pos_z)) return null;
+    const rot = isNum(r.rotation) ? r.rotation : 0;
+
+    if (r.table_id != null) {
+      const row = pub.get(r.table_id);
+      const def = row ? toTableDef(row) : null;
+      if (!row || !def) return null; // the table is gone: the draft is out of date
+      out.push({
+        key: `t${row.table_id}`,
+        table_id: row.table_id,
+        name: row.name,
+        category: row.category ?? '',
+        def: { ...def, x: r.pos_x, z: r.pos_z, rot } as TableDef,
+      });
+    } else {
+      if (!isNum(r.seating_capacity) || typeof r.name !== 'string') return null;
+      const shape = r.shape === 'round' ? 'round' : 'rect';
+      const hit = /^n(\d+)$/.exec(String(r.client_id ?? ''));
+      let index = hit ? Number(hit[1]) : nextIndex();
+      while (seenKeys.has(`n${index}`)) index = nextIndex();
+      const category = r.category ?? categoryForSeats(r.seating_capacity);
+      out.push({
+        key: `n${index}`,
+        table_id: null,
+        name: r.name,
+        category,
+        def: {
+          id: -index,
+          type: CATEGORY_LABEL[category as TableCategory] ?? `Table for ${r.seating_capacity}`,
+          cap: r.seating_capacity,
+          x: r.pos_x,
+          z: r.pos_z,
+          loc: '',
+          rot,
+          ...defaultFootprint(r.seating_capacity, shape),
+        } as TableDef,
+      });
+    }
+    seenKeys.add(out[out.length - 1].key);
   }
+
+  const removed = d.removed.filter(isNum);
+  if (removed.length !== d.removed.length || removed.some((id) => !pub.has(id))) return null;
+  return { tables: out, removed };
 }
