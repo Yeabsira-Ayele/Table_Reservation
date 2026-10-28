@@ -1,4 +1,6 @@
+
 import { Module } from '@nestjs/common';
+import { SceneModule } from './scene/scene.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthController } from './health.controller.js';
@@ -6,6 +8,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { LayoutModule } from './layout/layout.module.js';
 
 const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .split(',')
@@ -13,6 +16,7 @@ const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .filter(Boolean);
 
 const crossSite = process.env.COOKIE_SAMESITE === 'none';
+
 @Module({
   imports: [
     AuthenticationModule.forRoot({
@@ -34,7 +38,8 @@ const crossSite = process.env.COOKIE_SAMESITE === 'none';
     AuthModule,
     TablesModule,
     ReservationsModule,
-    AdminModule, // Add this
+    AdminModule,
+    LayoutModule,
   ],
   controllers: [HealthController],
 })

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SceneModule } from './scene/scene.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthController } from './health.controller (1).js';

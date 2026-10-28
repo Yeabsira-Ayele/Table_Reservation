@@ -24,7 +24,7 @@ const LIVE_STATUSES: ReservationStatus[] = [
   ReservationStatus.confirmed,
   ReservationStatus.seated,
 ];
-const LAYOUT_ROLES: AdminRole[] = [AdminRole.owner, AdminRole.admin];
+export const LAYOUT_ROLES: AdminRole[] = [AdminRole.owner, AdminRole.admin];
 const OVERLAP_MESSAGE =
   'That table is already reserved for part of this time range';
 
@@ -34,7 +34,7 @@ const TABLE_FIELDS = [
 ] as const;
 type TableField = (typeof TABLE_FIELDS)[number];
 
-const toJson = (value: unknown) =>
+export const toJson = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 const pick = (row: Table, keys: readonly TableField[]) =>

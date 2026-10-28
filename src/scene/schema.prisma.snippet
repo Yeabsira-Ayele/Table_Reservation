@@ -1,0 +1,9 @@
+// Add to schema.prisma, then run: npx prisma migrate dev --name scene_layout
+model SceneLayout {
+  id         Int      @id
+  version    Int      @default(1)
+  data       Json
+  updated_at DateTime @updatedAt
+
+  @@map("scene_layout")
+}

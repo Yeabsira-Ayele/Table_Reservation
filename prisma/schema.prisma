@@ -15,7 +15,6 @@ enum AdminRole {
   staff
 }
 
-// Admin on/off switch for a table. Per-date "reserved / occupied" is computed from reservations.
 enum TableStatus {
   available
   unavailable
@@ -26,7 +25,6 @@ enum TableShape {
   round
 }
 
-// Label shown on the frontend: "Table for 2", "Table for 4", "Family | Group"
 enum TableCategory {
   for_2
   for_4
@@ -65,13 +63,13 @@ model Admin {
   is_active       Boolean   @default(true)
   created_at      DateTime  @default(now()) @db.Timestamptz(3)
 
-  sessions  Session[]
-  auditLogs AuditLog[]
+  sessions     Session[]
+  auditLogs    AuditLog[]
+  layoutDrafts LayoutDraft[]
 
   @@map("ADMIN")
 }
 
-// Server-side login sessions (cookie holds only an opaque token; the DB holds the session).
 model Session {
   session_id     String   @id @db.VarChar(255)
   admin_id       Int
@@ -90,7 +88,6 @@ model Session {
 
 // ───────────────────────── Floor plan ─────────────────────────
 
-// "Left window", "Bar side", "Outside" ...
 model Zone {
   zone_id    Int      @id @default(autoincrement())
   name       String   @unique @db.VarChar(50)
@@ -110,7 +107,8 @@ model Table {
   seating_capacity Int
   min_capacity     Int           @default(1)
 
-  // Geometry for the 3D scene (metres). rect uses width/depth, round uses radius.
+  // Geometry for the 3D scene (metres).
+  // Rectangular tables use width/depth; round tables use radius.
   width    Float?
   depth    Float?
   radius   Float?
@@ -120,6 +118,7 @@ model Table {
 
   status     TableStatus @default(available)
   zone_id    Int?
+  retired_at DateTime?   @db.Timestamptz(3)
   created_at DateTime    @default(now()) @db.Timestamptz(3)
   updated_at DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -173,7 +172,7 @@ model Reservation {
 
 model OpeningHours {
   id          Int      @id @default(autoincrement())
-  day_of_week Int      @unique // 0 = Sunday
+  day_of_week Int      @unique
   open_time   DateTime @db.Time()
   close_time  DateTime @db.Time()
   is_closed   Boolean  @default(false)
@@ -189,7 +188,6 @@ model BlackoutDate {
   @@map("BLACKOUT_DATES")
 }
 
-// slot_minutes=30, default_duration_minutes=90, max_party_size=6 ...
 model Setting {
   key   String @id @db.VarChar(50)
   value String @db.VarChar(255)
@@ -202,7 +200,7 @@ model Setting {
 model AuditLog {
   id         Int      @id @default(autoincrement())
   admin_id   Int?
-  action     String   @db.VarChar(50) // table.create, table.update, table.delete ...
+  action     String   @db.VarChar(50)
   entity     String   @db.VarChar(50)
   entity_id  Int?
   diff       Json?
@@ -212,4 +210,30 @@ model AuditLog {
 
   @@index([entity, entity_id])
   @@map("AUDIT_LOG")
+}
+
+// ───────────────────────── Published scene layout ─────────────────────────
+
+model SceneLayout {
+  id         Int      @id
+  version    Int      @default(1)
+  data       Json
+  updated_at DateTime @updatedAt
+
+  @@map("scene_layout")
+}
+
+// ───────────────────────── Per-admin layout drafts ─────────────────────────
+
+model LayoutDraft {
+  id           Int      @id @default(autoincrement())
+  admin_id     Int      @unique
+  base_version String   @db.VarChar(64)
+  data         Json
+  created_at   DateTime @default(now()) @db.Timestamptz(3)
+  updated_at   DateTime @updatedAt @db.Timestamptz(3)
+
+  admin Admin @relation(fields: [admin_id], references: [admin_id], onDelete: Cascade)
+
+  @@map("LAYOUT_DRAFTS")
 }
