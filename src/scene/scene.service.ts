@@ -4,12 +4,13 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { LAYOUT_ROLES } from '../admin/admin.service.js';
 import { type SceneLayoutDto, validateLayout } from './scene.validation.js';
 
-const ROW_ID = 1;
+const ROW_ID = 1; // one layout for the whole restaurant
 
 @Injectable()
 export class SceneService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Public: what customers see. layout is null until an admin has saved once. */
   async get() {
     const row = await this.prisma.sceneLayout.findUnique({ where: { id: ROW_ID } });
     return {
@@ -19,6 +20,7 @@ export class SceneService {
     };
   }
 
+  /** Admin: saves the layout. Refuses (409) if somebody saved after the version the editor started from. */
   async save(adminId: number, body: Record<string, unknown>) {
     const admin = await this.prisma.admin.findUnique({
       where: { admin_id: adminId },

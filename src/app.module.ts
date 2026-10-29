@@ -9,6 +9,7 @@ import { TablesModule } from './tables/tables.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { LayoutModule } from './layout/layout.module.js';
+import { ContentModule } from './content/content.module.js';
 
 const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .split(',')
@@ -40,6 +41,8 @@ const crossSite = process.env.COOKIE_SAMESITE === 'none';
     ReservationsModule,
     AdminModule,
     LayoutModule,
+    ContentModule,
+    SceneModule,
   ],
   controllers: [HealthController],
 })

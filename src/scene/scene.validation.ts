@@ -3,9 +3,9 @@ import { BadRequestException } from '@nestjs/common';
 // Mirrors src/types/scene.ts in the frontend. Keep the two lists in sync when you add a model.
 export const MODEL_KINDS = [
   'hornChair', 'bistroSet', 'oakBistro', 'diningSet', 'boothSofa', 'pumpkinChair', 'barStools', 'videoWall',
-  'arecaPalm', 'braidedFicus', 'lushFicus', 'flowerVase', 'yarrowBouquet', 'wineGlass',
+  'arecaPalm', 'braidedFicus', 'lushFicus', 'flowerVase', 'yarrowBouquet', 'wineGlass', 'openKitchen',
 ] as const;
-export const PART_IDS = ['walls', 'entrance', 'kitchen', 'toilet', 'bar', 'featureWall'] as const;
+export const PART_IDS = ['floor', 'walls', 'entrance', 'kitchen', 'toilet', 'bar', 'featureWall'] as const;
 export const FLOOR_KINDS = ['tile', 'oak', 'polished'] as const;
 export const LIMITS = { maxObjects: 400, x: [-12, 8], z: [-11, 12], y: [-1, 6], scale: [0.1, 6], partX: [-30, 30], partZ: [-30, 30], partY: [-3, 6] } as const;
 
