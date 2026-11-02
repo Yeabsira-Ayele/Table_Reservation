@@ -16,7 +16,13 @@ export function audit(
   diff: unknown,
 ) {
   return tx.auditLog.create({
-    data: { admin_id: adminId, action, entity, entity_id: entityId, diff: toJson(diff) },
+    data: {
+      admin_id: adminId,
+      action,
+      entity,
+      entity_id: entityId === null ? null : String(entityId),
+      diff: toJson(diff),
+    },
   });
 }
 

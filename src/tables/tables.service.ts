@@ -1,15 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { Prisma, ReservationStatus, TableStatus } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ItemCategory, ItemStatus, Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LIVE_RESERVATION_STATUSES } from '../reservations/reservation-status.js';
 import {
-  TimeRange,
   dbTimeToHHmm,
   rangesOverlap,
+  type TimeRange,
 } from '../reservations/time-range.js';
 
 export type TableState =
@@ -19,30 +15,29 @@ export type TableState =
   | 'too_small'
   | 'unavailable';
 
-// Floor-plan fields anyone may see. No customer or audit data.
-const publicTableSelect = {
-  table_id: true,
-  name: true,
+const publicItemSelect = {
+  id: true,
+  typeKey: true,
   category: true,
-  shape: true,
-  seating_capacity: true,
-  min_capacity: true,
+  name: true,
+  posX: true,
+  posZ: true,
+  elevation: true,
+  rotation: true,
   width: true,
   depth: true,
-  radius: true,
-  pos_x: true,
-  pos_z: true,
-  rotation: true,
+  height: true,
+  chairCount: true,
+  shape: true,
   status: true,
-  zone: { select: { zone_id: true, name: true, area_type: true } },
-} satisfies Prisma.TableSelect;
+  variant: true,
+  color: true,
+} satisfies Prisma.ItemSelect;
 
 @Injectable()
 export class TablesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Public: which tables are free for the whole requested time range.
-  // Returns the layout, a per-table state and booked time ranges, never who booked.
   async availability(
     date: string,
     startTime: string,
@@ -53,96 +48,90 @@ export class TablesService {
       throw new BadRequestException('end_time must be after start_time');
     }
     const requested = { start: startTime, end: endTime };
-
-    const [tables, booked] = await Promise.all([
-      this.prisma.table.findMany({
-        orderBy: { table_id: 'asc' },
-        select: publicTableSelect,
-      }),
-      // Only live bookings hold a table; cancelled / completed / no-show do not.
-      this.prisma.reservation.findMany({
+    const dateValue = new Date(`${date}T00:00:00.000Z`);
+    const [items, bookings] = await Promise.all([
+      this.prisma.item.findMany({
         where: {
-          reservation_date: new Date(`${date}T00:00:00.000Z`),
-          status: { in: LIVE_RESERVATION_STATUSES },
+          category: ItemCategory.SEATING,
+          retiredAt: null,
+        },
+        orderBy: { createdAt: 'asc' },
+        select: publicItemSelect,
+      }),
+      this.prisma.bookingItem.findMany({
+        where: {
+          date: dateValue,
+          group: { status: { in: LIVE_RESERVATION_STATUSES } },
         },
         select: {
-          table_id: true,
-          status: true,
-          start_time: true,
-          end_time: true,
+          itemId: true,
+          startTime: true,
+          endTime: true,
+          group: { select: { status: true } },
         },
       }),
     ]);
 
-    const bookingsByTable = new Map<
-      number,
+    const bookingsByItem = new Map<
+      string,
       { range: TimeRange; status: ReservationStatus }[]
     >();
-    for (const r of booked) {
-      bookingsByTable.set(r.table_id, [
-        ...(bookingsByTable.get(r.table_id) ?? []),
-        {
-          range: {
-            start: dbTimeToHHmm(r.start_time),
-            end: dbTimeToHHmm(r.end_time),
-          },
-          status: r.status,
+    for (const booking of bookings) {
+      const current = bookingsByItem.get(booking.itemId) ?? [];
+      current.push({
+        range: {
+          start: dbTimeToHHmm(booking.startTime),
+          end: dbTimeToHHmm(booking.endTime),
         },
-      ]);
+        status: booking.group.status,
+      });
+      bookingsByItem.set(booking.itemId, current);
     }
 
-    return tables.map((t) => {
-      const bookings = (bookingsByTable.get(t.table_id) ?? []).sort((a, b) =>
+    return items.map((item) => {
+      const itemBookings = (bookingsByItem.get(item.id) ?? []).sort((a, b) =>
         a.range.start.localeCompare(b.range.start),
       );
-      const clashing = bookings.filter((b) =>
-        rangesOverlap(b.range, requested),
+      const clashing = itemBookings.filter((booking) =>
+        rangesOverlap(booking.range, requested),
       );
-
       let state: TableState;
-      if (t.status !== TableStatus.available) {
+      if (item.status !== ItemStatus.AVAILABLE) {
         state = 'unavailable';
-      } else if (
-        partySize !== undefined &&
-        (partySize > t.seating_capacity || partySize < t.min_capacity)
-      ) {
+      } else if (partySize !== undefined && partySize > (item.chairCount ?? 1)) {
         state = 'too_small';
-      } else if (clashing.some((b) => b.status === ReservationStatus.seated)) {
+      } else if (clashing.some((booking) => booking.status === ReservationStatus.seated)) {
         state = 'occupied';
-      } else if (clashing.length > 0) {
+      } else if (clashing.length) {
         state = 'reserved';
       } else {
         state = 'available';
       }
-
       return {
-        ...t,
-        booked_ranges: bookings.map((b) => b.range),
+        ...item,
+        booked_ranges: itemBookings.map((booking) => booking.range),
         state,
         available: state === 'available',
       };
     });
   }
 
-  // Public floor plan (layout only). Table writes live in AdminService.
-  async findAll() {
-    return this.prisma.table.findMany({
-      orderBy: { table_id: 'asc' },
-      select: publicTableSelect,
+  findAll() {
+    return this.prisma.item.findMany({
+      where: { category: ItemCategory.SEATING, retiredAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: publicItemSelect,
     });
   }
 
-  // Full row, for logged-in admins.
-  async findOne(id: number) {
-    const table = await this.prisma.table.findUnique({
-      where: { table_id: id },
-      include: { zone: true },
+  async findOne(id: string) {
+    const item = await this.prisma.item.findUnique({
+      where: { id },
+      include: { children: true },
     });
-
-    if (!table) {
-      throw new NotFoundException('Table not found');
+    if (!item || item.category !== ItemCategory.SEATING || item.retiredAt) {
+      throw new NotFoundException('Seating item not found');
     }
-
-    return table;
+    return item;
   }
 }

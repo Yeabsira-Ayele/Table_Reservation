@@ -1,102 +1,168 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { type AdminRole, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { LAYOUT_ROLES, toJson } from '../admin/admin.service.js';
-import { LIVE_RESERVATION_STATUSES } from '../reservations/reservation-status.js';
-import { PublishLayoutDto, SaveDraftDto, type LayoutTableDto } from './dto/layout.dto.js';
 import {
-  newTableProblem,
-  validateLayout,
-  type LayoutProblem,
-  type RuleTable,
-} from './layout-rules.js';
+  AdminRole,
+  ItemCategory,
+  ItemStatus,
+  Prisma,
+  type Item,
+  type Room,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { LAYOUT_ROLES } from '../admin/admin.service.js';
+import {
+  generateCatalogChildren,
+  getCatalogItem,
+  type CatalogItemInstance,
+} from '../catalog/item-catalog.js';
+import { assertValidCatalogItems } from '../catalog/item-validation.js';
+import { PublishLayoutDto, SaveDraftDto } from './dto/layout.dto.js';
 
-const RESTAURANT_UTC_OFFSET_HOURS = 3; // Africa/Addis_Ababa (same as AdminService)
-
-// A SETTINGS row whose only job is to be updated first by every publish, so two
-// admins publishing at the same moment run one after the other (row lock).
+const ROOM_ID = 'main';
 const PUBLISH_LOCK_KEY = 'layout_lock';
 
-export const VERSION_CONFLICT_MESSAGE =
-  'The layout was changed by someone else. Reload and re-apply your changes.';
+type LayoutRoom = Omit<Room, 'updatedAt'>;
+type LayoutDocument = { room: LayoutRoom; items: CatalogItemInstance[] };
+type ItemRecord = Record<string, unknown>;
 
-// The live layout columns plus the switches a layout save must never change.
-const layoutSelect = {
-  table_id: true,
-  name: true,
-  category: true,
-  shape: true,
-  seating_capacity: true,
-  min_capacity: true,
-  width: true,
-  depth: true,
-  radius: true,
-  pos_x: true,
-  pos_z: true,
-  rotation: true,
-  status: true,
-  zone_id: true,
-  retired_at: true,
-} satisfies Prisma.TableSelect;
+const toJson = (value: unknown) =>
+  JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
-type LayoutRow = Prisma.TableGetPayload<{ select: typeof layoutSelect }>;
+const isRecord = (value: unknown): value is ItemRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
-type Pose = { pos_x: number; pos_z: number; rotation: number };
-
-/**
- * The version of the published layout: a short hash of every live table's id,
- * shape, size and position. It changes exactly when the layout changes, and
- * never when a table is switched on/off or a booking is made. Because it is
- * computed from the rows themselves, it cannot drift out of sync with them
- * (a counter could, if someone edited a table another way).
- */
-export function layoutVersion(
-  rows: readonly Pick<
-    LayoutRow,
-    'table_id' | 'shape' | 'width' | 'depth' | 'radius' | 'pos_x' | 'pos_z' | 'rotation'
-  >[],
-): string {
-  const text = [...rows]
-    .sort((a, b) => a.table_id - b.table_id)
-    .map((r) =>
-      [r.table_id, r.shape, r.width, r.depth, r.radius, r.pos_x, r.pos_z, r.rotation].join('|'),
-    )
-    .join('\n');
-  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+function normalizeRoom(raw: unknown): LayoutRoom {
+  if (!isRecord(raw)) throw new BadRequestException('room must be an object');
+  const numericFields = ['floorWidth', 'floorDepth', 'wallHeight', 'wallThickness'] as const;
+  for (const field of numericFields) {
+    if (typeof raw[field] !== 'number' || !Number.isFinite(raw[field]) || raw[field] <= 0) {
+      throw new BadRequestException(`room.${field} must be a positive number`);
+    }
+  }
+  if (typeof raw.floorFinish !== 'string' || !raw.floorFinish.trim()) {
+    throw new BadRequestException('room.floorFinish must be a non-empty string');
+  }
+  if (raw.wallFinish !== undefined && raw.wallFinish !== null && typeof raw.wallFinish !== 'string') {
+    throw new BadRequestException('room.wallFinish must be a string or null');
+  }
+  if (raw.wallsHidden !== undefined && typeof raw.wallsHidden !== 'boolean') {
+    throw new BadRequestException('room.wallsHidden must be a boolean');
+  }
+  return {
+    id: ROOM_ID,
+    floorWidth: raw.floorWidth as number,
+    floorDepth: raw.floorDepth as number,
+    floorFinish: raw.floorFinish.trim(),
+    wallHeight: raw.wallHeight as number,
+    wallThickness: raw.wallThickness as number,
+    wallFinish: (raw.wallFinish as string | null | undefined) ?? null,
+    wallsHidden: (raw.wallsHidden as boolean | undefined) ?? false,
+  };
 }
 
-const samePose = (a: Pose, b: Pose) =>
-  Math.abs(a.pos_x - b.pos_x) < 1e-9 &&
-  Math.abs(a.pos_z - b.pos_z) < 1e-9 &&
-  a.rotation === b.rotation;
+function normalizeItem(raw: ItemRecord): CatalogItemInstance {
+  if (typeof raw.typeKey !== 'string') {
+    throw new BadRequestException('Every item needs a catalog typeKey');
+  }
+  const definition = getCatalogItem(raw.typeKey);
+  if (!definition) throw new BadRequestException(`Unknown item typeKey "${raw.typeKey}"`);
+  const category = raw.category ?? definition.category;
+  if (!Object.values(ItemCategory).includes(category as ItemCategory)) {
+    throw new BadRequestException(`Unknown category for ${raw.typeKey}`);
+  }
+  if (raw.status !== undefined && !Object.values(ItemStatus).includes(raw.status as ItemStatus)) {
+    throw new BadRequestException('status must be AVAILABLE or UNAVAILABLE');
+  }
+  if (raw.rotation !== undefined && !Number.isInteger(raw.rotation)) {
+    throw new BadRequestException('item.rotation must be an integer');
+  }
 
-type Plan = {
-  moves: { table_id: number; from: Pose; to: Pose }[];
-  added: { key: string; dto: LayoutTableDto }[];
-  removed: number[];
-  final: RuleTable[];
-  problems: LayoutProblem[];
-};
+  const size = definition.defaultSize;
+  const id = typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : randomUUID();
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      id,
+    )
+  ) {
+    throw new BadRequestException('Item ids must be UUIDs');
+  }
+  return {
+    id,
+    typeKey: raw.typeKey,
+    category: category as ItemCategory,
+    name: typeof raw.name === 'string' ? raw.name.trim() : '',
+    parentId: typeof raw.parentId === 'string' ? raw.parentId : null,
+    posX: typeof raw.posX === 'number' ? raw.posX : 0,
+    posZ: typeof raw.posZ === 'number' ? raw.posZ : 0,
+    elevation: typeof raw.elevation === 'number' ? raw.elevation : 0,
+    rotation: typeof raw.rotation === 'number' ? raw.rotation : 0,
+    width: typeof raw.width === 'number' ? raw.width : size.width,
+    depth: typeof raw.depth === 'number' ? raw.depth : size.depth,
+    height: typeof raw.height === 'number' ? raw.height : size.height,
+    variant: typeof raw.variant === 'string' ? raw.variant : null,
+    color: typeof raw.color === 'string' ? raw.color : null,
+    ...(raw.props !== undefined ? { props: raw.props } : {}),
+    chairCount:
+      typeof raw.chairCount === 'number'
+        ? raw.chairCount
+        : definition.defaultChairs ?? null,
+    shape:
+      typeof raw.shape === 'string'
+        ? raw.shape
+        : definition.shape ?? null,
+    ...(raw.status !== undefined ? { status: raw.status as ItemStatus } : {}),
+  };
+}
+
+function cleanForDraft(item: CatalogItemInstance): CatalogItemInstance {
+  if (item.category === ItemCategory.SEATING || item.category === ItemCategory.SEAT) {
+    return item;
+  }
+  const { status: _status, ...withoutStatus } = item;
+  return withoutStatus;
+}
+
+function documentVersion(document: LayoutDocument): string {
+  const canonical = JSON.stringify({
+    room: document.room,
+    items: [...document.items].sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  return createHash('sha256').update(canonical).digest('hex').slice(0, 16);
+}
+
+function toCatalogInstance(row: Item): CatalogItemInstance {
+  const statusMayBeSet =
+    row.category === ItemCategory.SEATING || row.category === ItemCategory.SEAT;
+  return {
+    id: row.id,
+    typeKey: row.typeKey,
+    category: row.category,
+    name: row.name,
+    parentId: row.parentId,
+    posX: row.posX,
+    posZ: row.posZ,
+    elevation: row.elevation,
+    rotation: row.rotation,
+    width: row.width,
+    depth: row.depth,
+    height: row.height,
+    variant: row.variant,
+    color: row.color,
+    ...(row.props === null ? {} : { props: row.props }),
+    chairCount: row.chairCount,
+    shape: row.shape,
+    ...(statusMayBeSet ? { status: row.status } : {}),
+  };
+}
 
 @Injectable()
 export class LayoutService {
   constructor(private readonly prisma: PrismaService) {}
-
-  // ───────────────────────── Access ─────────────────────────
-
-  private async assertCanEditLayout(adminId: number) {
-    const admin = await this.prisma.admin.findUnique({
-      where: { admin_id: adminId },
-      select: { admin_id: true, role: true, is_active: true },
-    });
-    this.checkRole(admin);
-  }
 
   private checkRole(admin: { role: AdminRole; is_active: boolean } | null) {
     if (!admin || !admin.is_active) {
@@ -107,25 +173,52 @@ export class LayoutService {
     }
   }
 
-  private livePublished(client: { table: Prisma.TransactionClient['table'] } = this.prisma) {
-    return client.table.findMany({
-      where: { retired_at: null },
-      orderBy: { table_id: 'asc' },
-      select: layoutSelect,
+  private async assertCanEditLayout(adminId: number) {
+    const admin = await this.prisma.admin.findUnique({
+      where: { admin_id: adminId },
+      select: { role: true, is_active: true },
     });
+    this.checkRole(admin);
   }
 
-  // ───────────────────────── Draft (server-stored, admin only) ─────────────────────────
-  // These three methods only ever touch LAYOUT_DRAFT. They never write TABLES.
+  private async getLiveDocument(client: PrismaService | Prisma.TransactionClient = this.prisma) {
+    const [room, rows] = await Promise.all([
+      client.room.findUnique({ where: { id: ROOM_ID } }),
+      client.item.findMany({
+        where: { retiredAt: null },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    const document = {
+      room: room
+        ? {
+            id: ROOM_ID,
+            floorWidth: room.floorWidth,
+            floorDepth: room.floorDepth,
+            floorFinish: room.floorFinish,
+            wallHeight: room.wallHeight,
+            wallThickness: room.wallThickness,
+            wallFinish: room.wallFinish,
+            wallsHidden: room.wallsHidden,
+          }
+        : null,
+      items: rows.map(toCatalogInstance),
+    };
+    return document;
+  }
 
   async getDraft(adminId: number) {
     await this.assertCanEditLayout(adminId);
-    const [draft, published] = await Promise.all([
+    const [draft, live] = await Promise.all([
       this.prisma.layoutDraft.findUnique({ where: { admin_id: adminId } }),
-      this.livePublished(),
+      this.getLiveDocument(),
     ]);
+    const version =
+      live.room === null
+        ? '0'
+        : documentVersion({ room: live.room, items: live.items });
     return {
-      version: layoutVersion(published),
+      version,
       draft: draft
         ? {
             base_version: draft.base_version,
@@ -133,18 +226,30 @@ export class LayoutService {
             updated_at: draft.updated_at,
           }
         : null,
+      published: live,
     };
   }
 
   async saveDraft(adminId: number, dto: SaveDraftDto) {
     await this.assertCanEditLayout(adminId);
-    const data = toJson({ tables: dto.tables, removed: dto.removed });
+    const data = await this.normalizeDocument(dto);
     const draft = await this.prisma.layoutDraft.upsert({
       where: { admin_id: adminId },
-      create: { admin_id: adminId, base_version: dto.base_version, data },
-      update: { base_version: dto.base_version, data },
+      create: {
+        admin_id: adminId,
+        base_version: dto.base_version,
+        data: toJson(data),
+      },
+      update: {
+        base_version: dto.base_version,
+        data: toJson(data),
+      },
     });
-    return { base_version: draft.base_version, updated_at: draft.updated_at };
+    return {
+      base_version: draft.base_version,
+      data,
+      updated_at: draft.updated_at,
+    };
   }
 
   async deleteDraft(adminId: number) {
@@ -155,294 +260,224 @@ export class LayoutService {
     return { deleted: count > 0 };
   }
 
-  // ───────────────────────── Publish ─────────────────────────
+  private async normalizeDocument(dto: LayoutDocumentDtoLike): Promise<LayoutDocument> {
+    const room = normalizeRoom(dto.room);
+    if (!Array.isArray(dto.items) || dto.items.length > 400) {
+      throw new BadRequestException('items must be a list of at most 400 items');
+    }
+    const inputItems = dto.items.map((raw) => {
+      if (!isRecord(raw)) throw new BadRequestException('Each item must be an object');
+      return normalizeItem(raw);
+    });
+    const incomingIds = new Set(inputItems.map((item) => item.id));
+    const additions: CatalogItemInstance[] = [];
+    for (const item of inputItems) {
+      const definition = getCatalogItem(item.typeKey);
+      if (!definition?.childTemplate?.length) continue;
+      const hasTemplateChildren = inputItems.some(
+        (candidate) =>
+          candidate.parentId === item.id &&
+          definition.childTemplate?.some((template) => template.typeKey === candidate.typeKey),
+      );
+      if (!hasTemplateChildren) additions.push(...generateCatalogChildren(item));
+    }
+    const items = [...inputItems, ...additions].map(cleanForDraft);
+    if (incomingIds.size !== inputItems.length) {
+      throw new BadRequestException('Item ids must be unique');
+    }
+    assertValidCatalogItems(items);
+    this.assertNoParentCycles(items);
+    return { room, items };
+  }
+
+  private assertNoParentCycles(items: readonly CatalogItemInstance[]) {
+    const parentById = new Map(items.map((item) => [item.id, item.parentId]));
+    for (const item of items) {
+      const visited = new Set<string>([item.id]);
+      let parentId = item.parentId;
+      while (parentId) {
+        if (visited.has(parentId)) {
+          throw new BadRequestException(`Item ${item.id} has a parent cycle`);
+        }
+        visited.add(parentId);
+        parentId = parentById.get(parentId) ?? null;
+      }
+    }
+  }
 
   async publish(adminId: number, dto: PublishLayoutDto) {
-    // Independent reads together: the database is remote.
-    const [admin, published] = await Promise.all([
+    const [admin, current] = await Promise.all([
       this.prisma.admin.findUnique({
         where: { admin_id: adminId },
-        select: { admin_id: true, role: true, is_active: true },
+        select: { role: true, is_active: true },
       }),
-      this.livePublished(),
+      this.getLiveDocument(),
     ]);
     this.checkRole(admin);
+    if (!current.room) throw new ConflictException('The room has not been initialized');
 
-    // Early, cheap rejection. Checked again inside the transaction.
-    const currentVersion = layoutVersion(published);
+    const currentVersion = documentVersion({
+      room: current.room,
+      items: current.items,
+    });
     if (dto.base_version !== currentVersion) {
-      throw new ConflictException(VERSION_CONFLICT_MESSAGE);
+      throw new ConflictException('The layout was changed by someone else. Reload and retry.');
+    }
+    const next = await this.normalizeDocument(dto);
+    if (documentVersion(next) === currentVersion) {
+      return { changed: false, version: currentVersion, ...next };
     }
 
-    const plan = this.buildPlan(dto, published);
-    if (plan.problems.length > 0) {
-      throw new BadRequestException({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: 'The layout has problems. Nothing was saved.',
-        problems: plan.problems,
-      });
-    }
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.setting.upsert({
+          where: { key: PUBLISH_LOCK_KEY },
+          create: { key: PUBLISH_LOCK_KEY, value: new Date().toISOString() },
+          update: { value: new Date().toISOString() },
+        });
+        const fresh = await this.getLiveDocument(tx);
+        if (
+          !fresh.room ||
+          documentVersion({ room: fresh.room, items: fresh.items }) !== dto.base_version
+        ) {
+          throw new ConflictException(
+            'The layout was changed by someone else. Reload and retry.',
+          );
+        }
 
-    if (plan.moves.length === 0 && plan.added.length === 0 && plan.removed.length === 0) {
-      return { changed: false, version: currentVersion, tables: published };
-    }
+        const oldRows = await tx.item.findMany({
+          where: { retiredAt: null },
+          select: { id: true, parentId: true },
+        });
+        const oldIds = new Set(oldRows.map((row) => row.id));
+        const nextIds = new Set(next.items.map((item) => item.id));
+        const removedIds = [...oldIds].filter((id) => !nextIds.has(id));
+        const bookingHistory = removedIds.length
+          ? await tx.bookingItem.findMany({
+              where: { itemId: { in: removedIds } },
+              select: { itemId: true },
+            })
+          : [];
+        const retainedIds = new Set(bookingHistory.map((booking) => booking.itemId));
+        const parentById = new Map(oldRows.map((row) => [row.id, row.parentId]));
+        for (const booking of bookingHistory) {
+          let parentId = parentById.get(booking.itemId) ?? null;
+          while (parentId) {
+            retainedIds.add(parentId);
+            parentId = parentById.get(parentId) ?? null;
+          }
+        }
+        const retireIds = removedIds.filter((id) => retainedIds.has(id));
+        const deleteIds = removedIds.filter((id) => !retainedIds.has(id));
 
-    try {
-      return await this.prisma.$transaction(
-        (tx) => this.applyPlan(tx, adminId, dto.base_version, plan),
-        { maxWait: 10_000, timeout: 20_000 },
-      );
-    } catch (error) {
-      // A booking landed on a table we were deleting, between our check and our write.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
-        throw new ConflictException(
-          'A booking was just made on a table you are removing. Reload and try again.',
-        );
-      }
-      throw error;
-    }
-  }
-
-  /** Works out what a publish would change, and every reason it cannot. No writes. */
-  private buildPlan(dto: PublishLayoutDto, published: readonly LayoutRow[]): Plan {
-    const problems: LayoutProblem[] = [];
-    const problem = (
-      table_id: number | null,
-      name: string,
-      text: string,
-      client_id: string | null = null,
-    ) => problems.push({ table_id, client_id, name, problem: text });
-
-    const byId = new Map(published.map((t) => [t.table_id, t]));
-
-    const removed = new Set<number>();
-    for (const id of dto.removed) {
-      if (!byId.has(id)) {
-        problem(id, `Table ${id}`, 'This table does not exist or was already removed');
-      } else if (removed.has(id)) {
-        problem(id, byId.get(id)!.name, 'This table is listed twice in "removed"');
-      }
-      removed.add(id);
-    }
-
-    // Existing tables: only position and rotation are applied. Name, shape,
-    // size and seats sent for an existing table are ignored (not an error).
-    const sent = new Map<number, LayoutTableDto>();
-    const added: Plan['added'] = [];
-    dto.tables.forEach((t, i) => {
-      if (t.table_id == null) {
-        added.push({ key: t.client_id ?? `new:${i}`, dto: t });
-        return;
-      }
-      const row = byId.get(t.table_id);
-      if (!row) {
-        problem(t.table_id, t.name, 'This table does not exist or was already removed');
-      } else if (removed.has(t.table_id)) {
-        problem(t.table_id, row.name, 'This table is both kept and removed');
-      } else if (sent.has(t.table_id)) {
-        problem(t.table_id, row.name, 'This table is listed twice');
-      } else {
-        sent.set(t.table_id, t);
-      }
-    });
-
-    // The layout as it would be after the save. Tables the request does not
-    // mention stay exactly where they are.
-    const final: RuleTable[] = [];
-    const moves: Plan['moves'] = [];
-    for (const row of published) {
-      if (removed.has(row.table_id)) continue;
-      const from: Pose = { pos_x: row.pos_x, pos_z: row.pos_z, rotation: row.rotation };
-      const next = sent.get(row.table_id);
-      const to: Pose = next
-        ? { pos_x: next.pos_x, pos_z: next.pos_z, rotation: next.rotation }
-        : from;
-      if (next && !samePose(from, to)) moves.push({ table_id: row.table_id, from, to });
-      final.push({
-        key: row.table_id,
-        name: row.name,
-        shape: row.shape,
-        width: row.width,
-        depth: row.depth,
-        radius: row.radius,
-        ...to,
-      });
-    }
-
-    for (const { key, dto: t } of added) {
-      const bad = newTableProblem(t);
-      if (bad) problem(null, t.name, bad, key);
-      final.push({
-        key,
-        name: t.name.trim(),
-        shape: t.shape,
-        width: t.shape === 'rect' ? (t.width ?? null) : null,
-        depth: t.shape === 'rect' ? (t.depth ?? null) : null,
-        radius: t.shape === 'round' ? (t.radius ?? null) : null,
-        pos_x: t.pos_x,
-        pos_z: t.pos_z,
-        rotation: t.rotation,
-      });
-    }
-
-    // Placement rules for the whole result (the server is the authority).
-    for (const p of validateLayout(final)) problems.push(p);
-
-    return { moves, added, removed: [...removed], final, problems };
-  }
-
-  /** All the writes of a publish. Runs inside ONE transaction: all or nothing. */
-  private async applyPlan(
-    tx: Prisma.TransactionClient,
-    adminId: number,
-    baseVersion: string,
-    plan: Plan,
-  ) {
-    // 1. Take the publish lock: a second publisher waits here until we commit.
-    await tx.setting.upsert({
-      where: { key: PUBLISH_LOCK_KEY },
-      create: { key: PUBLISH_LOCK_KEY, value: new Date().toISOString() },
-      update: { value: new Date().toISOString() },
-    });
-
-    // 2. Re-read, now that nobody else can publish. (Independent reads: together.)
-    const [published, history] = await Promise.all([
-      this.livePublished(tx),
-      plan.removed.length
-        ? tx.reservation.findMany({
-            where: { table_id: { in: plan.removed } },
-            select: {
-              table_id: true,
-              reservation_date: true,
-              start_time: true,
-              end_time: true,
-              status: true,
-              customer: { select: { first_name: true, last_name: true } },
-              table: { select: { name: true } },
-            },
-            orderBy: [{ reservation_date: 'asc' }, { start_time: 'asc' }],
-          })
-        : Promise.resolve([]),
-    ]);
-
-    if (layoutVersion(published) !== baseVersion) {
-      throw new ConflictException(VERSION_CONFLICT_MESSAGE);
-    }
-
-    // 3. Removed tables with upcoming live bookings block the whole publish.
-    const today = new Date(Date.now() + RESTAURANT_UTC_OFFSET_HOURS * 3_600_000)
-      .toISOString()
-      .slice(0, 10);
-    const upcoming = history.filter(
-      (r) =>
-        LIVE_RESERVATION_STATUSES.includes(r.status) &&
-        r.reservation_date.toISOString().slice(0, 10) >= today,
-    );
-    if (upcoming.length > 0) {
-      throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        message:
-          'Some tables you removed still have upcoming bookings. Cancel or move those bookings first. Nothing was saved.',
-        bookings: upcoming.map((r) => ({
-          table_id: r.table_id,
-          table_name: r.table.name,
-          date: r.reservation_date.toISOString().slice(0, 10),
-          start_time: r.start_time.toISOString().slice(11, 16),
-          end_time: r.end_time.toISOString().slice(11, 16),
-          guest: `${r.customer.first_name} ${r.customer.last_name}`,
-          status: r.status,
-        })),
-      });
-    }
-
-    // Removed tables that have any booking history are retired; the rest are deleted.
-    const withHistory = new Set(history.map((r) => r.table_id));
-    const toRetire = plan.removed.filter((id) => withHistory.has(id));
-    const toDelete = plan.removed.filter((id) => !withHistory.has(id));
-
-    // 4. Writes. Existing tables: position + rotation only. New tables: schema
-    // defaults for status / zone / min_capacity. Nothing here reads or writes
-    // status, zone_id, min_capacity or seating_capacity of an existing table,
-    // and nothing touches reservations.
-    for (const m of plan.moves) {
-      await tx.table.update({
-        where: { table_id: m.table_id },
-        data: { pos_x: m.to.pos_x, pos_z: m.to.pos_z, rotation: m.to.rotation },
-      });
-    }
-
-    const addedIds: number[] = [];
-    for (const { dto: t } of plan.added) {
-      const row = await tx.table.create({
-        data: {
-          name: t.name.trim(),
-          category: t.category,
-          shape: t.shape,
-          seating_capacity: t.seating_capacity,
-          width: t.shape === 'rect' ? (t.width ?? null) : null,
-          depth: t.shape === 'rect' ? (t.depth ?? null) : null,
-          radius: t.shape === 'round' ? (t.radius ?? null) : null,
-          pos_x: t.pos_x,
-          pos_z: t.pos_z,
-          rotation: t.rotation,
-        },
-        select: { table_id: true },
-      });
-      addedIds.push(row.table_id);
-    }
-
-    if (toRetire.length > 0) {
-      await tx.table.updateMany({
-        where: { table_id: { in: toRetire } },
-        data: { retired_at: new Date() },
-      });
-    }
-    if (toDelete.length > 0) {
-      await tx.table.deleteMany({ where: { table_id: { in: toDelete } } });
-    }
-
-    // 5. The result, and its new version.
-    const tables = await this.livePublished(tx);
-    const version = layoutVersion(tables);
-
-    // 6. One audit row.
-    await tx.auditLog.create({
-      data: {
-        admin_id: adminId,
-        action: 'layout.publish',
-        entity: 'layout',
-        diff: toJson({
-          base_version: baseVersion,
-          version,
-          counts: {
-            added: addedIds.length,
-            moved: plan.moves.length,
-            retired: toRetire.length,
-            deleted: toDelete.length,
+        await tx.room.upsert({
+          where: { id: ROOM_ID },
+          create: next.room,
+          update: {
+            floorWidth: next.room.floorWidth,
+            floorDepth: next.room.floorDepth,
+            floorFinish: next.room.floorFinish,
+            wallHeight: next.room.wallHeight,
+            wallThickness: next.room.wallThickness,
+            wallFinish: next.room.wallFinish,
+            wallsHidden: next.room.wallsHidden,
           },
-          added: addedIds,
-          moved: plan.moves,
-          retired: toRetire,
-          deleted: toDelete,
-        }),
-      },
-    });
+        });
 
-    return {
-      changed: true,
-      version,
-      tables,
-      summary: {
-        added: addedIds,
-        moved: plan.moves.map((m) => m.table_id),
-        retired: toRetire,
-        deleted: toDelete,
+        const byId = new Map(next.items.map((item) => [item.id, item]));
+        const ordered = this.parentFirst(next.items, byId);
+        for (const item of ordered) {
+          const data = this.itemData(item);
+          await tx.item.upsert({
+            where: { id: item.id },
+            create: data,
+            update: { ...data, retiredAt: null },
+          });
+        }
+        if (retireIds.length) {
+          await tx.item.updateMany({
+            where: { id: { in: retireIds } },
+            data: { retiredAt: new Date() },
+          });
+        }
+        if (deleteIds.length) {
+          await tx.item.deleteMany({ where: { id: { in: deleteIds } } });
+        }
+
+        const published = await this.getLiveDocument(tx);
+        const version = documentVersion({
+          room: published.room!,
+          items: published.items,
+        });
+        await tx.auditLog.create({
+          data: {
+            admin_id: adminId,
+            action: 'layout.publish',
+            entity: 'layout',
+            diff: toJson({
+              base_version: dto.base_version,
+              version,
+              added: next.items.filter((item) => !oldIds.has(item.id)).map((item) => item.id),
+              removed: removedIds,
+              retired: retireIds,
+            }),
+          },
+        });
+        return {
+          changed: true,
+          version,
+          ...published,
+          summary: {
+            added: next.items.filter((item) => !oldIds.has(item.id)).map((item) => item.id),
+            retired: retireIds,
+            deleted: deleteIds,
+          },
+        };
       },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  private itemData(item: CatalogItemInstance): Prisma.ItemUncheckedCreateInput {
+    return {
+      id: item.id,
+      typeKey: item.typeKey,
+      category: item.category,
+      name: item.name,
+      parentId: item.parentId,
+      posX: item.posX,
+      posZ: item.posZ,
+      elevation: item.elevation,
+      rotation: item.rotation,
+      width: item.width,
+      depth: item.depth,
+      height: item.height,
+      variant: item.variant ?? null,
+      color: item.color ?? null,
+      ...(item.props === undefined ? {} : { props: toJson(item.props) }),
+      chairCount: item.chairCount ?? null,
+      shape: item.shape ?? null,
+      status: item.status ?? ItemStatus.AVAILABLE,
     };
   }
+
+  private parentFirst(
+    items: readonly CatalogItemInstance[],
+    byId: ReadonlyMap<string, CatalogItemInstance>,
+  ) {
+    const depth = (item: CatalogItemInstance, visited = new Set<string>()): number => {
+      if (!item.parentId) return 0;
+      if (visited.has(item.id)) throw new BadRequestException('Item parent cycle');
+      visited.add(item.id);
+      const parent = byId.get(item.parentId);
+      return parent ? depth(parent, visited) + 1 : 0;
+    };
+    return [...items].sort((a, b) => depth(a) - depth(b));
+  }
 }
+
+type LayoutDocumentDtoLike = {
+  base_version: string;
+  room: unknown;
+  items: unknown[];
+};

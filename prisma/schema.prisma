@@ -37,74 +37,102 @@ model Session {
   @@map("SESSIONS")
 }
 
-model Zone {
-  zone_id    Int      @id @default(autoincrement())
-  name       String   @unique @db.VarChar(50)
-  area_type  AreaType @default(indoor)
-  sort_order Int      @default(0)
-  tables     Table[]
+model Item {
+  id           String        @id @default(uuid()) @db.Uuid
+  typeKey      String        @map("type_key")
+  category     ItemCategory
+  name         String
+  parentId     String?       @map("parent_id") @db.Uuid
+  parent       Item?         @relation("ItemChildren", fields: [parentId], references: [id], onDelete: Cascade)
+  children     Item[]        @relation("ItemChildren")
+  posX         Float         @map("pos_x")
+  posZ         Float         @map("pos_z")
+  elevation    Float         @default(0)
+  rotation     Int           @default(0)
+  width        Float
+  depth        Float
+  height       Float
+  variant      String?
+  color        String?
+  props        Json?
+  chairCount   Int?          @map("chair_count")
+  shape        String?
+  status       ItemStatus    @default(AVAILABLE)
+  zoneId       String?       @map("zone_id")
+  retiredAt    DateTime?     @map("retired_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookingItems BookingItem[]
 
-  @@map("ZONES")
+  @@index([parentId])
+  @@index([category])
+  @@map("items")
 }
 
-model Table {
-  table_id         Int           @id @default(autoincrement())
-  name             String        @db.VarChar(50)
-  seating_capacity Int
-  status           TableStatus   @default(available)
-  category         TableCategory
-  created_at       DateTime      @default(now()) @db.Timestamptz(3)
-  depth            Float?
-  min_capacity     Int           @default(1)
-  pos_x            Float
-  pos_z            Float
-  radius           Float?
-  rotation         Int           @default(0)
-  shape            TableShape    @default(rect)
-  updated_at       DateTime      @updatedAt @db.Timestamptz(3)
-  width            Float?
-  zone_id          Int?
-  retired_at       DateTime?     @db.Timestamptz(3)
-  reservations     Reservation[]
-  zone             Zone?         @relation(fields: [zone_id], references: [zone_id])
+model Room {
+  id            String   @id @default("main")
+  floorWidth    Float    @map("floor_width")
+  floorDepth    Float    @map("floor_depth")
+  floorFinish   String   @map("floor_finish")
+  wallHeight    Float    @map("wall_height")
+  wallThickness Float    @map("wall_thickness")
+  wallFinish    String?  @map("wall_finish")
+  wallsHidden   Boolean  @default(false) @map("walls_hidden")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  @@index([zone_id])
-  @@index([status])
-  @@map("TABLES")
+  @@map("rooms")
 }
 
-model Customer {
-  customer_id  Int           @id @default(autoincrement())
-  first_name   String        @db.VarChar(50)
-  last_name    String        @db.VarChar(50)
-  phone_number String        @unique @db.VarChar(20)
-  email        String?       @db.VarChar(100)
-  created_at   DateTime      @default(now()) @db.Timestamptz(3)
-  reservations Reservation[]
+model LayoutDraft {
+  id           Int      @id @default(autoincrement())
+  admin_id     Int      @unique
+  base_version String   @db.VarChar(64)
+  data         Json
+  created_at   DateTime @default(now()) @db.Timestamptz(3)
+  updated_at   DateTime @updatedAt @db.Timestamptz(3)
+  admin        Admin    @relation(fields: [admin_id], references: [admin_id], onDelete: Cascade)
 
-  @@map("CUSTOMERS")
+  @@map("LAYOUT_DRAFTS")
 }
 
-model Reservation {
-  reservation_id   Int               @id @default(autoincrement())
-  customer_id      Int
-  table_id         Int
-  reservation_date DateTime          @db.Date
-  start_time       DateTime          @db.Time(6)
-  special_requests String?
-  created_at       DateTime          @default(now()) @db.Timestamp(6)
-  end_time         DateTime          @db.Time(6)
-  party_size       Int
-  source           ReservationSource @default(web)
-  status           ReservationStatus @default(confirmed)
-  updated_at       DateTime          @updatedAt @db.Timestamp(6)
-  customer         Customer          @relation(fields: [customer_id], references: [customer_id])
-  table            Table             @relation(fields: [table_id], references: [table_id])
+model Setting {
+  key   String @id @db.VarChar(50)
+  value Json
 
-  @@index([table_id, reservation_date])
-  @@index([customer_id])
-  @@index([reservation_date, status])
-  @@map("RESERVATIONS")
+  @@map("SETTINGS")
+}
+
+model BookingGroup {
+  id              String            @id @default(uuid()) @db.Uuid
+  mode            BookingMode
+  guestName       String            @map("guest_name")
+  guestPhone      String?           @map("guest_phone")
+  guestEmail      String?           @map("guest_email")
+  partySize       Int               @map("party_size")
+  date            DateTime          @db.Date
+  startTime       DateTime          @map("start_time") @db.Time(6)
+  endTime         DateTime          @map("end_time") @db.Time(6)
+  specialRequests String?           @map("special_requests")
+  status          ReservationStatus @default(confirmed)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  items           BookingItem[]
+
+  @@index([date, status])
+  @@map("booking_groups")
+}
+
+model BookingItem {
+  id        String       @id @default(uuid()) @db.Uuid
+  groupId   String       @map("group_id") @db.Uuid
+  itemId    String       @map("item_id") @db.Uuid
+  date      DateTime     @db.Date
+  startTime DateTime     @map("start_time") @db.Time(6)
+  endTime   DateTime     @map("end_time") @db.Time(6)
+  group     BookingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  item      Item         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, date])
+  @@map("booking_items")
 }
 
 model OpeningHours {
@@ -125,46 +153,18 @@ model BlackoutDate {
   @@map("BLACKOUT_DATES")
 }
 
-model Setting {
-  key   String @id @db.VarChar(50)
-  value String @db.VarChar(255)
-
-  @@map("SETTINGS")
-}
-
 model AuditLog {
   id         Int      @id @default(autoincrement())
   admin_id   Int?
   action     String   @db.VarChar(50)
   entity     String   @db.VarChar(50)
-  entity_id  Int?
+  entity_id  String?  @db.VarChar(64)
   diff       Json?
   created_at DateTime @default(now()) @db.Timestamptz(3)
   admin      Admin?   @relation(fields: [admin_id], references: [admin_id])
 
   @@index([entity, entity_id])
   @@map("AUDIT_LOG")
-}
-
-model SceneLayout {
-  id         Int      @id
-  version    Int      @default(1)
-  data       Json
-  updated_at DateTime @updatedAt
-
-  @@map("SCENE_LAYOUT")
-}
-
-model LayoutDraft {
-  id           Int      @id @default(autoincrement())
-  admin_id     Int      @unique
-  base_version String   @db.VarChar(64)
-  data         Json
-  created_at   DateTime @default(now()) @db.Timestamptz(3)
-  updated_at   DateTime @updatedAt @db.Timestamptz(3)
-  admin        Admin    @relation(fields: [admin_id], references: [admin_id], onDelete: Cascade)
-
-  @@map("LAYOUT_DRAFTS")
 }
 
 model FoodCategory {
@@ -238,38 +238,27 @@ model Testimonial {
   @@map("TESTIMONIALS")
 }
 
-model scene_layout {
-  id         Int      @id
-  version    Int      @default(1)
-  data       Json
-  updated_at DateTime
-}
-
 enum AdminRole {
   owner
   admin
   staff
 }
 
-enum TableStatus {
-  available
-  unavailable
+enum ItemCategory {
+  SEATING
+  COMPOUND_SEATING
+  SEAT
+  DECOR
 }
 
-enum TableShape {
-  rect
-  round
+enum ItemStatus {
+  AVAILABLE
+  UNAVAILABLE
 }
 
-enum TableCategory {
-  for_2
-  for_4
-  group
-}
-
-enum AreaType {
-  indoor
-  outdoor
+enum BookingMode {
+  SOLO
+  GROUP
 }
 
 enum ReservationStatus {
@@ -279,11 +268,4 @@ enum ReservationStatus {
   completed
   cancelled
   no_show
-}
-
-enum ReservationSource {
-  web
-  phone
-  walk_in
-  admin
 }

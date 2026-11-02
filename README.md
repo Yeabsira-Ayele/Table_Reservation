@@ -31,6 +31,20 @@
 $ npm install
 ```
 
+## Reset and seed the development database
+
+The unified layout and booking schema is destructive to the old table/reservation
+data. Run these commands only against the development database:
+
+```bash
+$ npx prisma migrate reset --force
+$ npm run seed
+```
+
+The seed creates the default room, catalog-backed items and template children,
+booking settings, opening hours, and the development admin account
+(`admin@gmail.com` / `admin123`). Do not use this seed account in production.
+
 ## Compile and run the project
 
 ```bash
