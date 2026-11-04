@@ -558,12 +558,10 @@ export class LayoutService {
       this.getLiveDocument(),
     ]);
     this.checkRole(admin);
-    if (!current.room) throw new ConflictException('The room has not been initialized');
 
-    const currentVersion = documentVersion({
-      room: current.room,
-      items: current.items,
-    });
+    const currentVersion = current.room
+      ? documentVersion({ room: current.room, items: current.items })
+      : '0';
     if (dto.base_version !== currentVersion) {
       throw new ConflictException('The layout was changed by someone else. Reload and retry.');
     }
@@ -594,10 +592,10 @@ export class LayoutService {
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(846217309)`;
         const fresh = await this.getLiveDocument(tx);
-        if (
-          !fresh.room ||
-          documentVersion({ room: fresh.room, items: fresh.items }) !== dto.base_version
-        ) {
+        const freshVersion = fresh.room
+          ? documentVersion({ room: fresh.room, items: fresh.items })
+          : '0';
+        if (freshVersion !== dto.base_version) {
           throw new ConflictException(
             'The layout was changed by someone else. Reload and retry.',
           );

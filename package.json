@@ -19,6 +19,7 @@
     "start:prod": "node dist/main.js",
     "build:render": "prisma generate && nest build",
     "start:render": "prisma migrate deploy && node dist/main.js",
+    "seed:admin": "node scripts/seed-admin.mjs",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",

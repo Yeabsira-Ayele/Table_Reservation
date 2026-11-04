@@ -1,6 +1,9 @@
 import { HttpException } from '@nestjs/common';
+import { PasswordHasher } from '@nestjs/authentication';
 import { AuthController } from './auth.controller.js';
+import { CredentialsService } from './credentials.service.js';
 import { LoginRateLimiter } from './login-rate-limiter.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 function build(adminOk = false) {
   const credentials: any = {
@@ -46,6 +49,48 @@ describe('AuthController.signIn rate limit', () => {
     const { attempt } = build(true);
     await expect(attempt()).resolves.toEqual({
       admin: { id: '1', name: 'A', email: 'a@x.com' },
+      mfaRequired: false,
+    });
+  });
+
+});
+
+describe('AuthController.signIn credentials', () => {
+  it('accepts a seeded scrypt password hash through the complete login flow', async () => {
+    const passwordHasher = new PasswordHasher({ logN: 10 });
+    const password = 'seeded-admin-password';
+    const hashedPassword = await passwordHasher.hash(password);
+    const findUnique = vi.fn().mockResolvedValue({
+      admin_id: 7,
+      name: 'Admin',
+      email: 'admin@example.com',
+      hashed_password: hashedPassword,
+      is_active: true,
+    });
+    const prisma = {
+      admin: { findUnique },
+    } as unknown as PrismaService;
+    const credentials = new CredentialsService(prisma, passwordHasher);
+    const signIn: any = {
+      signIn: vi.fn(async () => ({ session: { mfa: null } })),
+    };
+    const controller = new AuthController(
+      credentials,
+      signIn,
+      new LoginRateLimiter(),
+    );
+    const response = await controller.signIn(
+      { email: ' Admin@Example.com ', password },
+      { ip: '10.0.0.2' } as any,
+      { setHeader: vi.fn() } as any,
+    );
+
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { email: 'admin@example.com' },
+    });
+    expect(signIn.signIn).toHaveBeenCalledWith('7', { method: 'password' });
+    expect(response).toEqual({
+      admin: { id: '7', name: 'Admin', email: 'admin@example.com' },
       mfaRequired: false,
     });
   });

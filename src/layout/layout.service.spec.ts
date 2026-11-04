@@ -179,6 +179,52 @@ describe('LayoutService catalog-backed drafts', () => {
     });
   });
 
+  describe('LayoutService publishing', () => {
+    it('creates the first published room when the live layout has not been initialized', async () => {
+      const { service, prisma } = build();
+      let liveRoom: Record<string, unknown> | null = null;
+      const tx: any = {
+        $executeRaw: vi.fn(async () => 1),
+        room: {
+          findUnique: vi.fn(async () => liveRoom),
+          upsert: vi.fn(async ({ create }: any) => {
+            liveRoom = { id: 'main', ...create, updatedAt: new Date() };
+            return liveRoom;
+          }),
+        },
+        item: {
+          findMany: vi.fn(async () => []),
+          upsert: vi.fn(),
+          updateMany: vi.fn(),
+          deleteMany: vi.fn(),
+        },
+        setting: { findUnique: vi.fn(async () => null) },
+        bookingItem: { findMany: vi.fn(async () => []) },
+        auditLog: { create: vi.fn(async () => undefined) },
+      };
+      prisma.room.findUnique.mockResolvedValue(null);
+      prisma.item.findMany.mockResolvedValue([]);
+      prisma.$transaction = vi.fn(async (callback: (client: any) => unknown) =>
+        callback(tx),
+      );
+
+      const response = await service.publish(1, {
+        base_version: '0',
+        room,
+        items: [],
+      });
+
+      expect(tx.room.upsert).toHaveBeenCalledOnce();
+      expect(response).toMatchObject({
+        changed: true,
+        room: {
+          floorWidth: room.floorWidth,
+          floorDepth: room.floorDepth,
+        },
+        items: [],
+      });
+    });
+  });
   it('reports overlaps between unrelated items', async () => {
     const { service } = build();
     const error = await service.saveDraft(1, {
