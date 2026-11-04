@@ -19,48 +19,50 @@ export interface WorldPosition {
 
 export function floorBounds(room: Room) {
   return {
-    minX: -room.floor_width / 2,
-    maxX: room.floor_width / 2,
-    minZ: -room.floor_depth / 2,
-    maxZ: room.floor_depth / 2,
+    minX: -room.floorWidth / 2,
+    maxX: room.floorWidth / 2,
+    minZ: -room.floorDepth / 2,
+    maxZ: room.floorDepth / 2,
   };
 }
 
 /** Four derived perimeter walls, with their inner faces on the floor bounds. */
 export function deriveRoomWalls(room: Room): RoomWall[] {
   const { minX, maxX, minZ, maxZ } = floorBounds(room);
-  const outer = room.wall_thickness / 2;
+  const halfThickness = room.wallThickness / 2;
   return [
-    { side: 'north', length: room.floor_width, height: room.wall_height, thickness: room.wall_thickness, x: 0, z: minZ - outer, rotation: 0 },
-    { side: 'south', length: room.floor_width, height: room.wall_height, thickness: room.wall_thickness, x: 0, z: maxZ + outer, rotation: 0 },
-    { side: 'west', length: room.floor_depth, height: room.wall_height, thickness: room.wall_thickness, x: minX - outer, z: 0, rotation: 0 },
-    { side: 'east', length: room.floor_depth, height: room.wall_height, thickness: room.wall_thickness, x: maxX + outer, z: 0, rotation: 0 },
+    { side: 'north', length: room.floorWidth, height: room.wallHeight, thickness: room.wallThickness, x: 0, z: minZ - halfThickness, rotation: 0 },
+    { side: 'south', length: room.floorWidth, height: room.wallHeight, thickness: room.wallThickness, x: 0, z: maxZ + halfThickness, rotation: 0 },
+    { side: 'west', length: room.floorDepth, height: room.wallHeight, thickness: room.wallThickness, x: minX - halfThickness, z: 0, rotation: 0 },
+    { side: 'east', length: room.floorDepth, height: room.wallHeight, thickness: room.wallThickness, x: maxX + halfThickness, z: 0, rotation: 0 },
   ];
 }
 
 export function worldPosition(
-  item: Pick<Item, 'pos_x' | 'pos_z' | 'rotation' | 'parent_id'>,
+  item: Pick<Item, 'posX' | 'posZ' | 'rotation' | 'parentId'>,
   byId: ReadonlyMap<string, Item>,
 ): WorldPosition {
-  if (!item.parent_id) return { x: item.pos_x, z: item.pos_z, rotation: item.rotation };
-  const parent = byId.get(item.parent_id);
-  if (!parent) return { x: item.pos_x, z: item.pos_z, rotation: item.rotation };
-  const origin = worldPosition(parent, byId);
-  const angle = (origin.rotation * Math.PI) / 180;
-  return {
-    x: origin.x + item.pos_x * Math.cos(angle) + item.pos_z * Math.sin(angle),
-    z: origin.z - item.pos_x * Math.sin(angle) + item.pos_z * Math.cos(angle),
-    rotation: origin.rotation + item.rotation,
+  const resolve = (
+    current: Pick<Item, 'posX' | 'posZ' | 'rotation' | 'parentId'>,
+    visiting: Set<string>,
+  ): WorldPosition => {
+    if (!current.parentId) return { x: current.posX, z: current.posZ, rotation: current.rotation };
+    if (visiting.has(current.parentId)) throw new Error('The item hierarchy contains a cycle.');
+    const parent = byId.get(current.parentId);
+    if (!parent) throw new Error(`Item parent "${current.parentId}" was not found.`);
+    visiting.add(current.parentId);
+    const origin = resolve(parent, visiting);
+    visiting.delete(current.parentId);
+    const angle = (origin.rotation * Math.PI) / 180;
+    return {
+      x: origin.x + current.posX * Math.cos(angle) + current.posZ * Math.sin(angle),
+      z: origin.z - current.posX * Math.sin(angle) + current.posZ * Math.cos(angle),
+      rotation: origin.rotation + current.rotation,
+    };
   };
+  return resolve(item, new Set());
 }
 
-const normalizeRotation = (rotation: number) => ((rotation % 360) + 360) % 360;
-const rotationSide: Record<number, WallSide> = {
-  0: 'north',
-  90: 'west',
-  180: 'south',
-  270: 'east',
-};
 const sideRotation: Record<WallSide, number> = {
   north: 0,
   south: 180,
@@ -68,7 +70,7 @@ const sideRotation: Record<WallSide, number> = {
   east: 270,
 };
 
-/** Snap to the wall indicated by a cardinal facing, otherwise choose the nearest wall. */
+/** Match the backend's nearest-wall choice and orient the item into the room. */
 export function snapWallMountedItem(
   item: Item,
   room: Room,
@@ -78,41 +80,39 @@ export function snapWallMountedItem(
   if (!wallMounted) return item;
   const bounds = floorBounds(room);
   const position = worldPosition(item, byId);
-  const normalizedRotation = normalizeRotation(position.rotation);
-  const roundedRotation = Math.round(normalizedRotation / 90) * 90 % 360;
-  const rotationDifference = Math.abs(normalizedRotation - roundedRotation);
-  const isCardinal = Math.min(rotationDifference, 360 - rotationDifference) < 0.001;
-  const candidates: Array<[WallSide, number]> = [
-    ['north', Math.abs(position.z - bounds.minZ)],
-    ['south', Math.abs(bounds.maxZ - position.z)],
-    ['west', Math.abs(position.x - bounds.minX)],
-    ['east', Math.abs(bounds.maxX - position.x)],
-  ];
-  const side: WallSide = isCardinal
-    ? rotationSide[roundedRotation]!
-    : candidates.sort((a, b) => a[1] - b[1])[0]![0];
+  const halfWidth = room.floorWidth / 2;
+  const halfDepth = room.floorDepth / 2;
+  const distanceToXWall = Math.max(0, halfWidth - Math.abs(position.x));
+  const distanceToZWall = Math.max(0, halfDepth - Math.abs(position.z));
+  const widthWall = distanceToXWall < distanceToZWall;
+  const side: WallSide = widthWall
+    ? position.x < 0 ? 'west' : 'east'
+    : position.z < 0 ? 'north' : 'south';
+  const horizontal = !widthWall;
+  const spanLimit = horizontal
+    ? Math.max(0, halfWidth - item.width / 2)
+    : Math.max(0, halfDepth - item.width / 2);
+  const along = horizontal ? position.x : position.z;
+  const clampedAlong = Math.max(-spanLimit, Math.min(spanLimit, along));
+  const x = widthWall
+    ? (side === 'west' ? bounds.minX + item.depth / 2 : bounds.maxX - item.depth / 2)
+    : clampedAlong;
+  const z = widthWall
+    ? clampedAlong
+    : (side === 'north' ? bounds.minZ + item.depth / 2 : bounds.maxZ - item.depth / 2);
 
-  const horizontal = side === 'north' || side === 'south';
-  const length = horizontal ? room.floor_width : room.floor_depth;
-  const halfSpan = Math.max(0, length / 2 - item.width / 2);
-  let x = Math.max(-halfSpan, Math.min(halfSpan, position.x));
-  let z = Math.max(-halfSpan, Math.min(halfSpan, position.z));
-  if (side === 'north') z = bounds.minZ + item.depth / 2;
-  if (side === 'south') z = bounds.maxZ - item.depth / 2;
-  if (side === 'west') x = bounds.minX + item.depth / 2;
-  if (side === 'east') x = bounds.maxX - item.depth / 2;
+  if (!item.parentId) return { ...item, posX: x, posZ: z, rotation: sideRotation[side] };
 
-  if (item.parent_id) {
-    const parentRotation = position.rotation - item.rotation;
-    const angle = (parentRotation * Math.PI) / 180;
-    const dx = x - position.x;
-    const dz = z - position.z;
-    return {
-      ...item,
-      pos_x: item.pos_x + dx * Math.cos(angle) - dz * Math.sin(angle),
-      pos_z: item.pos_z + dx * Math.sin(angle) + dz * Math.cos(angle),
-      rotation: sideRotation[side] - parentRotation,
-    };
-  }
-  return { ...item, pos_x: x, pos_z: z, rotation: sideRotation[side] };
+  const parent = byId.get(item.parentId);
+  if (!parent) throw new Error(`Item parent "${item.parentId}" was not found.`);
+  const parentWorld = worldPosition(parent, byId);
+  const angle = (parentWorld.rotation * Math.PI) / 180;
+  const dx = x - parentWorld.x;
+  const dz = z - parentWorld.z;
+  return {
+    ...item,
+    posX: dx * Math.cos(angle) - dz * Math.sin(angle),
+    posZ: dx * Math.sin(angle) + dz * Math.cos(angle),
+    rotation: sideRotation[side] - parentWorld.rotation,
+  };
 }

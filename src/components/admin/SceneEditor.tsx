@@ -13,6 +13,7 @@ import type { Table } from '@/types/legacy-table';
 import { SCENE_LIMITS, type EditSelection, type FloorKind, type ModelKind, type PartId, type SceneObject, type TransformMode } from '@/types/scene';
 import type { ItemTypeDef } from '@/types/table';
 import { SceneViewport } from './SceneViewport';
+import { FLOOR_FINISHES } from '@/three/floors/finishes';
 
 const MODE_LABEL: Record<TransformMode, string> = { translate: 'Move', rotate: 'Rotate', scale: 'Resize' };
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -68,7 +69,7 @@ function KindSelect({ value, onChange, id, types }: { value: ModelKind; onChange
     <select id={id} className={field} value={value} onChange={(e) => onChange(e.target.value as ModelKind)}>
       {groups.map(([category, items]) => (
         <optgroup key={category} label={category.toLowerCase().replaceAll('_', ' ')}>
-          {items.map((type) => <option key={type.type_key} value={type.model_builder}>{type.label}</option>)}
+          {items.map((type) => <option key={type.typeKey} value={type.modelBuilder}>{type.label}</option>)}
         </optgroup>
       ))}
     </select>
@@ -85,19 +86,19 @@ type Props = {
 
 export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPublished }: Props) {
   const { catalog } = useCatalog();
-  const types = catalog?.types ?? [];
+  const types = catalog ?? [];
   const ed = useSceneEditor(loaded, catalog);
   const td = useTableDraft({ published, version: tableVersion, serverDraft, onPublished });
   const tablePalette: TablePaletteItem[] = types
     .filter((type) => type.category === 'SEATING')
     .map((type) => ({
-      id: type.type_key,
+      id: type.typeKey,
       label: type.label,
-      seats: type.default_chairs ?? type.min_chairs ?? 1,
+      seats: type.defaultChairs ?? type.minChairs ?? 1,
       shape: type.shape ?? 'rect',
-      category: type.type_key,
-      width: type.default_size.width,
-      depth: type.default_size.depth,
+      category: type.typeKey,
+      width: type.defaultSize.width,
+      depth: type.defaultSize.depth,
     }));
   const { layout, selected } = ed;
   const [selPart, setSelPart] = useState<PartId | null>(null);
@@ -138,7 +139,7 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
     return m;
   }, [layout.objects]);
   const typeByBuilder = useMemo(
-    () => new Map(types.map((type) => [type.model_builder, type])),
+    () => new Map(types.map((type) => [type.modelBuilder, type])),
     [types],
   );
 
@@ -337,8 +338,8 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
                 <h4 className="mb-1 text-sm font-medium">{cat.toLowerCase().replaceAll('_', ' ')}</h4>
                 <ul className="space-y-1">
                   {types.filter((type) => type.category === cat).map((type) => (
-                    <li key={type.type_key}>
-                      <button type="button" onClick={() => addMany(type.model_builder)} className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2 py-1 text-left text-sm hover:bg-soft">
+                    <li key={type.typeKey}>
+                      <button type="button" onClick={() => addMany(type.modelBuilder)} className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2 py-1 text-left text-sm hover:bg-soft">
                         <span>{type.label}</span><span aria-hidden>+{addCount}</span>
                       </button>
                     </li>
@@ -394,8 +395,12 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
             {td.failure && (
               <div role="alert" className="mb-2 rounded-lg bg-danger/15 px-2 py-1 text-sm text-danger">
                 <p>{td.failure.message}</p>
-                {td.failure.problems?.map((p, i) => <p key={i}>{p.name}: {p.problem}</p>)}
-                {td.failure.blockingBookings?.map((b, i) => <p key={i}>{b.item_name} is booked on {b.date} {b.start_time}–{b.end_time} ({b.guest_name}).</p>)}
+                {td.failure.problems?.map((p, i) => (
+                  <p key={i}>{typeof p === 'string' ? p : `${p.itemName}: ${p.issue}`}</p>
+                ))}
+                {td.failure.blockingBookings?.map((b, i) => (
+                  <p key={i}>{b.itemName} is booked on {b.date} {b.startTime}–{b.endTime} ({b.guestName}).</p>
+                ))}
               </div>
             )}
             <div className="mb-2 grid grid-cols-2 gap-1">
@@ -433,7 +438,7 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
           <Card className="p-3">
             <CardTitle className="!mb-1 text-base">Floor finish</CardTitle>
             <select className={field} value={layout.floor} onChange={(e) => ed.setFloor(e.target.value as FloorKind)} aria-label="Floor finish">
-              {(catalog?.floor_finishes ?? []).map((f) => <option key={f} value={f}>{f}</option>)}
+              {FLOOR_FINISHES.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
           </Card>
         </aside>

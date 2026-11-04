@@ -79,8 +79,7 @@ export function useTableDraft({ published, version, serverDraft, onPublished }: 
   const serverIssues = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of failure?.problems ?? []) {
-      const key = p.item_id;
-      if (key) m.set(key, p.problem);
+      if (typeof p !== 'string' && p.itemId) m.set(p.itemId, p.issue);
     }
     return m;
   }, [failure]);

@@ -122,8 +122,7 @@ export function LayoutEditor({ published, version, serverDraft, onPublished, onR
   const serverIssues = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of failure?.problems ?? []) {
-      const key = p.item_id;
-      if (key) m.set(key, p.problem);
+      if (typeof p !== 'string' && p.itemId) m.set(p.itemId, p.issue);
     }
     return m;
   }, [failure]);
@@ -430,19 +429,21 @@ export function LayoutEditor({ published, version, serverDraft, onPublished, onR
             {failure.problems && failure.problems.length > 0 && (
               <ul className="list-disc pl-5">
                 {failure.problems.map((p, i) => (
-                  <li key={`${p.item_id}-${i}`}>
-                    <span className="font-medium">{p.name}:</span> {p.problem}
-                  </li>
-                ))}
+                <li key={`${typeof p === 'string' ? p : p.itemId}-${i}`}>
+                  {typeof p === 'string'
+                    ? p
+                    : <><span className="font-medium">{p.itemName}:</span> {p.issue}</>}
+                </li>
+              ))}
               </ul>
             )}
             {failure.blockingBookings && failure.blockingBookings.length > 0 && (
               <ul className="list-disc pl-5">
-                {failure.blockingBookings.map((b, i) => (
-                  <li key={`${b.item_id}-${b.booking_id}-${i}`}>
-                    {b.item_name}: {b.guest_name}, {b.date} {b.start_time}–{b.end_time}
-                  </li>
-                ))}
+              {failure.blockingBookings.map((b, i) => (
+                <li key={`${b.itemId}-${b.bookingId}-${i}`}>
+                  {b.itemName}: {b.guestName}, {b.date} {b.startTime}–{b.endTime}
+                </li>
+              ))}
               </ul>
             )}
             {failure.status === 409 && !failure.blockingBookings && (

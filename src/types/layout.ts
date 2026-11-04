@@ -1,3 +1,5 @@
+import type { Item, Room } from './table';
+
 // Shapes of the /admin/layout API (see layout.dto.ts and layout.service.ts in the backend).
 
 /** One table as the backend expects it, for both PUT /draft and POST /publish. */
@@ -52,24 +54,26 @@ export interface PublishResponse {
 
 /** One reason the server refused a unified item layout (400). */
 export interface LayoutProblem {
-  item_id: string;
-  name: string;
-  problem: string;
+  itemId: string;
+  itemName: string;
+  issue: string;
 }
 
+export type LayoutWarning = string;
+
 export interface BlockingBooking {
-  item_id: string;
-  item_name: string;
-  booking_id: string;
-  guest_name: string;
+  itemId: string;
+  itemName: string;
+  bookingId: string;
+  guestName: string;
   date: string;
-  start_time: string;
-  end_time: string;
+  startTime: string;
+  endTime: string;
 }
 
 export interface LayoutValidationResponse {
   message: string;
-  problems: LayoutProblem[];
+  problems: Array<LayoutProblem | string>;
 }
 
 export interface PublishConflictResponse {
@@ -77,15 +81,13 @@ export interface PublishConflictResponse {
   blockingBookings: BlockingBooking[];
 }
 
+export interface BookingConflictResponse {
+  message: string;
+  conflictingItemIds: string[];
+}
+
 export interface UnifiedLayoutDocument {
   base_version: string;
   room: Room;
   items: Item[];
 }
-
-export interface UnifiedLayoutResponse {
-  version: string;
-  room: Room;
-  items: Item[];
-}
-import type { Item, Room } from './table';

@@ -21,7 +21,7 @@ export interface SeatingModelOptions {
   width: number;
   depth: number;
   height: number;
-  shape?: 'rect' | 'round';
+  shape?: string | null;
 }
 
 const STATE_COLORS: Record<UnitState, string> = {
@@ -33,10 +33,11 @@ const STATE_COLORS: Record<UnitState, string> = {
 };
 
 function colorFor(item: Item, definition: ItemTypeDef, state?: UnitState): string {
-  if (state && BOOKABLE_CATEGORIES.some((category) => category === item.category)) return STATE_COLORS[state];
-  if (item.color) return item.color;
+  if (state && BOOKABLE_CATEGORIES.some((category) => category === item.category)) {
+    return STATE_COLORS[state];
+  }
   const variant = definition.variants?.find((value) => value.key === item.variant);
-  return variant?.swatch ?? '#8b8175';
+  return item.color ?? variant?.swatch ?? '#8b8175';
 }
 
 function mesh(
@@ -56,93 +57,133 @@ function mesh(
   return value;
 }
 
-export function buildTable(options: ModelBuildOptions): THREE.Group {
-  const { item, definition, state } = options;
+/** Builds a table and places its chairs using the shared seat-position algorithm. */
+export function buildTable(options: SeatingModelOptions): THREE.Group {
   const group = new THREE.Group();
-  const color = colorFor(item, definition, state);
-  const topHeight = Math.min(0.12, item.height * 0.14);
-  const topY = Math.max(topHeight, item.height - topHeight / 2);
+  const color = options.color ?? '#8b8175';
+  const topThickness = Math.min(0.12, options.height * 0.14);
+  const topY = Math.max(topThickness, options.height - topThickness / 2);
 
-  if (item.shape === 'round') {
-    mesh(new THREE.CylinderGeometry(item.width / 2, item.width / 2, topHeight, 48), color, topY, group);
+  if (options.shape === 'round') {
+    mesh(
+      new THREE.CylinderGeometry(options.width / 2, options.width / 2, topThickness, 48),
+      color,
+      topY,
+      group,
+    );
   } else {
-    mesh(new THREE.BoxGeometry(item.width, topHeight, item.depth), color, topY, group);
+    mesh(
+      new THREE.BoxGeometry(options.width, topThickness, options.depth),
+      color,
+      topY,
+      group,
+    );
   }
 
-  const legHeight = Math.max(0.1, item.height - topHeight);
-  const legColor = new THREE.Color(color).multiplyScalar(0.72).getStyle();
-  const legMaterial = new THREE.MeshStandardMaterial({ color: legColor, roughness: 0.82 });
+  const legHeight = Math.max(0.1, options.height - topThickness);
+  const legMaterial = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color).multiplyScalar(0.72),
+    roughness: 0.82,
+  });
   for (const x of [-1, 1]) {
     for (const z of [-1, 1]) {
       const leg = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.min(0.08, item.width / 6), legHeight, Math.min(0.08, item.depth / 6)),
+        new THREE.BoxGeometry(
+          Math.min(0.08, options.width / 6),
+          legHeight,
+          Math.min(0.08, options.depth / 6),
+        ),
         legMaterial,
       );
-      leg.position.set(x * (item.width / 2 - 0.08), legHeight / 2, z * (item.depth / 2 - 0.08));
+      leg.position.set(
+        x * (options.width / 2 - 0.08),
+        legHeight / 2,
+        z * (options.depth / 2 - 0.08),
+      );
       leg.castShadow = true;
       group.add(leg);
     }
   }
 
-  if (item.category === 'SEATING' && item.chair_count) {
-    for (const [x, z, rotation] of seatPositions(item)) {
-      const chair = buildChair({
-        width: Math.min(0.48, item.width * 0.45),
-        depth: Math.min(0.48, item.depth * 0.45),
-        height: 0.75,
-        variant: item.variant,
-        color: item.color ?? color,
-      });
-      chair.position.set(x, 0, z);
-      chair.rotation.y = rotation;
-      group.add(chair);
-    }
+  for (const [x, z, rotation] of seatPositions({
+    chairCount: options.chairCount,
+    shape: options.shape ?? 'rect',
+    width: options.width,
+    depth: options.depth,
+  })) {
+    const chair = buildChair({
+      width: Math.min(0.48, options.width * 0.45),
+      depth: Math.min(0.48, options.depth * 0.45),
+      height: options.height,
+      variant: options.variant,
+      color: options.color,
+    });
+    chair.position.set(x, 0, z);
+    chair.rotation.y = rotation;
+    group.add(chair);
   }
   return group;
 }
 
-function buildSofa(options: ModelBuildOptions): THREE.Group {
-  const { item, definition, state } = options;
+function seatingOptions(options: ModelBuildOptions): SeatingModelOptions {
+  const { item, definition } = options;
+  return {
+    chairCount: item.chairCount ?? 0,
+    variant: item.variant,
+    color: colorFor(item, definition, options.state),
+    width: item.width,
+    depth: item.depth,
+    height: item.height,
+    shape: item.shape ?? definition.shape ?? 'rect',
+  };
+}
+
+function buildSofa(options: SeatingModelOptions): THREE.Group {
   const group = new THREE.Group();
-  const color = colorFor(item, definition, state);
-  mesh(new THREE.BoxGeometry(item.width, item.height * 0.32, item.depth), color, item.height * 0.24, group);
+  const color = options.color ?? '#8b8175';
   mesh(
-    new THREE.BoxGeometry(item.width * 0.94, item.height * 0.55, item.depth * 0.18),
+    new THREE.BoxGeometry(options.width, options.height * 0.32, options.depth),
     color,
-    item.height * 0.55,
+    options.height * 0.24,
     group,
-  ).position.z = -item.depth * 0.39;
+  );
+  mesh(
+    new THREE.BoxGeometry(options.width * 0.94, options.height * 0.55, options.depth * 0.18),
+    color,
+    options.height * 0.55,
+    group,
+  ).position.z = -options.depth * 0.39;
   for (const side of [-1, 1]) {
     mesh(
-      new THREE.BoxGeometry(item.width * 0.08, item.height * 0.42, item.depth * 0.9),
+      new THREE.BoxGeometry(options.width * 0.08, options.height * 0.42, options.depth * 0.9),
       color,
-      item.height * 0.32,
+      options.height * 0.32,
       group,
-    ).position.x = side * item.width * 0.46;
+    ).position.x = side * options.width * 0.46;
   }
-  const cushionCount = Math.max(1, item.chair_count ?? 1);
-  const cushionWidth = item.width * 0.84 / cushionCount;
+  const cushionCount = Math.max(1, options.chairCount);
+  const cushionWidth = options.width * 0.84 / cushionCount;
   for (let index = 0; index < cushionCount; index += 1) {
     const cushion = mesh(
-      new THREE.BoxGeometry(cushionWidth * 0.94, item.height * 0.08, item.depth * 0.56),
+      new THREE.BoxGeometry(cushionWidth * 0.94, options.height * 0.08, options.depth * 0.56),
       color,
-      item.height * 0.42,
+      options.height * 0.42,
       group,
     );
-    cushion.position.x = -item.width * 0.42 + cushionWidth * (index + 0.5);
-    cushion.position.z = item.depth * 0.12;
+    cushion.position.x = -options.width * 0.42 + cushionWidth * (index + 0.5);
+    cushion.position.z = options.depth * 0.12;
   }
   return group;
 }
 
 function buildSeat(options: ModelBuildOptions): THREE.Group {
-  const { item, definition, state } = options;
+  const { item, definition } = options;
   return buildChair({
     width: item.width,
     depth: item.depth,
     height: item.height,
     variant: item.variant,
-    color: colorFor(item, definition, state),
+    color: colorFor(item, definition, options.state),
   });
 }
 
@@ -150,7 +191,9 @@ function buildDecor(options: ModelBuildOptions): THREE.Group {
   const { item, definition } = options;
   const group = new THREE.Group();
   const color = colorFor(item, definition);
-  if (definition.model_builder === 'plants') {
+  const builder = definition.modelBuilder;
+
+  if (builder === 'plants') {
     mesh(
       new THREE.CylinderGeometry(Math.min(item.width, item.depth) * 0.06, Math.min(item.width, item.depth) * 0.1, item.height * 0.58, 12),
       '#72553b',
@@ -171,36 +214,53 @@ function buildDecor(options: ModelBuildOptions): THREE.Group {
     }
     return group;
   }
-  if (definition.model_builder === 'videoWall') {
-    const frame = mesh(
+
+  if (builder === 'videoWall') {
+    mesh(
       new THREE.BoxGeometry(item.width, item.height, Math.max(item.depth, 0.06)),
       color,
       item.height / 2,
       group,
+    ).position.z = -item.depth / 2;
+    const screen = mesh(
+      new THREE.BoxGeometry(item.width * 0.92, item.height * 0.84, 0.025),
+      '#30343a',
+      item.height * 0.52,
+      group,
     );
-    frame.position.z = -item.depth / 2;
-    const screenRows = Math.max(1, Math.floor(Number(item.props?.rows) || 2));
-    const screenColumns = Math.max(1, Math.floor(Number(item.props?.columns) || 2));
-    const screenColor = new THREE.MeshStandardMaterial({ color: '#30343a', metalness: 0.2, roughness: 0.3 });
-    const gap = Math.min(item.width, item.height) * 0.025;
-    const panelWidth = (item.width - gap * (screenColumns + 1)) / screenColumns;
-    const panelHeight = (item.height - gap * (screenRows + 1)) / screenRows;
-    for (let row = 0; row < screenRows; row += 1) {
-      for (let column = 0; column < screenColumns; column += 1) {
-        const screen = new THREE.Mesh(
-          new THREE.BoxGeometry(panelWidth, panelHeight, Math.max(0.025, item.depth * 0.25)),
-          screenColor,
-        );
-        screen.position.set(
-          -item.width / 2 + gap + panelWidth * (column + 0.5),
-          gap + panelHeight * (screenRows - row - 0.5),
-          -item.depth / 2 - Math.max(0.025, item.depth * 0.25) / 2,
-        );
-        group.add(screen);
-      }
-    }
+    screen.position.z = -item.depth / 2 - 0.02;
     return group;
   }
+
+  if (builder === 'entrance' || builder === 'kitchenDoor') {
+    const frameWidth = Math.max(0.06, item.width * 0.08);
+    mesh(new THREE.BoxGeometry(frameWidth, item.height, item.depth), color, item.height / 2, group)
+      .position.x = -item.width / 2 + frameWidth / 2;
+    mesh(new THREE.BoxGeometry(frameWidth, item.height, item.depth), color, item.height / 2, group)
+      .position.x = item.width / 2 - frameWidth / 2;
+    mesh(new THREE.BoxGeometry(item.width, frameWidth, item.depth), color, item.height - frameWidth / 2, group);
+    return group;
+  }
+
+  if (builder === 'toilet') {
+    mesh(new THREE.BoxGeometry(item.width * 0.55, item.height * 0.32, item.depth * 0.62), color, item.height * 0.16, group);
+    mesh(new THREE.CylinderGeometry(item.width * 0.18, item.width * 0.2, item.height * 0.18, 20), color, item.height * 0.38, group)
+      .position.z = item.depth * 0.12;
+    mesh(new THREE.BoxGeometry(item.width * 0.45, item.height * 0.48, item.depth * 0.12), color, item.height * 0.7, group)
+      .position.z = -item.depth * 0.36;
+    return group;
+  }
+
+  if (builder === 'kitchen') {
+    mesh(new THREE.BoxGeometry(item.width, item.height * 0.35, item.depth), color, item.height * 0.18, group);
+    mesh(new THREE.BoxGeometry(item.width, item.height * 0.08, item.depth * 0.92), color, item.height * 0.39, group);
+    return group;
+  }
+
+  if (builder === 'pumpkinChair' || builder === 'hornChair') {
+    return buildSeat(options);
+  }
+
   const geometry = item.shape === 'round'
     ? new THREE.CylinderGeometry(item.width / 2, item.width / 2, item.height, 32)
     : new THREE.BoxGeometry(item.width, item.height, item.depth);
@@ -210,10 +270,14 @@ function buildDecor(options: ModelBuildOptions): THREE.Group {
 
 export const buildCatalogItem: ModelBuilder = (options) => {
   if (options.item.category === 'SEAT') return buildSeat(options);
-  if (options.item.category === 'SEATING' || options.item.category === 'COMPOUND_SEATING') {
-    return options.definition.model_builder === 'sofa' || options.definition.model_builder === 'boothSofa'
-      ? buildSofa(options)
-      : buildTable(options);
+  if (options.item.category === 'COMPOUND_SEATING') {
+    return buildTable({ ...seatingOptions(options), chairCount: 0 });
+  }
+  if (options.item.category === 'SEATING') {
+    if (options.definition.modelBuilder === 'sofa' || options.definition.modelBuilder === 'boothSofa') {
+      return buildSofa(seatingOptions(options));
+    }
+    return buildTable(seatingOptions(options));
   }
   return buildDecor(options);
 };
@@ -223,23 +287,23 @@ export function buildSeatingModel(
   options: SeatingModelOptions,
 ): THREE.Group {
   const definition: ItemTypeDef = {
-    type_key: modelBuilder,
+    typeKey: modelBuilder,
     label: modelBuilder,
     category: 'SEATING',
-    default_size: { width: options.width, depth: options.depth, height: options.height },
-    min_size: { width: 0.1, depth: 0.1, height: 0.1 },
-    max_size: { width: 20, depth: 10, height: 10 },
-    default_chairs: options.chairCount,
-    model_builder: modelBuilder,
+    defaultSize: { width: options.width, depth: options.depth, height: options.height },
+    minSize: { width: 0.1, depth: 0.1, height: 0.1 },
+    maxSize: { width: 20, depth: 10, height: 10 },
+    defaultChairs: options.chairCount,
+    modelBuilder,
   };
   const item: Item = {
     id: modelBuilder,
-    type_key: modelBuilder,
+    typeKey: modelBuilder,
     category: 'SEATING',
     name: modelBuilder,
-    parent_id: null,
-    pos_x: 0,
-    pos_z: 0,
+    parentId: null,
+    posX: 0,
+    posZ: 0,
     elevation: 0,
     rotation: 0,
     width: options.width,
@@ -248,10 +312,13 @@ export function buildSeatingModel(
     variant: options.variant,
     color: options.color,
     props: null,
-    chair_count: options.chairCount,
+    chairCount: options.chairCount,
     shape: options.shape ?? 'rect',
-    status: 'available',
-    zone_id: null,
+    status: 'AVAILABLE',
+    zoneId: null,
+    retiredAt: null,
+    createdAt: '',
+    updatedAt: '',
   };
   return buildCatalogItem({ item, definition });
 }

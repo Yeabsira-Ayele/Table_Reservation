@@ -135,7 +135,7 @@ export function PlanTable({ def, name, available, zone, invalid, selected, onPoi
     >
       <title>{tip}</title>
       {seatPositions({
-        chair_count: def.cap,
+        chairCount: def.cap,
         shape: def.shape,
         width: def.shape === "round" ? def.r * 2 : def.w,
         depth: def.shape === "round" ? def.r * 2 : def.d,

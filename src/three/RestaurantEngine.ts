@@ -351,7 +351,7 @@ export class RestaurantEngine {
       return;
     }
     const [s0, s1] = SCENE_LIMITS.scale;
-    o.position.set(clamp(o.position.x, SCENE_LIMITS.partX), clamp(o.position.y, SCENE_LIMITS.partY), clamp(o.position.z, SCENE_LIMITS.partZ));
+    o.position.y = clamp(o.position.y, SCENE_LIMITS.partY);
     o.scale.set(clamp(o.scale.x, [s0, s1]), clamp(o.scale.y, [s0, s1]), clamp(o.scale.z, [s0, s1]));
     cb(s, {
       x: o.position.x, y: o.position.y, z: o.position.z, rotY: THREE.MathUtils.radToDeg(o.rotation.y),

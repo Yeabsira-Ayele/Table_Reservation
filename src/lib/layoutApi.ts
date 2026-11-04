@@ -1,95 +1,107 @@
 import { api } from './api';
-import { ITEM_CATEGORIES, type Item, type LayoutResponse, type Room } from '@/types/table';
+import { ITEM_CATEGORIES, type Item, type ItemCategory, type ItemShape, type ItemStatus, type LayoutDocument, type Room } from '@/types/table';
 
 type Raw = Record<string, unknown>;
 
-const read = (row: Raw, snake: string, camel: string) => row[snake] ?? row[camel];
-const numberField = (value: unknown, field: string) => {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new Error(`The layout response has an invalid ${field}.`);
-  return parsed;
-};
+function objectValue(value: unknown, message: string): Raw {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(message);
+  return value as Raw;
+}
+
+function stringField(value: unknown, field: string): string {
+  if (typeof value !== 'string') throw new Error(`The scene response has an invalid ${field}.`);
+  return value;
+}
+
+function numberField(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`The scene response has an invalid ${field}.`);
+  }
+  return value;
+}
+
+function nullableString(value: unknown, field: string): string | null {
+  if (value !== null && typeof value !== 'string') {
+    throw new Error(`The scene response has an invalid ${field}.`);
+  }
+  return value;
+}
 
 export function normalizeRoom(value: unknown): Room {
-  if (!value || typeof value !== 'object') throw new Error('The layout response is missing its room.');
-  const raw = value as Raw;
-  const floorFinish = read(raw, 'floor_finish', 'floorFinish');
-  const wallsHidden = read(raw, 'walls_hidden', 'wallsHidden');
-  if (typeof floorFinish !== 'string' || typeof wallsHidden !== 'boolean') {
-    throw new Error('The layout response has invalid room finishes or wall visibility.');
-  }
-  const wallFinish = read(raw, 'wall_finish', 'wallFinish');
-  if (wallFinish !== null && wallFinish !== undefined && typeof wallFinish !== 'string') {
-    throw new Error('The layout response has an invalid wall finish.');
+  const raw = objectValue(value, 'The scene response contains an invalid room.');
+  const wallFinish = nullableString(raw.wallFinish, 'wall finish');
+  if (typeof raw.wallsHidden !== 'boolean') {
+    throw new Error('The scene response has an invalid wallsHidden value.');
   }
   return {
-    floor_width: numberField(read(raw, 'floor_width', 'floorWidth'), 'floor width'),
-    floor_depth: numberField(read(raw, 'floor_depth', 'floorDepth'), 'floor depth'),
-    floor_finish: floorFinish,
-    wall_height: numberField(read(raw, 'wall_height', 'wallHeight'), 'wall height'),
-    wall_thickness: numberField(read(raw, 'wall_thickness', 'wallThickness'), 'wall thickness'),
-    wall_finish: (wallFinish as string | null) ?? null,
-    walls_hidden: wallsHidden,
+    id: stringField(raw.id, 'room id'),
+    floorWidth: numberField(raw.floorWidth, 'floor width'),
+    floorDepth: numberField(raw.floorDepth, 'floor depth'),
+    floorFinish: stringField(raw.floorFinish, 'floor finish'),
+    wallHeight: numberField(raw.wallHeight, 'wall height'),
+    wallThickness: numberField(raw.wallThickness, 'wall thickness'),
+    wallFinish,
+    wallsHidden: raw.wallsHidden,
+    updatedAt: stringField(raw.updatedAt, 'room updatedAt'),
   };
 }
 
 export function normalizeItem(value: unknown): Item {
-  if (!value || typeof value !== 'object') throw new Error('The layout response contains an invalid item.');
-  const raw = value as Raw;
-  const category = raw.category;
-  if (typeof category !== 'string' || !ITEM_CATEGORIES.some((candidate) => candidate === category)) {
-    throw new Error('The layout response contains an item with an invalid category.');
+  const raw = objectValue(value, 'The scene response contains an invalid item.');
+  if (typeof raw.category !== 'string' || !ITEM_CATEGORIES.includes(raw.category as ItemCategory)) {
+    throw new Error('The scene response contains an item with an invalid category.');
   }
-  const statusValue = String(raw.status).toLowerCase();
-  if (statusValue !== 'available' && statusValue !== 'unavailable') {
-    throw new Error('The layout response contains an item with an invalid status.');
+  if (raw.shape !== null && typeof raw.shape !== 'string') {
+    throw new Error('The scene response contains an item with an invalid shape.');
   }
-  const shape = raw.shape;
-  if (shape !== null && shape !== undefined && shape !== 'rect' && shape !== 'round') {
-    throw new Error('The layout response contains an item with an invalid shape.');
+  if (raw.status !== undefined && raw.status !== 'AVAILABLE' && raw.status !== 'UNAVAILABLE') {
+    throw new Error('The scene response contains an item with an invalid status.');
   }
+  if (raw.props !== null && typeof raw.props !== 'object') {
+    throw new Error('The scene response contains invalid item properties.');
+  }
+  if (raw.retiredAt !== undefined && raw.retiredAt !== null) {
+    throw new Error('The scene response contains a retired item.');
+  }
+
+  const parentId = raw.parentId;
+  const variant = nullableString(raw.variant, 'item variant');
+  const color = nullableString(raw.color, 'item color');
+  const zoneId = nullableString(raw.zoneId, 'item zoneId');
   const props = raw.props;
-  if (props !== null && props !== undefined && (typeof props !== 'object' || Array.isArray(props))) {
-    throw new Error('The layout response contains invalid item properties.');
-  }
-  const id = raw.id;
-  const typeKey = read(raw, 'type_key', 'typeKey');
-  const name = raw.name;
-  if (typeof id !== 'string' || typeof typeKey !== 'string' || typeof name !== 'string') {
-    throw new Error('The layout response contains an item without its identity fields.');
-  }
-  return {
-    id,
-    type_key: typeKey,
-    category: category as Item['category'],
-    name,
-    parent_id: (read(raw, 'parent_id', 'parentId') as string | null) ?? null,
-    pos_x: numberField(read(raw, 'pos_x', 'posX'), 'item x position'),
-    pos_z: numberField(read(raw, 'pos_z', 'posZ'), 'item z position'),
+  const item: Item = {
+    id: stringField(raw.id, 'item id'),
+    typeKey: stringField(raw.typeKey, 'item typeKey'),
+    category: raw.category as ItemCategory,
+    name: stringField(raw.name, 'item name'),
+    parentId: parentId === null ? null : stringField(parentId, 'item parentId'),
+    posX: numberField(raw.posX, 'item x position'),
+    posZ: numberField(raw.posZ, 'item z position'),
     elevation: numberField(raw.elevation, 'item elevation'),
     rotation: numberField(raw.rotation, 'item rotation'),
     width: numberField(raw.width, 'item width'),
     depth: numberField(raw.depth, 'item depth'),
     height: numberField(raw.height, 'item height'),
-    variant: (raw.variant as string | null) ?? null,
-    color: (raw.color as string | null) ?? null,
-    props: (props as Record<string, unknown> | null) ?? null,
-    chair_count: (read(raw, 'chair_count', 'chairCount') as number | null) ?? null,
-    shape: (shape as Item['shape']) ?? null,
-    status: statusValue,
-    zone_id: (read(raw, 'zone_id', 'zoneId') as string | null) ?? null,
+    variant,
+    color,
+    props,
+    chairCount: raw.chairCount === null ? null : numberField(raw.chairCount, 'item chairCount'),
+    shape: raw.shape as ItemShape | null,
+    zoneId,
+    retiredAt: null,
+    createdAt: stringField(raw.createdAt, 'item createdAt'),
+    updatedAt: stringField(raw.updatedAt, 'item updatedAt'),
   };
+  if (raw.status !== undefined) item.status = raw.status as ItemStatus;
+  return item;
 }
 
-export async function fetchLayout(): Promise<LayoutResponse> {
-  const value = await api<unknown>('/layout');
-  if (!value || typeof value !== 'object') throw new Error('The layout response is invalid.');
-  const raw = value as Raw;
-  if (!Array.isArray(raw.items)) throw new Error('The layout response is missing its items.');
-  if (typeof raw.version !== 'string' || !raw.version) throw new Error('The layout response is missing its version.');
+export async function fetchLayout(): Promise<LayoutDocument> {
+  const value = await api<unknown>('/scene');
+  const raw = objectValue(value, 'The scene response is invalid.');
+  if (!Array.isArray(raw.items)) throw new Error('The scene response is missing its items.');
   return {
-    version: raw.version,
-    room: normalizeRoom(raw.room),
+    room: raw.room === null ? null : normalizeRoom(raw.room),
     items: raw.items.map(normalizeItem),
   };
 }

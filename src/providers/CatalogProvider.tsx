@@ -29,7 +29,6 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     getCatalog().then((result) => {
       if (!active) return;
       setCatalog(result);
@@ -47,6 +46,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const retry = useCallback(() => {
     clearCatalogCache();
+    setLoading(true);
     setAttempt((value) => value + 1);
   }, []);
   const value = useMemo(

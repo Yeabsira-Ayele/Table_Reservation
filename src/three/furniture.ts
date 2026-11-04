@@ -129,7 +129,7 @@ export function buildTable(t: TableDef, _M: Materials, scene: THREE.Scene): Buil
   }
 
   const seats = seatPositions({
-    chair_count: t.cap,
+    chairCount: t.cap,
     shape: t.shape,
     width,
     depth,

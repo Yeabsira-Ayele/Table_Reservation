@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { fetchLayout } from '@/lib/layoutApi';
-import type { LayoutResponse } from '@/types/table';
+import type { LayoutDocument } from '@/types/table';
 
 export function useLiveLayout() {
-  const [layout, setLayout] = useState<LayoutResponse | null>(null);
+  const [layout, setLayout] = useState<LayoutDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);

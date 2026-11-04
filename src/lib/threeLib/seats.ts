@@ -5,8 +5,8 @@ export const CHAIR_WALL_REACH = 0.62;
 export const CHAIR_NEIGHBOR_REACH = 0.5;
 export const CHAIR_CENTER_REACH = CHAIR_WALL_REACH - CHAIR_HALF_WIDTH;
 export interface SeatLayoutInput {
-  chair_count: number | null;
-  shape: 'rect' | 'round' | null;
+  chairCount: number | null;
+  shape: string | null;
   width: number;
   depth: number;
 }
@@ -24,7 +24,7 @@ function centeredOffsets(count: number, span: number): number[] {
 
 /** Seat offsets in the item's local frame. This is the only chair-placement algorithm. */
 export function seatPositions(item: SeatLayoutInput): Seat[] {
-  const count = Math.max(0, Math.floor(item.chair_count ?? 0));
+  const count = Math.max(0, Math.floor(item.chairCount ?? 0));
   if (!count) return [];
 
   if (item.shape === 'round') {

@@ -67,10 +67,8 @@ export interface SaveSceneResponse {
 
 // Limits shared by the editor and the backend validation.
 export const SCENE_LIMITS = {
-  maxObjects: Number(process.env.NEXT_PUBLIC_MAX_LAYOUT_ITEMS ?? 400),
+  maxObjects: 400,
   y: [-1, 6] as const,
   scale: [0.1, 6] as const,
-  partX: [-30, 30] as const, // built-in parts may be moved further than decor
-  partZ: [-30, 30] as const,
   partY: [-3, 6] as const,
 };

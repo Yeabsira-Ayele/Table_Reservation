@@ -20,9 +20,9 @@ const clamp = (v: number, [a, b]: readonly [number, number]) => Math.min(b, Math
 
 /** Where the n-th copy of a new batch goes: a tidy grid around the middle of the room. */
 function gridSpot(kind: ModelKind, index: number, total: number, catalog: Catalog | null) {
-  const definition = catalog?.types.find((type) => type.model_builder === kind);
-  const w = definition?.default_size.width ?? 1;
-  const d = definition?.default_size.depth ?? 1;
+  const definition = catalog?.find((type) => type.modelBuilder === kind);
+  const w = definition?.defaultSize.width ?? 1;
+  const d = definition?.defaultSize.depth ?? 1;
   const gap = 0.35;
   const cols = Math.max(1, Math.ceil(Math.sqrt(total)));
   const rows = Math.ceil(total / cols);
@@ -194,7 +194,7 @@ export function useSceneEditor(initial: LoadedScene, catalog: Catalog | null) {
     (kind: ModelKind, count = 1) => {
       const n = Math.max(1, Math.min(50, Math.floor(count)));
       const room = SCENE_LIMITS.maxObjects - layoutRef.current.objects.length;
-      if (!catalog?.types.some((type) => type.model_builder === kind)) return 0;
+      if (!catalog?.some((type) => type.modelBuilder === kind)) return 0;
       const made = Array.from({ length: Math.min(n, Math.max(0, room)) }, (_, i) => makeObject(kind, gridSpot(kind, i, n, catalog)));
       if (!made.length) return 0;
       commit({ ...layoutRef.current, objects: [...layoutRef.current.objects, ...made] });
@@ -219,7 +219,7 @@ export function useSceneEditor(initial: LoadedScene, catalog: Catalog | null) {
       if (!src) return 0;
       const n = Math.max(1, Math.min(50, Math.floor(count)));
       const room = SCENE_LIMITS.maxObjects - layoutRef.current.objects.length;
-      const w = catalog?.types.find((type) => type.model_builder === src.kind)?.default_size.width ?? 1;
+      const w = catalog?.find((type) => type.modelBuilder === src.kind)?.defaultSize.width ?? 1;
       const step = (w * src.sx + 0.3);
       const a = (src.rotY * Math.PI) / 180;
       const made: SceneObject[] = Array.from({ length: Math.min(n, Math.max(0, room)) }, (_, i) => ({
@@ -278,8 +278,6 @@ export function useSceneEditor(initial: LoadedScene, catalog: Catalog | null) {
   const updatePart = useCallback(
     (id: PartId, patch: Partial<PartOverride>, live = false) => {
       const clean: Partial<PartOverride> = { ...patch };
-      if (clean.x !== undefined) clean.x = clamp(clean.x, SCENE_LIMITS.partX);
-      if (clean.z !== undefined) clean.z = clamp(clean.z, SCENE_LIMITS.partZ);
       if (clean.y !== undefined) clean.y = clamp(clean.y, SCENE_LIMITS.partY);
       for (const k of ['sx', 'sy', 'sz'] as const) if (clean[k] !== undefined) clean[k] = clamp(clean[k]!, SCENE_LIMITS.scale);
       if (!live) for (const k of ['x', 'y', 'z', 'rotY', 'sx', 'sy', 'sz'] as const) if (clean[k] !== undefined) clean[k] = round(clean[k]!);

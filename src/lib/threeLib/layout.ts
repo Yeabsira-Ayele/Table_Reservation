@@ -1,55 +1,10 @@
 import type { TableDef } from '../types';
 import { CATEGORY_LABEL, type Table, type TableCategory } from '@/types/legacy-table';
-import type { ItemTypeDef } from '@/types/table';
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? parseFloat(v) : (v as number);
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
-
-interface FootprintGrowthRule {
-  axis: 'width' | 'depth' | 'diameter';
-  metersPerChair: number;
-  chairsPerStep: number;
-}
-
-const FOOTPRINT_GROWTH_RULES: Readonly<Record<string, FootprintGrowthRule>> = {
-  tableForTwo: { axis: 'width', metersPerChair: 0.3, chairsPerStep: 2 },
-  tableForFour: { axis: 'width', metersPerChair: 0.3, chairsPerStep: 2 },
-  groupTable: { axis: 'width', metersPerChair: 0.3, chairsPerStep: 2 },
-  roundTable: { axis: 'diameter', metersPerChair: 0.2, chairsPerStep: 2 },
-  bistroSet: { axis: 'diameter', metersPerChair: 0.2, chairsPerStep: 2 },
-  oakBistro: { axis: 'diameter', metersPerChair: 0.2, chairsPerStep: 2 },
-  diningSet: { axis: 'width', metersPerChair: 0.3, chairsPerStep: 2 },
-  hornChairTable: { axis: 'width', metersPerChair: 0.3, chairsPerStep: 2 },
-  sofa: { axis: 'width', metersPerChair: 0.35, chairsPerStep: 1 },
-  boothSofa: { axis: 'width', metersPerChair: 0.35, chairsPerStep: 2 },
-  bar: { axis: 'width', metersPerChair: 0.45, chairsPerStep: 1 },
-  openKitchen: { axis: 'width', metersPerChair: 0.45, chairsPerStep: 1 },
-};
-
-export interface ItemFootprint {
-  width: number;
-  depth: number;
-}
-
-/** Derive a seating footprint from catalog dimensions and its per-model growth rule. */
-export function itemFootprint(
-  definition: ItemTypeDef,
-  chairCount: number,
-  size = definition.default_size,
-): ItemFootprint {
-  const rule = FOOTPRINT_GROWTH_RULES[definition.model_builder];
-  if (!rule || !definition.default_chairs) return { width: size.width, depth: size.depth };
-  const extraSteps = Math.max(
-    0,
-    Math.ceil((Math.max(0, chairCount) - definition.default_chairs) / rule.chairsPerStep),
-  );
-  const growth = extraSteps * rule.metersPerChair;
-  if (rule.axis === 'width') return { width: size.width + growth, depth: size.depth };
-  if (rule.axis === 'depth') return { width: size.width, depth: size.depth + growth };
-  return { width: size.width + growth, depth: size.depth + growth };
-}
 
 /** Generic fallback for legacy callers without catalog dimensions. */
 export function defaultFootprint(_capacity: number, shape: 'rect' | 'round') {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Room } from '@/types/table';
 import { deriveRoomWalls } from '@/lib/threeLib/room';
+import { floorFinishColor } from './floors/finishes';
 
 function finishColor(finish: string | null, fallback: string): THREE.Color {
   if (!finish) return new THREE.Color(fallback);
@@ -15,9 +16,9 @@ export function buildRoom(room: Room): THREE.Group {
   group.name = 'unified-room';
 
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(room.floor_width, room.floor_depth),
+    new THREE.PlaneGeometry(room.floorWidth, room.floorDepth),
     new THREE.MeshStandardMaterial({
-      color: finishColor(room.floor_finish, '#b8aa96'),
+      color: floorFinishColor(room.floorFinish),
       roughness: 0.84,
       metalness: 0,
     }),
@@ -29,9 +30,9 @@ export function buildRoom(room: Room): THREE.Group {
 
   const walls = new THREE.Group();
   walls.name = 'room-walls';
-  walls.visible = !room.walls_hidden;
+  walls.visible = !room.wallsHidden;
   const material = new THREE.MeshStandardMaterial({
-    color: finishColor(room.wall_finish, '#dedbd4'),
+    color: finishColor(room.wallFinish, '#dedbd4'),
     roughness: 0.9,
   });
   for (const wall of deriveRoomWalls(room)) {

@@ -6,40 +6,44 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { useUnitInteraction, type UnitStates } from '@/hooks/useUnitInteraction';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
+import type { Catalog, LayoutDocument } from '@/types/table';
 import { buildUnifiedLayout, findInteractiveItem } from '@/three/UnifiedLayout';
 
-interface UnifiedLayoutViewerProps {
+interface UnifiedLayoutRendererProps {
+  layout: LayoutDocument;
+  catalog: Catalog;
   className?: string;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
   onUnitClick?: (itemId: string) => void;
 }
 
-export default function UnifiedLayoutViewer({
+export function UnifiedLayoutRenderer({
+  layout,
+  catalog,
   className,
   interactiveUnits = false,
   unitStates,
   onUnitClick,
-}: UnifiedLayoutViewerProps) {
+}: UnifiedLayoutRendererProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { catalog, error: catalogError, loading: catalogLoading, retry: retryCatalog } = useCatalog();
-  const { layout, error: layoutError, loading: layoutLoading, reload } = useLiveLayout();
-  const interactions = useUnitInteraction(layout?.items ?? [], unitStates);
+  const interactions = useUnitInteraction(layout.items, unitStates);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !catalog || !layout) return;
+    const room = layout.room;
+    if (!canvas || !room) return;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#d7dbe0');
     scene.add(new THREE.HemisphereLight('#ffffff', '#77716a', 2));
     const keyLight = new THREE.DirectionalLight('#ffffff', 3);
-    keyLight.position.set(layout.room.floor_width, layout.room.wall_height * 1.8, layout.room.floor_depth);
+    keyLight.position.set(room.floorWidth, room.wallHeight * 1.8, room.floorDepth);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
-    const maxDimension = Math.max(layout.room.floor_width, layout.room.floor_depth);
+    const maxDimension = Math.max(room.floorWidth, room.floorDepth);
     camera.position.set(maxDimension * 0.9, maxDimension * 0.85, maxDimension * 1.15);
     camera.lookAt(0, 0, 0);
 
@@ -55,7 +59,8 @@ export default function UnifiedLayoutViewer({
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2.05;
 
-    const layoutGroup = buildUnifiedLayout(layout, catalog, {
+    const renderableLayout = { ...layout, room };
+    const layoutGroup = buildUnifiedLayout(renderableLayout, catalog, {
       interactiveIds: interactiveUnits ? interactions.interactiveIds : undefined,
       stateFor: interactions.stateFor,
     });
@@ -113,11 +118,39 @@ export default function UnifiedLayoutViewer({
     };
   }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onUnitClick]);
 
+  return (
+    <div className={`relative h-full w-full ${className ?? ''}`}>
+      {layout.room
+        ? <canvas ref={canvasRef} className="block h-full w-full" aria-label="Interactive 3D restaurant layout" />
+        : <div className="grid h-full place-items-center" role="status">No published floor plan.</div>}
+    </div>
+  );
+}
+
+interface UnifiedLayoutViewerProps {
+  className?: string;
+  interactiveUnits?: boolean;
+  unitStates?: UnitStates;
+  onUnitClick?: (itemId: string) => void;
+}
+
+export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
+  const { catalog, error: catalogError, loading: catalogLoading, retry: retryCatalog } = useCatalog();
+  const { layout, error: layoutError, loading: layoutLoading, reload } = useLiveLayout();
+
   const loading = catalogLoading || layoutLoading;
   const error = catalogError ?? layoutError;
   return (
-    <div className={`relative h-full w-full ${className ?? ''}`}>
-      <canvas ref={canvasRef} className="block h-full w-full" aria-label="Interactive 3D restaurant layout" />
+    <div className={`relative h-full w-full ${props.className ?? ''}`}>
+      {catalog && layout && !error && (
+        <UnifiedLayoutRenderer
+          layout={layout}
+          catalog={catalog}
+          interactiveUnits={props.interactiveUnits}
+          unitStates={props.unitStates}
+          onUnitClick={props.onUnitClick}
+        />
+      )}
       {loading && <div className="absolute inset-0 grid place-items-center bg-background/80">Loading restaurant layout…</div>}
       {error && (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-background/90 p-6 text-center">
