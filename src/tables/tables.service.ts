@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ItemCategory, ItemStatus, Prisma, ReservationStatus } from '@prisma/client';
+import { ItemStatus, Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
 import { LIVE_RESERVATION_STATUSES } from '../reservations/reservation-status.js';
 import {
   dbTimeToHHmm,
@@ -52,11 +53,11 @@ export class TablesService {
     const [items, bookings] = await Promise.all([
       this.prisma.item.findMany({
         where: {
-          category: ItemCategory.SEATING,
+          category: { in: [...BOOKABLE_CATEGORIES] },
           retiredAt: null,
         },
         orderBy: { createdAt: 'asc' },
-        select: publicItemSelect,
+        select: { ...publicItemSelect, parent: { select: { status: true } } },
       }),
       this.prisma.bookingItem.findMany({
         where: {
@@ -96,7 +97,10 @@ export class TablesService {
         rangesOverlap(booking.range, requested),
       );
       let state: TableState;
-      if (item.status !== ItemStatus.AVAILABLE) {
+      if (
+        item.status !== ItemStatus.AVAILABLE ||
+        item.parent?.status === ItemStatus.UNAVAILABLE
+      ) {
         state = 'unavailable';
       } else if (partySize !== undefined && partySize > (item.chairCount ?? 1)) {
         state = 'too_small';
@@ -107,8 +111,9 @@ export class TablesService {
       } else {
         state = 'available';
       }
+      const { parent: _parent, ...publicItem } = item;
       return {
-        ...item,
+        ...publicItem,
         booked_ranges: itemBookings.map((booking) => booking.range),
         state,
         available: state === 'available',
@@ -118,7 +123,7 @@ export class TablesService {
 
   findAll() {
     return this.prisma.item.findMany({
-      where: { category: ItemCategory.SEATING, retiredAt: null },
+      where: { category: { in: [...BOOKABLE_CATEGORIES] }, retiredAt: null },
       orderBy: { createdAt: 'asc' },
       select: publicItemSelect,
     });
@@ -127,9 +132,16 @@ export class TablesService {
   async findOne(id: string) {
     const item = await this.prisma.item.findUnique({
       where: { id },
-      include: { children: true },
+      include: {
+        children: true,
+        parent: { select: { status: true } },
+      },
     });
-    if (!item || item.category !== ItemCategory.SEATING || item.retiredAt) {
+    if (
+      !item ||
+      !BOOKABLE_CATEGORIES.includes(item.category as (typeof BOOKABLE_CATEGORIES)[number]) ||
+      item.retiredAt
+    ) {
       throw new NotFoundException('Seating item not found');
     }
     return item;

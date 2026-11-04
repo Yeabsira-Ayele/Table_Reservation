@@ -13,7 +13,9 @@ import {
   MaxLength,
   Min,
   IsUUID,
+  IsEnum,
 } from 'class-validator';
+import { BookingMode } from '@prisma/client';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -45,6 +47,10 @@ export class CreateReservationDto {
   @Min(1)
   @Max(30)
   party_size!: number;
+
+  @IsOptional()
+  @IsEnum(BookingMode)
+  mode?: BookingMode;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'reservation_date must be YYYY-MM-DD' })
   reservation_date!: string;

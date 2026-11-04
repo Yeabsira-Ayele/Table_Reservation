@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
@@ -27,7 +28,7 @@ export class ReservationsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.reservationsService.findOne(id);
   }
 

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { AdminRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -15,6 +15,9 @@ export class ContentAccessService {
   constructor(private readonly prisma: PrismaService) {}
 
   async assertCanManage(adminId: number): Promise<void> {
+    if (!Number.isInteger(adminId)) {
+      throw new BadRequestException('Authenticated admin id must be an integer');
+    }
     const admin = await this.prisma.admin.findUnique({
       where: { admin_id: adminId },
       select: { role: true, is_active: true },

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ItemCategory, ItemStatus } from '@prisma/client';
+import { BOOKABLE_CATEGORIES } from './bookable-categories.js';
 
 export type ItemSize = { width: number; depth: number; height: number };
 export type CatalogVariant = { key: string; label: string; swatch?: string };
@@ -191,8 +192,9 @@ export function generateCatalogChildren(
         elevation: 0,
         rotation: 0,
         ...childDefinition.defaultSize,
-        ...(childDefinition.category === ItemCategory.SEATING ||
-        childDefinition.category === ItemCategory.SEAT
+        ...(BOOKABLE_CATEGORIES.includes(
+          childDefinition.category as (typeof BOOKABLE_CATEGORIES)[number],
+        )
           ? { status: ItemStatus.AVAILABLE }
           : {}),
       };

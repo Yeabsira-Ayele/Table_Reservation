@@ -1,16 +1,18 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   AdminRole,
-  ItemCategory,
   ItemStatus,
   Prisma,
   ReservationStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
+import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto.js';
 
 const RESTAURANT_UTC_OFFSET_HOURS = 3;
 export const LAYOUT_ROLES: AdminRole[] = [AdminRole.owner, AdminRole.admin];
@@ -23,6 +25,9 @@ export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async getActiveAdmin(adminId: number) {
+    if (!Number.isInteger(adminId)) {
+      throw new BadRequestException('Authenticated admin id must be an integer');
+    }
     const admin = await this.prisma.admin.findUnique({
       where: { admin_id: adminId },
       select: { admin_id: true, role: true, is_active: true },
@@ -50,27 +55,28 @@ export class AdminService {
     ] = await Promise.all([
       this.prisma.bookingGroup.groupBy({
         by: ['guestPhone'],
-        where: { guestPhone: { not: null } },
       }),
       this.prisma.item.count({
-        where: { category: ItemCategory.SEATING, retiredAt: null },
+        where: { category: { in: [...BOOKABLE_CATEGORIES] }, retiredAt: null },
       }),
       this.prisma.item.count({
         where: {
-          category: ItemCategory.SEATING,
+          category: { in: [...BOOKABLE_CATEGORIES] },
           status: ItemStatus.AVAILABLE,
           retiredAt: null,
         },
       }),
       this.prisma.item.count({
         where: {
-          category: ItemCategory.SEATING,
+          category: { in: [...BOOKABLE_CATEGORIES] },
           status: ItemStatus.UNAVAILABLE,
           retiredAt: null,
         },
       }),
       this.prisma.bookingGroup.count(),
-      this.prisma.admin.count(),
+      this.prisma.admin.count({
+        where: { is_active: true },
+      }),
       this.prisma.bookingGroup.count({
         where: {
           date: todayDate,
@@ -109,6 +115,37 @@ export class AdminService {
     };
   }
 
+  async updateItemAvailability(adminId: number, id: string, status: ItemStatus) {
+    const admin = await this.getActiveAdmin(adminId);
+    if (!LAYOUT_ROLES.includes(admin.role)) {
+      throw new ForbiddenException('Only owners and admins can change item availability');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const item = await tx.item.findUnique({
+        where: { id },
+        select: { id: true, category: true, status: true, retiredAt: true },
+      });
+      if (!item || item.retiredAt) throw new NotFoundException('Item not found');
+      if (!BOOKABLE_CATEGORIES.includes(item.category as (typeof BOOKABLE_CATEGORIES)[number])) {
+        throw new BadRequestException('Only bookable seating items can change availability');
+      }
+      const updated = await tx.item.update({
+        where: { id },
+        data: { status },
+      });
+      await tx.auditLog.create({
+        data: {
+          admin_id: adminId,
+          action: 'item.availability',
+          entity: 'Item',
+          entity_id: id,
+          diff: toJson({ before: item.status, after: status }),
+        },
+      });
+      return updated;
+    });
+  }
+
   getItems() {
     return this.prisma.item.findMany({
       where: { retiredAt: null },
@@ -117,8 +154,14 @@ export class AdminService {
     });
   }
 
-  getReservations() {
+  getReservations(query: AdminReservationsQueryDto) {
     return this.prisma.bookingGroup.findMany({
+      where: {
+        ...(query.date ? { date: new Date(`${query.date}T00:00:00.000Z`) } : {}),
+        ...(query.status ? { status: query.status } : {}),
+      },
+      skip: query.skip,
+      take: query.take,
       orderBy: [{ date: 'desc' }, { startTime: 'desc' }],
       include: {
         items: { include: { item: true } },
@@ -132,13 +175,32 @@ export class AdminService {
     status: ReservationStatus,
   ) {
     await this.getActiveAdmin(adminId);
-    const existing = await this.prisma.bookingGroup.findUnique({
-      where: { id },
-      select: { id: true, status: true },
-    });
-    if (!existing) throw new NotFoundException('Booking group not found');
-
     return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.bookingGroup.findUnique({
+        where: { id },
+        select: { id: true, status: true },
+      });
+      if (!existing) throw new NotFoundException('Booking group not found');
+      const allowedTransitions: Record<ReservationStatus, ReservationStatus[]> = {
+        [ReservationStatus.pending]: [
+          ReservationStatus.confirmed,
+          ReservationStatus.cancelled,
+        ],
+        [ReservationStatus.confirmed]: [
+          ReservationStatus.seated,
+          ReservationStatus.cancelled,
+          ReservationStatus.no_show,
+        ],
+        [ReservationStatus.seated]: [ReservationStatus.completed],
+        [ReservationStatus.completed]: [],
+        [ReservationStatus.cancelled]: [],
+        [ReservationStatus.no_show]: [],
+      };
+      if (!allowedTransitions[existing.status].includes(status)) {
+        throw new BadRequestException(
+          `Cannot change reservation status from ${existing.status} to ${status}`,
+        );
+      }
       const booking = await tx.bookingGroup.update({
         where: { id },
         data: { status },
@@ -154,25 +216,13 @@ export class AdminService {
         },
       });
       return booking;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async getCustomers() {
-    const bookings = await this.prisma.bookingGroup.findMany({
-      where: { guestPhone: { not: null } },
+    return this.prisma.customer.findMany({
       orderBy: { createdAt: 'desc' },
-      select: {
-        guestName: true,
-        guestPhone: true,
-        guestEmail: true,
-        createdAt: true,
-      },
+      include: { _count: { select: { bookings: true } } },
     });
-    const customers = new Map<string, (typeof bookings)[number]>();
-    for (const booking of bookings) {
-      const key = booking.guestPhone!;
-      if (!customers.has(key)) customers.set(key, booking);
-    }
-    return [...customers.values()];
   }
 }

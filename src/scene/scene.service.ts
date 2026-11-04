@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ItemCategory } from '@prisma/client';
+import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
 
 @Injectable()
 export class SceneService {
@@ -18,7 +18,9 @@ export class SceneService {
       room,
       items: items.map((item) => ({
         ...item,
-        ...(item.category !== ItemCategory.SEATING && item.category !== ItemCategory.SEAT
+        ...(!BOOKABLE_CATEGORIES.includes(
+          item.category as (typeof BOOKABLE_CATEGORIES)[number],
+        )
           ? { status: undefined }
           : {}),
       })),

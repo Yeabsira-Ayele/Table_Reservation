@@ -4,7 +4,7 @@ import { TablesService } from './tables.service.js';
 
 const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
 
-function build() {
+function build(parentStatus: ItemStatus = ItemStatus.AVAILABLE) {
   const items = [
     {
       id: 'item-1',
@@ -27,7 +27,7 @@ function build() {
     {
       id: 'item-2',
       typeKey: 'table-4',
-      category: ItemCategory.SEATING,
+      category: ItemCategory.SEAT,
       name: 'Table 2',
       posX: 0,
       posZ: 0,
@@ -41,6 +41,7 @@ function build() {
       status: ItemStatus.AVAILABLE,
       variant: null,
       color: null,
+      parent: { status: parentStatus },
     },
   ];
   const bookings = [
@@ -71,6 +72,12 @@ describe('TablesService unified item availability', () => {
     const rows = await service.availability('2027-01-01', '12:00', '13:00', 3);
     expect(rows.find((row) => row.id === 'item-1')?.state).toBe('too_small');
     expect(rows.find((row) => row.id === 'item-2')?.state).toBe('available');
+  });
+
+  it('marks a SEAT unavailable when its parent is unavailable', async () => {
+    const { service } = build(ItemStatus.UNAVAILABLE);
+    const rows = await service.availability('2027-01-01', '12:00', '13:00');
+    expect(rows.find((row) => row.id === 'item-2')?.state).toBe('unavailable');
   });
 
   it('rejects invalid time ranges', async () => {

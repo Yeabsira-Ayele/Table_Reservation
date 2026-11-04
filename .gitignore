@@ -65,3 +65,5 @@ src_backup
 preview.sql
 prisma.config.old.ts
 *.zip
+prisma.zip
+tsconfig.build.tsbuildinfo

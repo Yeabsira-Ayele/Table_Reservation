@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   BookingMode,
-  ItemCategory,
   ItemStatus,
   Prisma,
   ReservationStatus,
@@ -15,6 +14,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { LIVE_RESERVATION_STATUSES } from './reservation-status.js';
 import { isTimeBetween } from './time-range.js';
+import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
+import { SettingsService } from '../settings/settings.service.js';
 
 const RESTAURANT_UTC_OFFSET = '+03:00';
 const OVERLAP_MESSAGE =
@@ -44,7 +45,10 @@ const asTime = (time: string) => new Date(`1970-01-01T${time}:00.000Z`);
 
 @Injectable()
 export class ReservationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async create(dto: CreateReservationDto) {
     if (new Set(dto.item_ids).size !== dto.item_ids.length) {
@@ -62,6 +66,16 @@ export class ReservationsService {
     if (endsAt.getTime() <= startsAt.getTime()) {
       throw new BadRequestException('end_time must be after start_time');
     }
+    if (dto.mode === BookingMode.SOLO && dto.item_ids.length !== 1) {
+      throw new BadRequestException('mode does not match the selected item count');
+    }
+    const limits = await this.settings.get();
+    if (dto.item_ids.length > limits.maxItemsPerGroup) {
+      throw new BadRequestException('Too many items for one booking group');
+    }
+    if (dto.party_size > limits.maxGuestsPerGroup) {
+      throw new BadRequestException('Too many guests for one booking group');
+    }
     if (startsAt.getTime() <= Date.now()) {
       throw new BadRequestException('Reservation must be in the future');
     }
@@ -71,9 +85,10 @@ export class ReservationsService {
       this.prisma.item.findMany({
         where: {
           id: { in: dto.item_ids },
-          category: { in: [ItemCategory.SEATING, ItemCategory.SEAT] },
+          category: { in: [...BOOKABLE_CATEGORIES] },
           retiredAt: null,
         },
+        include: { parent: { select: { status: true } } },
       }),
       this.prisma.blackoutDate.findUnique({ where: { date } }),
       this.prisma.openingHours.findUnique({ where: { day_of_week: date.getUTCDay() } }),
@@ -81,7 +96,13 @@ export class ReservationsService {
     if (items.length !== dto.item_ids.length) {
       throw new NotFoundException('One or more bookable items were not found');
     }
-    if (items.some((item) => item.status !== ItemStatus.AVAILABLE)) {
+    if (
+      items.some(
+        (item) =>
+          item.status !== ItemStatus.AVAILABLE ||
+          item.parent?.status === ItemStatus.UNAVAILABLE,
+      )
+    ) {
       throw new BadRequestException('One or more selected items are unavailable');
     }
     const capacity = items.reduce(
@@ -97,7 +118,11 @@ export class ReservationsService {
     if (hours) {
       const open = hours.open_time.toISOString().slice(11, 16);
       const close = hours.close_time.toISOString().slice(11, 16);
-      if (hours.is_closed || !isTimeBetween(dto.start_time, open, close)) {
+      if (
+        hours.is_closed ||
+        !isTimeBetween(dto.start_time, open, close) ||
+        !isTimeBetween(dto.end_time, open, close)
+      ) {
         throw new BadRequestException('Outside opening hours');
       }
     }
@@ -115,11 +140,26 @@ export class ReservationsService {
             },
             select: { itemId: true },
           });
-          if (clashes.length) throw new ConflictException(OVERLAP_MESSAGE);
+          if (clashes.length) {
+            const conflictingItemIds = [...new Set(clashes.map(({ itemId }) => itemId))];
+            const itemNames = new Map(items.map(({ id, name }) => [id, name]));
+            throw new ConflictException({
+              message: OVERLAP_MESSAGE,
+              conflictingItemIds,
+              ...(conflictingItemIds.length
+                ? {
+                    conflictingItems: conflictingItemIds.map((id) => ({
+                      id,
+                      name: itemNames.get(id),
+                    })),
+                  }
+                : {}),
+            });
+          }
 
           return tx.bookingGroup.create({
             data: {
-              mode: dto.item_ids.length === 1 ? BookingMode.SOLO : BookingMode.GROUP,
+              mode: dto.mode ?? (dto.item_ids.length === 1 ? BookingMode.SOLO : BookingMode.GROUP),
               guestName: `${dto.first_name.trim()} ${dto.last_name.trim()}`.trim(),
               guestPhone: dto.phone_number,
               guestEmail: dto.email,
@@ -152,10 +192,31 @@ export class ReservationsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2034'
       ) {
-        throw new ConflictException(OVERLAP_MESSAGE);
+        throw new ConflictException({ message: OVERLAP_MESSAGE, conflictingItemIds: [] });
+      }
+      if (this.isExclusionConstraintError(error)) {
+        throw new ConflictException({ message: OVERLAP_MESSAGE, conflictingItemIds: [] });
       }
       throw error;
     }
+  }
+
+  private isExclusionConstraintError(error: unknown): boolean {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    const detail = [
+      error.message,
+      error.meta?.['database_error'],
+      error.meta?.['code'],
+      error.meta?.['constraint'],
+    ]
+      .filter((value): value is string => typeof value === 'string')
+      .join(' ')
+      .toLowerCase();
+    return (
+      detail.includes('23p01') ||
+      detail.includes('exclusion constraint') ||
+      detail.includes('reservations_no_overlap')
+    );
   }
 
   findAll() {

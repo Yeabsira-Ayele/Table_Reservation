@@ -12,8 +12,9 @@ export class SceneController {
     return this.scene.get();
   }
 
-  @Get('admin/scene')
-  getForAdmin() {
+  @Public()
+  @Get('layout')
+  getLayout() {
     return this.scene.get();
   }
 }

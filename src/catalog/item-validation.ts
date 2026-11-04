@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { ItemCategory, ItemStatus } from '@prisma/client';
 import { getCatalogItem, type CatalogItemInstance } from './item-catalog.js';
+import { BOOKABLE_CATEGORIES } from './bookable-categories.js';
 
 type ItemCandidate = Partial<CatalogItemInstance> & Record<string, unknown>;
 
@@ -63,8 +64,9 @@ export function validateCatalogItem(raw: ItemCandidate): string[] {
 
   if (
     Object.hasOwn(raw, 'status') &&
-    definition.category !== ItemCategory.SEATING &&
-    definition.category !== ItemCategory.SEAT
+    !BOOKABLE_CATEGORIES.includes(
+      definition.category as (typeof BOOKABLE_CATEGORIES)[number],
+    )
   ) {
     problems.push(`status can only be set for SEATING and SEAT items`);
   } else if (
@@ -107,8 +109,9 @@ export function validateCatalogItems(items: readonly ItemCandidate[]): string[] 
       typeof item.typeKey === 'string' ? getCatalogItem(item.typeKey) : undefined;
     if (
       definition &&
-      (definition.category === ItemCategory.SEATING ||
-        definition.category === ItemCategory.SEAT)
+      BOOKABLE_CATEGORIES.includes(
+        definition.category as (typeof BOOKABLE_CATEGORIES)[number],
+      )
     ) {
       if (typeof item.name !== 'string' || item.name.trim().length === 0) {
         problems.push(`${label}: bookable items need a non-empty name`);

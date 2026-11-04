@@ -1,6 +1,6 @@
 import { Public } from '@nestjs/authentication';
 import { AvailabilityQueryDto } from './dto/availability-query.dto.js';
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { TablesService } from './tables.service.js';
 
 @Controller('tables')
@@ -19,7 +19,7 @@ export class TablesController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.tablesService.findOne(id);
   }
 }

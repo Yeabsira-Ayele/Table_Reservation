@@ -3,11 +3,15 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { AdminService } from './admin.service.js';
 import { UpdateReservationStatusDto } from './dto/reservation-status.dto.js';
+import { UpdateItemAvailabilityDto } from './dto/update-item-availability.dto.js';
+import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto.js';
 
 type AuthUser = { id: string };
 
@@ -26,14 +30,14 @@ export class AdminController {
   }
 
   @Get('reservations')
-  getReservations() {
-    return this.adminService.getReservations();
+  getReservations(@Query() query: AdminReservationsQueryDto) {
+    return this.adminService.getReservations(query);
   }
 
   @Patch('reservations/:id/status')
   updateReservationStatus(
     @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateReservationStatusDto,
   ) {
     return this.adminService.updateReservationStatus(
@@ -41,6 +45,15 @@ export class AdminController {
       id,
       dto.status,
     );
+  }
+
+  @Patch('items/:id/availability')
+  updateItemAvailability(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateItemAvailabilityDto,
+  ) {
+    return this.adminService.updateItemAvailability(Number(user.id), id, dto.status);
   }
 
   @Get('customers')
