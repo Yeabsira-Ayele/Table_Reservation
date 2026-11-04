@@ -20,7 +20,6 @@ import {
   type RoomEditorDocument,
 } from '@/lib/roomEditor';
 import type {
-  AdminLayoutData,
   AdminLayoutDraftResponse,
   AdminPublishResponse,
   LayoutProblem,
@@ -44,10 +43,12 @@ export interface RoomEditorFailure {
   changedByOther: boolean;
 }
 
-function normalizeDocument(data: AdminLayoutData): RoomEditorDocument {
-  if (!data || !Array.isArray(data.items)) {
+export function normalizeDocument(value: unknown): RoomEditorDocument {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('The admin layout response is missing its item list.');
   }
+  const data = value as Record<string, unknown>;
+  if (!Array.isArray(data.items)) throw new Error('The admin layout response is missing its item list.');
   return {
     room: data.room === null ? { ...DEFAULT_ROOM } : normalizeRoom(data.room),
     items: data.items.map(normalizeItem),

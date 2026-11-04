@@ -1,7 +1,7 @@
 import type { LayoutProblem } from '@/types/layout';
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ??
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : '')).replace(/\/+$/, '');
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : '')).replace(/\/+$/, '');
 
 export interface ApiErrorData {
   status: number;

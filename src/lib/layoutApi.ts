@@ -1,5 +1,5 @@
 import { api } from './api';
-import { ITEM_CATEGORIES, type Item, type ItemCategory, type ItemShape, type ItemStatus, type LayoutDocument, type Room } from '@/types/table';
+import { ITEM_CATEGORIES, type Item, type ItemCategory, type ItemStatus, type LayoutDocument, type Room } from '@/types/table';
 
 type Raw = Record<string, unknown>;
 
@@ -32,9 +32,15 @@ function numberField(value: unknown, field: string): number {
   return value;
 }
 
-function nullableString(value: unknown, field: string): string | null {
-  if (value !== null && typeof value !== 'string') {
-    throw new Error(`The scene response has an invalid ${field}.`);
+function nullableString(value: unknown, field: string, item?: Raw): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') {
+    const itemContext = item
+      ? ` for item ${JSON.stringify(item.id)} (${JSON.stringify(item.name)})`
+      : '';
+    throw new Error(
+      `The scene response has an invalid ${field}${itemContext}: ${JSON.stringify(value)}.`,
+    );
   }
   return value;
 }
@@ -63,9 +69,6 @@ export function normalizeItem(value: unknown): Item {
   if (typeof raw.category !== 'string' || !ITEM_CATEGORIES.includes(raw.category as ItemCategory)) {
     throw new Error('The scene response contains an item with an invalid category.');
   }
-  if (raw.shape !== null && typeof raw.shape !== 'string') {
-    throw new Error('The scene response contains an item with an invalid shape.');
-  }
   if (raw.status !== undefined && raw.status !== null && raw.status !== 'AVAILABLE' && raw.status !== 'UNAVAILABLE') {
     throw new Error('The scene response contains an item with an invalid status.');
   }
@@ -77,9 +80,18 @@ export function normalizeItem(value: unknown): Item {
   }
 
   const parentId = raw.parentId;
-  const variant = nullableString(raw.variant, 'item variant');
-  const color = nullableString(raw.color, 'item color');
-  const zoneId = nullableString(raw.zoneId, 'item zoneId');
+  const variant = nullableString(raw.variant, 'variant', raw);
+  const color = nullableString(raw.color, 'color', raw);
+  const shape = nullableString(raw.shape, 'shape', raw);
+  const zoneIdValue = raw.zoneId;
+  let zoneId: string | null;
+  if (zoneIdValue === undefined || zoneIdValue === null) {
+    zoneId = null;
+  } else if (typeof zoneIdValue === 'number') {
+    zoneId = String(zoneIdValue);
+  } else {
+    zoneId = nullableString(zoneIdValue, 'zoneId', raw);
+  }
   const props = raw.props;
   const item: Item = {
     id: stringField(raw.id, 'item id'),
@@ -97,8 +109,10 @@ export function normalizeItem(value: unknown): Item {
     variant,
     color,
     props,
-    chairCount: raw.chairCount === null ? null : numberField(raw.chairCount, 'item chairCount'),
-    shape: raw.shape as ItemShape | null,
+    chairCount: raw.chairCount === undefined || raw.chairCount === null
+      ? null
+      : numberField(raw.chairCount, 'item chairCount'),
+    shape,
     zoneId,
     retiredAt: null,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
