@@ -1,4 +1,4 @@
-import { CATEGORY_LABEL, type Table, type TableCategory } from '@/types/table';
+import { CATEGORY_LABEL, type Table, type TableCategory } from '@/types/legacy-table';
 import type { LayoutPayload, LayoutTablePayload } from '@/types/layout';
 import { defaultFootprint, toTableDef } from '@/lib/threeLib/layout';
 import type { TableDef } from '@/lib/types';

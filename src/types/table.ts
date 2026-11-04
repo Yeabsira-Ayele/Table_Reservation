@@ -1,39 +1,99 @@
-// Shapes mirror what the backend API returns.
-export type TableStatus = "available" | "unavailable";
+export const ITEM_CATEGORIES = [
+  'SEATING',
+  'COMPOUND_SEATING',
+  'SEAT',
+  'DECOR',
+] as const;
+export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
+export const BOOKABLE_CATEGORIES = ['SEATING', 'SEAT'] as const;
+export type BookableCategory = (typeof BOOKABLE_CATEGORIES)[number];
 
-// Per-table state computed by the server (GET /tables/availability).
-export type ApiTableState = "available" | "reserved" | "occupied" | "too_small" | "unavailable";
+export const ITEM_STATUSES = ['available', 'unavailable'] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+export type ItemShape = 'rect' | 'round';
 
-// Matches enum TableCategory in schema.prisma.
-export const TABLE_CATEGORIES = ["for_2", "for_4", "group"] as const;
-export const CATEGORY_LABEL: Record<TableCategory, string> = {
-  for_2: "Table for 2",
-  for_4: "Table for 4",
-  group: "Family | Group",
-};
-export type TableCategory = (typeof TABLE_CATEGORIES)[number];
-
-export interface Table {
-  table_id: number;
+export interface Item {
+  id: string;
+  type_key: string;
+  category: ItemCategory;
   name: string;
-  category?: string;
-  shape?: "rect" | "round";
-  // Prisma Decimal columns arrive as strings, plain Float columns as numbers.
-  width?: number | string | null;
-  depth?: number | string | null;
-  radius?: number | string | null;
-  pos_x?: number | string | null;
-  pos_z?: number | string | null;
-  rotation?: number | null;
-  zone?: { zone_id: number; name: string; area_type: string } | null;
-  seating_capacity: number;
-  min_capacity?: number;
-  status: TableStatus;
+  parent_id: string | null;
+  pos_x: number;
+  pos_z: number;
+  elevation: number;
+  rotation: number;
+  width: number;
+  depth: number;
+  height: number;
+  variant: string | null;
+  color: string | null;
+  props: Record<string, unknown> | null;
+  chair_count: number | null;
+  shape: ItemShape | null;
+  status: ItemStatus;
+  zone_id: string | null;
 }
 
-// Response item of GET /tables/availability (public).
-export interface TableAvailability extends Table {
-  available: boolean;
-  state?: ApiTableState;
-  booked_ranges: { start: string; end: string }[]; // time ranges already booked that day, "HH:mm"
+export interface Room {
+  floor_width: number;
+  floor_depth: number;
+  floor_finish: string;
+  wall_height: number;
+  wall_thickness: number;
+  wall_finish: string | null;
+  walls_hidden: boolean;
+}
+
+export interface CatalogVariant {
+  key: string;
+  label: string;
+  swatch?: string;
+}
+
+export interface ChildTemplate {
+  type_key: string;
+  count?: number;
+  count_from?: 'chair_count';
+  placement: 'line-front' | 'fixed-offset';
+  offset?: { pos_x: number; pos_z: number };
+}
+
+export interface ItemTypeDef {
+  type_key: string;
+  label: string;
+  category: ItemCategory;
+  shape?: ItemShape;
+  default_size: { width: number; depth: number; height: number };
+  min_size: { width: number; depth: number; height: number };
+  max_size: { width: number; depth: number; height: number };
+  default_chairs?: number;
+  min_chairs?: number;
+  max_chairs?: number;
+  wall_mounted?: boolean;
+  variants?: CatalogVariant[];
+  child_template?: ChildTemplate[];
+  model_builder: string;
+}
+
+export interface Catalog {
+  types: ItemTypeDef[];
+  floor_finishes: string[];
+  room_limits: {
+    min_floor_width: number;
+    max_floor_width: number;
+    min_floor_depth: number;
+    max_floor_depth: number;
+    min_wall_height: number;
+    max_wall_height: number;
+    min_wall_thickness: number;
+    max_wall_thickness: number;
+  };
+  default_room: Room;
+  max_items: number;
+}
+
+export interface LayoutResponse {
+  version: string;
+  room: Room;
+  items: Item[];
 }

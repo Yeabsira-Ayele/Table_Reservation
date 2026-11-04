@@ -10,7 +10,7 @@ import { useApi } from "@/hooks/use-api";
 import { api, ApiError } from "@/lib/api";
 import { availabilityPath as apiAvailabilityPath } from "@/lib/Tablemap";
 import { MIN_MINUTES, fmtDate, isFreeFor, mins, rangeLabel } from "@/lib/threeLib/time";
-import type { TableAvailability } from "@/types/table";
+import type { TableAvailability } from "@/types/legacy-table";
 import { TableGrid } from "./TableGrid";
 import { TimeRangePicker, type Range } from "./TimeRangePicker";
 

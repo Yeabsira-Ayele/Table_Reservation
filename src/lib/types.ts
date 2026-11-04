@@ -13,6 +13,9 @@ interface TableBase {
   layout?: 'sides' | 'bar';
   /** Turn the whole table + chairs, in degrees. 0 (default) = chairs north/south, 90 = chairs east/west, 180/270 = flipped. */
   rot?: number;
+  variant?: string | null;
+  color?: string | null;
+  height?: number;
 }
 
 export interface RoundTable extends TableBase {

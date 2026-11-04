@@ -1,4 +1,4 @@
-import { ROOM } from '@/lib/threeLib/room';
+import { ROOM } from '@/lib/legacyRoom';
 import type { TableDef } from '@/lib/types';
 
 /**

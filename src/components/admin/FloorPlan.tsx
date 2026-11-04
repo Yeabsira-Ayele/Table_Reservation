@@ -5,7 +5,7 @@ import type { TableDef } from "@/lib/types";
 import { toTableDef } from "@/lib/threeLib/layout";
 import { seatPositions } from "@/lib/threeLib/seats";
 import { hex, STATUS_COLORS } from "@/lib/threeLib/tables";
-import type { Table } from "@/types/table";
+import type { Table } from "@/types/legacy-table";
 
 const { room, bar, toilet, kitchen, patio, entrance, kitchenOpening, solidThickness, solidInset } = FLOORPLAN;
 
@@ -134,7 +134,12 @@ export function PlanTable({ def, name, available, zone, invalid, selected, onPoi
       style={onPointerDown ? { cursor: "grab", touchAction: "none" } : undefined}
     >
       <title>{tip}</title>
-      {seatPositions(def).map(([sx, sz], i) => (
+      {seatPositions({
+        chair_count: def.cap,
+        shape: def.shape,
+        width: def.shape === "round" ? def.r * 2 : def.w,
+        depth: def.shape === "round" ? def.r * 2 : def.d,
+      }).map(([sx, sz], i) => (
         <rect key={i} x={sx - 0.2} y={sz - 0.2} width="0.4" height="0.4" rx="0.08" fill={C.chair} stroke={C.chairLine} strokeWidth="0.03" />
       ))}
       {def.shape === "round" ? (

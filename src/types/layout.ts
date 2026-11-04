@@ -45,23 +45,47 @@ export interface PublishResponse {
   changed: boolean;
   version: string;
   summary?: { added: number[]; moved: number[]; retired: number[]; deleted: number[] };
+  room?: Room;
+  items?: Item[];
+  warnings?: string[];
 }
 
-/** One reason the server refused a layout (400). */
+/** One reason the server refused a unified item layout (400). */
 export interface LayoutProblem {
-  table_id: number | null;
-  client_id: string | null;
+  item_id: string;
   name: string;
   problem: string;
 }
 
-/** A booking that blocks removing a table (409). */
 export interface BlockingBooking {
-  table_id: number;
-  table_name: string;
+  item_id: string;
+  item_name: string;
+  booking_id: string;
+  guest_name: string;
   date: string;
   start_time: string;
   end_time: string;
-  guest: string;
-  status: string;
 }
+
+export interface LayoutValidationResponse {
+  message: string;
+  problems: LayoutProblem[];
+}
+
+export interface PublishConflictResponse {
+  message: string;
+  blockingBookings: BlockingBooking[];
+}
+
+export interface UnifiedLayoutDocument {
+  base_version: string;
+  room: Room;
+  items: Item[];
+}
+
+export interface UnifiedLayoutResponse {
+  version: string;
+  room: Room;
+  items: Item[];
+}
+import type { Item, Room } from './table';

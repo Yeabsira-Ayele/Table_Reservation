@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { hex, STATUS_COLORS } from '@/lib/tables';
+import { hex, STATUS_COLORS } from '@/lib/threeLib/tables';
 import type { TableDef, TableStatus } from '@/lib/types';
 import { buildTable } from '@/three/furniture';
 import { createMaterials, type Materials } from '@/three/materials';
@@ -135,7 +135,7 @@ export default function TablePreview({ table, status }: { table: TableDef; statu
 // 
 // import { useEffect, useRef } from 'react';
 // import { seatPositions } from '@/lib/seats';
-// import { hex, STATUS_COLORS } from '@/lib/tables';
+// import { hex, STATUS_COLORS } from '@/lib/threeLib/tables';
 // import type { TableDef, TableStatus } from '@/lib/types';
 // 
 // const W = 164;

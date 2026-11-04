@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
-import { CATALOG_BY_KIND } from '@/lib/sceneCatalog';
 import { saveScene, type LoadedScene } from '@/lib/sceneApi';
 import { SCENE_LIMITS, type FloorKind, type ModelKind, type PartId, type PartOverride, type SceneLayout, type SceneObject } from '@/types/scene';
-import { ROOM } from '@/lib/threeLib/room';
+import { ROOM } from '@/lib/legacyRoom';
+import type { Catalog } from '@/types/table';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';
 
@@ -19,16 +19,18 @@ const round = (v: number, d = 3) => Number(v.toFixed(d));
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.min(b, Math.max(a, v));
 
 /** Where the n-th copy of a new batch goes: a tidy grid around the middle of the room. */
-function gridSpot(kind: ModelKind, index: number, total: number) {
-  const [w, d] = CATALOG_BY_KIND[kind].size;
+function gridSpot(kind: ModelKind, index: number, total: number, catalog: Catalog | null) {
+  const definition = catalog?.types.find((type) => type.model_builder === kind);
+  const w = definition?.default_size.width ?? 1;
+  const d = definition?.default_size.depth ?? 1;
   const gap = 0.35;
   const cols = Math.max(1, Math.ceil(Math.sqrt(total)));
   const rows = Math.ceil(total / cols);
   const col = index % cols;
   const row = Math.floor(index / cols);
   return {
-    x: round(ROOM.cx + (col - (cols - 1) / 2) * (w + gap)),
-    z: round(ROOM.cz + (row - (rows - 1) / 2) * (d + gap)),
+    x: round((col - (cols - 1) / 2) * (w + gap)),
+    z: round((row - (rows - 1) / 2) * (d + gap)),
   };
 }
 
@@ -40,7 +42,7 @@ export function makeObject(kind: ModelKind, at: { x: number; z: number }): Scene
  * Editing state for the decor layout: the list, selection, undo/redo, and automatic saving.
  * `update(..., live = true)` is for drags (no undo step per frame); the drag's last call commits one.
  */
-export function useSceneEditor(initial: LoadedScene) {
+export function useSceneEditor(initial: LoadedScene, catalog: Catalog | null) {
   const [layout, setLayout] = useState<SceneLayout>(initial.layout);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -173,8 +175,6 @@ export function useSceneEditor(initial: LoadedScene) {
   const update = useCallback(
     (id: string, patch: Partial<SceneObject>, live = false) => {
       const clean: Partial<SceneObject> = { ...patch };
-      if (clean.x !== undefined) clean.x = clamp(clean.x, SCENE_LIMITS.x);
-      if (clean.z !== undefined) clean.z = clamp(clean.z, SCENE_LIMITS.z);
       if (clean.y !== undefined) clean.y = clamp(clean.y, SCENE_LIMITS.y);
       for (const k of ['sx', 'sy', 'sz'] as const) if (clean[k] !== undefined) clean[k] = clamp(clean[k]!, SCENE_LIMITS.scale);
       if (!live) for (const k of ['x', 'y', 'z', 'rotY', 'sx', 'sy', 'sz'] as const) if (clean[k] !== undefined) clean[k] = round(clean[k]!);
@@ -194,13 +194,14 @@ export function useSceneEditor(initial: LoadedScene) {
     (kind: ModelKind, count = 1) => {
       const n = Math.max(1, Math.min(50, Math.floor(count)));
       const room = SCENE_LIMITS.maxObjects - layoutRef.current.objects.length;
-      const made = Array.from({ length: Math.min(n, Math.max(0, room)) }, (_, i) => makeObject(kind, gridSpot(kind, i, n)));
+      if (!catalog?.types.some((type) => type.model_builder === kind)) return 0;
+      const made = Array.from({ length: Math.min(n, Math.max(0, room)) }, (_, i) => makeObject(kind, gridSpot(kind, i, n, catalog)));
       if (!made.length) return 0;
       commit({ ...layoutRef.current, objects: [...layoutRef.current.objects, ...made] });
       setSelectedId(made[made.length - 1].id);
       return made.length;
     },
-    [commit],
+    [catalog, commit],
   );
 
   const remove = useCallback(
@@ -218,22 +219,22 @@ export function useSceneEditor(initial: LoadedScene) {
       if (!src) return 0;
       const n = Math.max(1, Math.min(50, Math.floor(count)));
       const room = SCENE_LIMITS.maxObjects - layoutRef.current.objects.length;
-      const [w] = CATALOG_BY_KIND[src.kind].size;
+      const w = catalog?.types.find((type) => type.model_builder === src.kind)?.default_size.width ?? 1;
       const step = (w * src.sx + 0.3);
       const a = (src.rotY * Math.PI) / 180;
       const made: SceneObject[] = Array.from({ length: Math.min(n, Math.max(0, room)) }, (_, i) => ({
         ...src,
         id: newId(),
         locked: undefined,
-        x: clamp(round(src.x + Math.cos(a) * step * (i + 1)), SCENE_LIMITS.x),
-        z: clamp(round(src.z - Math.sin(a) * step * (i + 1)), SCENE_LIMITS.z),
+        x: round(src.x + Math.cos(a) * step * (i + 1)),
+        z: round(src.z - Math.sin(a) * step * (i + 1)),
       }));
       if (!made.length) return 0;
       commit({ ...layoutRef.current, objects: [...layoutRef.current.objects, ...made] });
       setSelectedId(made[made.length - 1].id);
       return made.length;
     },
-    [commit],
+    [catalog, commit],
   );
 
   /** Turns an object into another model, keeping its position, turn and size. */

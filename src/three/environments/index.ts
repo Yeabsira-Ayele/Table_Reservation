@@ -15,7 +15,7 @@ import { buildLighting } from './lighting';
  * [SCENE] Builds one piece of the restaurant inside its own group so the admin can move, turn, resize or hide
  * it. The group sits at the middle of the piece (so turning pivots around it); the piece itself is built
  * exactly as before, just shifted back by the same amount, so nothing looks different until it is edited.
- * Ids must match PART_IDS in types/scene.ts.
+ * Legacy built-in environment ids; unified room geometry is derived from Room.
  */
 function part(root: THREE.Object3D, id: string, build: (parent: THREE.Object3D) => void) {
   const outer = new THREE.Group();

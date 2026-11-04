@@ -10,7 +10,7 @@ import { availabilityPath } from '@/lib/Tablemap';
 import { toTableDef } from '@/lib/threeLib/layout';
 import { rangeLabel, todayInRestaurant } from '@/lib/threeLib/time';
 import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
-import { CATEGORY_LABEL, type TableAvailability, type TableCategory } from '@/types/table';
+import { CATEGORY_LABEL, type TableAvailability, type TableCategory } from '@/types/legacy-table';
 
 export default function RestaurantSection() {
   const [view, setView] = useState<ViewMode>('3d');

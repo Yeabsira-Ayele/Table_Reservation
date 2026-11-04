@@ -1,4 +1,4 @@
-import { hex, STATUS_COLORS, STATUS_LABEL } from '@/lib/tables';
+import { hex, STATUS_COLORS, STATUS_LABEL } from '@/lib/threeLib/tables';
 import type { TableDef, TableStatus } from '@/lib/types';
 import TablePreview from './TablePreview';
 

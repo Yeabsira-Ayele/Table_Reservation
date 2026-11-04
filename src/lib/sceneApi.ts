@@ -1,9 +1,6 @@
 import { api, ApiError } from '@/lib/api';
 import {
   EMPTY_LAYOUT,
-  FLOOR_KINDS,
-  MODEL_KINDS,
-  PART_IDS,
   SCENE_LIMITS,
   type FloorKind,
   type ModelKind,
@@ -35,6 +32,8 @@ const LOCAL_KEY = 'restaurant.scene.v1';
 
 const num = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+const finite = (v: unknown, fallback = 0) =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
 /** Accepts anything that came from the network or storage and returns a layout that is safe to draw. */
 export function sanitizeLayout(raw: unknown): SceneLayout {
@@ -45,15 +44,15 @@ export function sanitizeLayout(raw: unknown): SceneLayout {
   for (const o of Array.isArray(r.objects) ? r.objects.slice(0, SCENE_LIMITS.maxObjects) : []) {
     const x = o as Partial<SceneObject> | null;
     if (!x || typeof x.id !== 'string' || !x.id || seen.has(x.id)) continue;
-    if (!MODEL_KINDS.includes(x.kind as ModelKind)) continue; // a model that no longer exists
+    if (typeof x.kind !== 'string' || !x.kind) continue;
     seen.add(x.id);
     const [s0, s1] = SCENE_LIMITS.scale;
     objects.push({
       id: x.id,
       kind: x.kind as ModelKind,
-      x: num(x.x, ...SCENE_LIMITS.x, 0),
+      x: finite(x.x),
       y: num(x.y, ...SCENE_LIMITS.y, 0),
-      z: num(x.z, ...SCENE_LIMITS.z, 0),
+      z: finite(x.z),
       rotY: num(x.rotY, -3600, 3600, 0),
       sx: num(x.sx, s0, s1, 1),
       sy: num(x.sy, s0, s1, 1),
@@ -62,17 +61,16 @@ export function sanitizeLayout(raw: unknown): SceneLayout {
       ...(x.hidden ? { hidden: true } : {}),
     });
   }
-  const floor: FloorKind = FLOOR_KINDS.includes(r.floor as FloorKind) ? (r.floor as FloorKind) : 'tile';
+  const floor: FloorKind = typeof r.floor === 'string' ? r.floor : '';
   const parts: PartOverrides = {};
   const rawParts = (r as { parts?: Record<string, Partial<Record<string, unknown>>> }).parts;
-  for (const id of PART_IDS) {
-    const p = rawParts && typeof rawParts === 'object' ? rawParts[id] : null;
+  for (const [id, p] of Object.entries(rawParts ?? {})) {
     if (!p || typeof p !== 'object') continue;
     const [s0, s1] = SCENE_LIMITS.scale;
     parts[id as PartId] = {
-      x: num(p.x, ...SCENE_LIMITS.partX, 0),
+      x: finite(p.x),
       y: num(p.y, ...SCENE_LIMITS.partY, 0),
-      z: num(p.z, ...SCENE_LIMITS.partZ, 0),
+      z: finite(p.z),
       rotY: num(p.rotY, -3600, 3600, 0),
       sx: num(p.sx, s0, s1, 1),
       sy: num(p.sy, s0, s1, 1),

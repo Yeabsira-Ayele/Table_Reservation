@@ -5,7 +5,7 @@ import type { Range } from '@/components/booking/TimeRangePicker';
 import { api, ApiError } from '@/lib/api';
 import { availabilityPath } from '@/lib/Tablemap';
 import { fmtDate, isFreeFor, rangeLabel } from '@/lib/threeLib/time';
-import type { TableAvailability } from '@/types/table';
+import type { TableAvailability } from '@/types/legacy-table';
 
 // Same rules as the booking page
 const PHONE = /^\+?[0-9]{7,15}$/;

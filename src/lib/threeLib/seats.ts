@@ -1,32 +1,50 @@
-import type { Seat, TableDef } from '../types';
+export type Seat = [x: number, z: number, rotation: number];
+export const CHAIR_WIDTH = 0.45;
+export const CHAIR_HALF_WIDTH = CHAIR_WIDTH / 2;
+export const CHAIR_WALL_REACH = 0.62;
+export const CHAIR_NEIGHBOR_REACH = 0.5;
+export const CHAIR_CENTER_REACH = CHAIR_WALL_REACH - CHAIR_HALF_WIDTH;
+export interface SeatLayoutInput {
+  chair_count: number | null;
+  shape: 'rect' | 'round' | null;
+  width: number;
+  depth: number;
+}
 
-const CHAIR_GAP = 0.42; // distance from table edge to chair centre
-const CHAIR_SPACING = 0.7; // distance between chairs on the same side
+const ROUND_ANGLE_OFFSET = Math.PI / 2;
 
-/** Evenly spaced offsets centred on 0, e.g. n=2 -> [-0.35, 0.35] */
-const spread = (n: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * CHAIR_SPACING);
+function centeredOffsets(count: number, span: number): number[] {
+  if (count < 1) return [];
+  if (count === 1) return [0];
+  const spacing = Math.min(0.7, span / (count - 1));
+  return Array.from({ length: count }, (_, index) =>
+    (index - (count - 1) / 2) * spacing,
+  );
+}
 
-/**
- * Chair positions around a table: [x, z, rotationY] relative to the table centre.
- * Chairs face the table. Shared by the 3D scene and the 2D preview.
- */
-export function seatPositions(t: TableDef): Seat[] {
-  const out: Seat[] = [];
+/** Seat offsets in the item's local frame. This is the only chair-placement algorithm. */
+export function seatPositions(item: SeatLayoutInput): Seat[] {
+  const count = Math.max(0, Math.floor(item.chair_count ?? 0));
+  if (!count) return [];
 
-  if (t.shape === 'round') {
-    const radius = t.r + CHAIR_GAP;
-    const offset = t.cap === 3 || t.cap === 2 ? Math.PI / 2 : 0;
-    for (let i = 0; i < t.cap; i++) {
-      const a = (i * Math.PI * 2) / t.cap + offset;
-      out.push([Math.sin(a) * radius, Math.cos(a) * radius, a + Math.PI]);
-    }
-    return out;
+  if (item.shape === 'round') {
+    const radius = Math.max(item.width, item.depth) / 2 + CHAIR_CENTER_REACH;
+    return Array.from({ length: count }, (_, index) => {
+      const angle = (index * Math.PI * 2) / count + ROUND_ANGLE_OFFSET;
+      return [
+        Math.sin(angle) * radius,
+        Math.cos(angle) * radius,
+        angle + Math.PI,
+      ];
+    });
   }
 
-  // Normal rectangular tables: chairs on the two long sides, facing each other.
-  const front = Math.ceil(t.cap / 2);
-  const back = t.cap - front;
-  spread(front).forEach((x) => out.push([x, t.d / 2 + CHAIR_GAP, Math.PI]));
-  spread(back).forEach((x) => out.push([x, -t.d / 2 - CHAIR_GAP, 0]));
-  return out;
+  const frontCount = Math.ceil(count / 2);
+  const backCount = count - frontCount;
+  const front = centeredOffsets(frontCount, item.width);
+  const back = centeredOffsets(backCount, item.width);
+  return [
+    ...front.map((x): Seat => [x, item.depth / 2 + CHAIR_CENTER_REACH, Math.PI]),
+    ...back.map((x): Seat => [x, -item.depth / 2 - CHAIR_CENTER_REACH, 0]),
+  ];
 }

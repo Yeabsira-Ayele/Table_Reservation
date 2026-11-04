@@ -7,7 +7,7 @@ import { StateMessage } from '@/components/ui/state-message';
 import { api } from '@/lib/api';
 import { loadScene, type LoadedScene } from '@/lib/sceneApi';
 import type { DraftResponse } from '@/types/layout';
-import type { Table } from '@/types/table';
+import type { Table } from '@/types/legacy-table';
 import { SceneEditor } from './SceneEditor';
 
 type Loaded = { scene: LoadedScene; tables: Table[]; layout: DraftResponse };

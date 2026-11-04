@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 // [ROOM CHANGE 1] new import
-import { ROOM } from '@/lib/threeLib/room';
+import { ROOM } from '@/lib/legacyRoom';
 import { STATUS_COLORS, STATUS_LABEL } from '@/lib/threeLib/tables';
 import type { MarkerState, TableDef, ViewMode } from '@/lib/types';
 import { buildEnvironment } from './environments/index';
@@ -10,7 +10,7 @@ import { createMaterials, type Materials } from './materials';
 // [SCENE] decor / furniture / built-in parts / table editing
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { PART_IDS, SCENE_LIMITS, type EditSelection, type FloorKind, type PartId, type PartOverrides, type SceneObject, type TransformMode } from '@/types/scene';
+import { SCENE_LIMITS, type EditSelection, type FloorKind, type PartId, type PartOverrides, type SceneObject, type TransformMode } from '@/types/scene';
 import { createOakFloor } from './floors/oak';
 import { createPolishedFloor } from './floors/polished';
 import { SceneObjects } from './SceneObjects';
@@ -113,7 +113,7 @@ export class RestaurantEngine {
 
     // [SCENE] objects, movable built-in parts, and the floor mesh whose finish can be swapped
     this.objects = new SceneObjects(this.scene, this.M, () => this.getEnvMap());
-    for (const id of PART_IDS) {
+    for (const id of ['walls', 'entrance', 'kitchen', 'toilet', 'bar', 'featureWall']) {
       const g = this.scene.getObjectByName(`part:${id}`) as THREE.Group | undefined;
       if (!g) continue;
       g.userData.home = { x: g.position.x, y: g.position.y, z: g.position.z };

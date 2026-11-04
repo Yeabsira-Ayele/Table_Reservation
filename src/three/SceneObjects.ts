@@ -79,13 +79,10 @@ export class SceneObjects {
   readTransform(id: string): Partial<SceneObject> | null {
     const o = this.items.get(id)?.obj;
     if (!o) return null;
-    const [x0, x1] = SCENE_LIMITS.x;
-    const [z0, z1] = SCENE_LIMITS.z;
     const [y0, y1] = SCENE_LIMITS.y;
     const [s0, s1] = SCENE_LIMITS.scale;
     const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-    // Keep the object inside the allowed area while it is being dragged.
-    o.position.set(clamp(o.position.x, x0, x1), clamp(o.position.y, y0, y1), clamp(o.position.z, z0, z1));
+    o.position.y = clamp(o.position.y, y0, y1);
     o.scale.set(clamp(o.scale.x, s0, s1), clamp(o.scale.y, s0, s1), clamp(o.scale.z, s0, s1));
     return {
       x: o.position.x,

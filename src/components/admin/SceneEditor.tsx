@@ -3,17 +3,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { useCatalog } from '@/providers/CatalogProvider';
 import { useSceneEditor, type SaveState } from '@/hooks/useSceneEditor';
-import { TABLE_PALETTE, useTableDraft } from '@/hooks/useTableDraft';
+import { useTableDraft, type TablePaletteItem } from '@/hooks/useTableDraft';
 import type { LoadedScene } from '@/lib/sceneApi';
-import { CATALOG, CATALOG_BY_KIND, CATEGORY_LABEL, PART_LABEL, type CatalogCategory } from '@/lib/sceneCatalog';
 import type { ViewMode } from '@/lib/types';
 import type { ServerDraft } from '@/types/layout';
-import type { Table } from '@/types/table';
-import { FLOOR_KINDS, MODEL_KINDS, PART_IDS, SCENE_LIMITS, type EditSelection, type FloorKind, type ModelKind, type PartId, type SceneObject, type TransformMode } from '@/types/scene';
+import type { Table } from '@/types/legacy-table';
+import { SCENE_LIMITS, type EditSelection, type FloorKind, type ModelKind, type PartId, type SceneObject, type TransformMode } from '@/types/scene';
+import type { ItemTypeDef } from '@/types/table';
 import { SceneViewport } from './SceneViewport';
 
-const FLOOR_LABEL: Record<FloorKind, string> = { tile: 'Tiles (current)', oak: 'Oak planks', polished: 'Polished terrazzo' };
 const MODE_LABEL: Record<TransformMode, string> = { translate: 'Move', rotate: 'Rotate', scale: 'Resize' };
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: 'All changes saved',
@@ -58,17 +58,17 @@ function NumField({ label, value, onCommit, step = 0.05, min, max, suffix }: {
   );
 }
 
-function KindSelect({ value, onChange, id }: { value: ModelKind; onChange: (k: ModelKind) => void; id?: string }) {
+function KindSelect({ value, onChange, id, types }: { value: ModelKind; onChange: (k: ModelKind) => void; id?: string; types: ItemTypeDef[] }) {
   const groups = useMemo(() => {
-    const m = new Map<CatalogCategory, typeof CATALOG>();
-    for (const c of CATALOG) m.set(c.category, [...(m.get(c.category) ?? []), c]);
+    const m = new Map<string, ItemTypeDef[]>();
+    for (const type of types) m.set(type.category, [...(m.get(type.category) ?? []), type]);
     return [...m];
-  }, []);
+  }, [types]);
   return (
     <select id={id} className={field} value={value} onChange={(e) => onChange(e.target.value as ModelKind)}>
-      {groups.map(([cat, items]) => (
-        <optgroup key={cat} label={CATEGORY_LABEL[cat]}>
-          {items.map((c) => <option key={c.kind} value={c.kind}>{c.label}</option>)}
+      {groups.map(([category, items]) => (
+        <optgroup key={category} label={category.toLowerCase().replaceAll('_', ' ')}>
+          {items.map((type) => <option key={type.type_key} value={type.model_builder}>{type.label}</option>)}
         </optgroup>
       ))}
     </select>
@@ -84,8 +84,21 @@ type Props = {
 };
 
 export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPublished }: Props) {
-  const ed = useSceneEditor(loaded);
+  const { catalog } = useCatalog();
+  const types = catalog?.types ?? [];
+  const ed = useSceneEditor(loaded, catalog);
   const td = useTableDraft({ published, version: tableVersion, serverDraft, onPublished });
+  const tablePalette: TablePaletteItem[] = types
+    .filter((type) => type.category === 'SEATING')
+    .map((type) => ({
+      id: type.type_key,
+      label: type.label,
+      seats: type.default_chairs ?? type.min_chairs ?? 1,
+      shape: type.shape ?? 'rect',
+      category: type.type_key,
+      width: type.default_size.width,
+      depth: type.default_size.depth,
+    }));
   const { layout, selected } = ed;
   const [selPart, setSelPart] = useState<PartId | null>(null);
 
@@ -124,10 +137,14 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
     for (const o of layout.objects) m.set(o.kind, (m.get(o.kind) ?? 0) + 1);
     return m;
   }, [layout.objects]);
+  const typeByBuilder = useMemo(
+    () => new Map(types.map((type) => [type.model_builder, type])),
+    [types],
+  );
 
   const nameOf = (o: SceneObject) => {
     const n = layout.objects.filter((x) => x.kind === o.kind);
-    return `${CATALOG_BY_KIND[o.kind].label} #${n.indexOf(o) + 1}`;
+    return `${typeByBuilder.get(o.kind)?.label ?? o.kind} #${n.indexOf(o) + 1}`;
   };
 
   // ---------- keyboard ----------
@@ -242,7 +259,7 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
             <CardTitle className="!mb-2 text-base">Selected</CardTitle>
             {part && selPart ? (
               <div className="space-y-3">
-                <p className="text-sm font-medium">{PART_LABEL[selPart]}</p>
+                <p className="text-sm font-medium">{selPart}</p>
                 <div className="grid grid-cols-3 gap-2">
                   <NumField label="X" suffix="m" value={part.x} onCommit={(v) => ed.updatePart(selPart, { x: v })} />
                   <NumField label="Height" suffix="m" value={part.y} onCommit={(v) => ed.updatePart(selPart, { y: v })} />
@@ -280,7 +297,7 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
               <div className="space-y-3">
                 <div>
                   <label htmlFor="kind" className="mb-0.5 block text-sm text-muted-foreground">Model</label>
-                  <KindSelect id="kind" value={selected.kind} onChange={(k) => ed.changeKind(selected.id, k)} />
+                  <KindSelect id="kind" value={selected.kind} onChange={(k) => ed.changeKind(selected.id, k)} types={types} />
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <NumField label="X" suffix="m" value={selected.x} onCommit={(v) => ed.update(selected.id, { x: v })} />
@@ -315,14 +332,14 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
           <Card className="p-3">
             <CardTitle className="!mb-1 text-base">Add</CardTitle>
             <div className="mb-2 w-28"><NumField label="How many" step={1} min={1} max={50} value={addCount} onCommit={(v) => setAddCount(Math.round(v))} /></div>
-            {(Object.keys(CATEGORY_LABEL) as CatalogCategory[]).map((cat) => (
+            {[...new Set(types.map((type) => type.category))].map((cat) => (
               <div key={cat} className="mb-2">
-                <h4 className="mb-1 text-sm font-medium">{CATEGORY_LABEL[cat]}</h4>
+                <h4 className="mb-1 text-sm font-medium">{cat.toLowerCase().replaceAll('_', ' ')}</h4>
                 <ul className="space-y-1">
-                  {CATALOG.filter((c) => c.category === cat).map((c) => (
-                    <li key={c.kind}>
-                      <button type="button" onClick={() => addMany(c.kind)} title={c.note} className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2 py-1 text-left text-sm hover:bg-soft">
-                        <span>{c.label}</span><span aria-hidden>+{addCount}</span>
+                  {types.filter((type) => type.category === cat).map((type) => (
+                    <li key={type.type_key}>
+                      <button type="button" onClick={() => addMany(type.model_builder)} className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2 py-1 text-left text-sm hover:bg-soft">
+                        <span>{type.label}</span><span aria-hidden>+{addCount}</span>
                       </button>
                     </li>
                   ))}
@@ -335,13 +352,13 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
             <CardTitle className="!mb-1 text-base">Quantities</CardTitle>
             {counts.size === 0 ? <p className="text-sm text-muted-foreground">Nothing added yet.</p> : (
               <ul className="space-y-1">
-                {MODEL_KINDS.filter((k) => counts.has(k)).map((k) => (
+                {[...counts.keys()].map((k) => (
                   <li key={k} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate">{CATALOG_BY_KIND[k].label}</span>
+                    <span className="truncate">{typeByBuilder.get(k)?.label ?? k}</span>
                     <span className="flex items-center gap-1">
-                      <Button size="sm" variant="outline" aria-label={`One fewer ${CATALOG_BY_KIND[k].label}`} onClick={() => ed.setQuantity(k, (counts.get(k) ?? 0) - 1)}>−</Button>
+                      <Button size="sm" variant="outline" aria-label={`One fewer ${typeByBuilder.get(k)?.label ?? k}`} onClick={() => ed.setQuantity(k, (counts.get(k) ?? 0) - 1)}>−</Button>
                       <span className="w-6 text-center">{counts.get(k)}</span>
-                      <Button size="sm" variant="outline" aria-label={`One more ${CATALOG_BY_KIND[k].label}`} onClick={() => ed.setQuantity(k, (counts.get(k) ?? 0) + 1)}>+</Button>
+                      <Button size="sm" variant="outline" aria-label={`One more ${typeByBuilder.get(k)?.label ?? k}`} onClick={() => ed.setQuantity(k, (counts.get(k) ?? 0) + 1)}>+</Button>
                     </span>
                   </li>
                 ))}
@@ -353,10 +370,10 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
             <CardTitle className="!mb-1 text-base">Restaurant parts</CardTitle>
             <p className="mb-2 text-sm text-muted-foreground">The original bar, toilet, kitchen and walls. Click one to move, turn, resize or hide it.</p>
             <ul className="space-y-1">
-              {PART_IDS.map((id) => (
+              {Object.keys(layout.parts ?? {}).map((id) => (
                 <li key={id}>
                   <button type="button" onClick={() => pick({ kind: 'part', id })} className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-sm ${selPart === id ? 'border-primary bg-soft' : 'border-border bg-background hover:bg-soft'}`}>
-                    <span className="truncate">{PART_LABEL[id]}</span>
+                    <span className="truncate">{id}</span>
                     <span className="shrink-0 text-muted-foreground">{layout.parts?.[id]?.hidden ? 'hidden' : layout.parts?.[id] ? 'changed' : ''}</span>
                   </button>
                 </li>
@@ -378,11 +395,11 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
               <div role="alert" className="mb-2 rounded-lg bg-danger/15 px-2 py-1 text-sm text-danger">
                 <p>{td.failure.message}</p>
                 {td.failure.problems?.map((p, i) => <p key={i}>{p.name}: {p.problem}</p>)}
-                {td.failure.bookings?.map((b, i) => <p key={i}>{b.table_name} is booked on {b.date} {b.start_time}–{b.end_time} ({b.guest}).</p>)}
+                {td.failure.blockingBookings?.map((b, i) => <p key={i}>{b.item_name} is booked on {b.date} {b.start_time}–{b.end_time} ({b.guest_name}).</p>)}
               </div>
             )}
             <div className="mb-2 grid grid-cols-2 gap-1">
-              {TABLE_PALETTE.map((p) => <Button key={p.id} size="sm" variant="outline" onClick={() => td.add(p)}>+ {p.label}</Button>)}
+              {tablePalette.map((p) => <Button key={p.id} size="sm" variant="outline" onClick={() => td.add(p)}>+ {p.label}</Button>)}
             </div>
             {td.removedTables.length > 0 && (
               <ul className="mb-2 space-y-1 text-sm">
@@ -416,7 +433,7 @@ export function SceneEditor({ loaded, published, tableVersion, serverDraft, onPu
           <Card className="p-3">
             <CardTitle className="!mb-1 text-base">Floor finish</CardTitle>
             <select className={field} value={layout.floor} onChange={(e) => ed.setFloor(e.target.value as FloorKind)} aria-label="Floor finish">
-              {FLOOR_KINDS.map((f) => <option key={f} value={f}>{FLOOR_LABEL[f]}</option>)}
+              {(catalog?.floor_finishes ?? []).map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
           </Card>
         </aside>

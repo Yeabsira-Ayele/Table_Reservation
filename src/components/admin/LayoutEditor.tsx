@@ -12,7 +12,7 @@ import {
 import { defaultFootprint } from "@/lib/threeLib/layout";
 import type { TableDef } from "@/lib/types";
 import type { BlockingBooking, LayoutProblem, PublishResponse, SaveDraftResponse, ServerDraft } from "@/types/layout";
-import type { Table } from "@/types/table";
+import type { Table } from "@/types/legacy-table";
 import { C, PLAN_VIEWBOX, PlanBackdrop, PlanLegend, PlanTable } from "./FloorPlan";
 
 type PaletteType = { id: string; label: string; seats: number; shape: "rect" | "round"; category: string };
@@ -29,7 +29,7 @@ const LIMITS = { x0: -10.9, x1: 6.9, z0: -9.9, z1: 10.1 }; // can't drag a table
 
 type Drag = { key: string; dx: number; dz: number; before: Draft; moved: boolean };
 
-type Failure = { message: string; status: number; problems?: LayoutProblem[]; bookings?: BlockingBooking[] };
+type Failure = { message: string; status: number; problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] };
 type Busy = "draft" | "publish" | "discard" | null;
 
 const DRAFT_URL = "/admin/layout/draft";
@@ -122,7 +122,7 @@ export function LayoutEditor({ published, version, serverDraft, onPublished, onR
   const serverIssues = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of failure?.problems ?? []) {
-      const key = p.table_id != null ? `t${p.table_id}` : p.client_id;
+      const key = p.item_id;
       if (key) m.set(key, p.problem);
     }
     return m;
@@ -224,8 +224,8 @@ export function LayoutEditor({ published, version, serverDraft, onPublished, onR
 
   function fail(e: unknown) {
     if (e instanceof ApiError) {
-      const body = e.body as { problems?: LayoutProblem[]; bookings?: BlockingBooking[] } | null;
-      setFailure({ message: e.message, status: e.status, problems: body?.problems, bookings: body?.bookings });
+      const body = e.body as { problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] } | null;
+      setFailure({ message: e.message, status: e.status, problems: body?.problems, blockingBookings: body?.blockingBookings });
     } else {
       setFailure({ message: "Something went wrong. Nothing was changed.", status: 0 });
     }
@@ -430,22 +430,22 @@ export function LayoutEditor({ published, version, serverDraft, onPublished, onR
             {failure.problems && failure.problems.length > 0 && (
               <ul className="list-disc pl-5">
                 {failure.problems.map((p, i) => (
-                  <li key={`${p.table_id ?? p.client_id}-${i}`}>
+                  <li key={`${p.item_id}-${i}`}>
                     <span className="font-medium">{p.name}:</span> {p.problem}
                   </li>
                 ))}
               </ul>
             )}
-            {failure.bookings && failure.bookings.length > 0 && (
+            {failure.blockingBookings && failure.blockingBookings.length > 0 && (
               <ul className="list-disc pl-5">
-                {failure.bookings.map((b, i) => (
-                  <li key={`${b.table_id}-${b.date}-${b.start_time}-${i}`}>
-                    {b.table_name}: {b.guest}, {b.date} {b.start_time}–{b.end_time}
+                {failure.blockingBookings.map((b, i) => (
+                  <li key={`${b.item_id}-${b.booking_id}-${i}`}>
+                    {b.item_name}: {b.guest_name}, {b.date} {b.start_time}–{b.end_time}
                   </li>
                 ))}
               </ul>
             )}
-            {failure.status === 409 && !failure.bookings && (
+            {failure.status === 409 && !failure.blockingBookings && (
               <Button variant="outline" size="sm" onClick={onReload}>Reload the layout</Button>
             )}
           </div>

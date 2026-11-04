@@ -1,32 +1,10 @@
-// Shapes of the decor/furniture layout: what the 3D scene draws, what the admin edits, and what the
-// backend stores (GET /scene, PUT /admin/scene). Pure data, no three.js imports, so the backend can copy it.
-
-export const MODEL_KINDS = [
-  'hornChair',
-  'bistroSet',
-  'oakBistro',
-  'diningSet',
-  'boothSofa',
-  'pumpkinChair',
-  'barStools',
-  'videoWall',
-  'arecaPalm',
-  'braidedFicus',
-  'lushFicus',
-  'flowerVase',
-  'yarrowBouquet',
-  'wineGlass',
-] as const;
-export type ModelKind = (typeof MODEL_KINDS)[number];
-
-export const FLOOR_KINDS = ['tile', 'oak', 'polished'] as const;
-export type FloorKind = (typeof FLOOR_KINDS)[number];
+// Compatibility types for the legacy scene editor. Unified layout contracts live in table.ts.
+export type ModelKind = string;
+export type FloorKind = string;
 
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 
-/** The parts of the original restaurant that are now movable as a whole (see three/environments/index.ts). */
-export const PART_IDS = ['walls', 'entrance', 'kitchen', 'toilet', 'bar', 'featureWall'] as const;
-export type PartId = (typeof PART_IDS)[number];
+export type PartId = string;
 
 /** Where one built-in part sits instead of its original place. Absent = untouched. */
 export interface PartOverride {
@@ -69,7 +47,7 @@ export interface SceneLayout {
   parts?: PartOverrides; // moved / resized / hidden built-in parts
 }
 
-export const EMPTY_LAYOUT: SceneLayout = { objects: [], floor: 'tile', parts: {} };
+export const EMPTY_LAYOUT: SceneLayout = { objects: [], floor: '', parts: {} };
 
 /** GET /scene and GET /admin/scene */
 export interface SceneResponse {
@@ -89,9 +67,7 @@ export interface SaveSceneResponse {
 
 // Limits shared by the editor and the backend validation.
 export const SCENE_LIMITS = {
-  maxObjects: 400,
-  x: [-12, 8] as const, // room is x -10..6, plus margin
-  z: [-11, 12] as const, // room is z -7..7, plus the patio
+  maxObjects: Number(process.env.NEXT_PUBLIC_MAX_LAYOUT_ITEMS ?? 400),
   y: [-1, 6] as const,
   scale: [0.1, 6] as const,
   partX: [-30, 30] as const, // built-in parts may be moved further than decor

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { api } from "@/lib/api";
 import type { DraftResponse } from "@/types/layout";
-import type { Table } from "@/types/table";
+import type { Table } from "@/types/legacy-table";
 import { TableManager } from "./TableManager";
 
 type Loaded = { tables: Table[]; layout: DraftResponse };

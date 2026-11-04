@@ -1,4 +1,4 @@
-import type { TableAvailability } from "@/types/table";
+import type { TableAvailability } from "@/types/legacy-table";
 import { overlaps, rangeLabel } from "@/lib/threeLib/time";
 import { TableCard, type TableState } from "./TableCard";
 import type { Range } from "./TimeRangePicker";

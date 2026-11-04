@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { ServerDraft } from "@/types/layout";
-import type { Table } from "@/types/table";
+import type { Table } from "@/types/legacy-table";
 import { LayoutEditor } from "./LayoutEditor";
 
 type Props = {

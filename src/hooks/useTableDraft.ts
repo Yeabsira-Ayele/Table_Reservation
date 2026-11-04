@@ -4,10 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { findFreeSpot, placementProblem } from '@/lib/floorplan';
 import { type Draft, type DraftTable, fromPublished, restoreDraft, signature, snap, summarize, toPayload } from '@/lib/layoutDraft';
-import { defaultFootprint } from '@/lib/threeLib/layout';
 import type { TableDef } from '@/lib/types';
 import type { BlockingBooking, LayoutProblem, PublishResponse, SaveDraftResponse, ServerDraft } from '@/types/layout';
-import type { Table } from '@/types/table';
+import type { Table } from '@/types/legacy-table';
 
 /**
  * The reservable tables (and the chairs that come with them) inside the 3D editor.
@@ -17,15 +16,17 @@ import type { Table } from '@/types/table';
  *     refuses if a booking would be affected.
  */
 
-export type TablePaletteItem = { id: string; label: string; seats: number; shape: 'rect' | 'round'; category: string };
-export const TABLE_PALETTE: TablePaletteItem[] = [
-  { id: 'for_2', label: 'Table for 2', seats: 2, shape: 'rect', category: 'for_2' },
-  { id: 'for_4', label: 'Table for 4', seats: 4, shape: 'rect', category: 'for_4' },
-  { id: 'group_rect', label: 'Group table (6)', seats: 6, shape: 'rect', category: 'group' },
-  { id: 'group_round', label: 'Round table (6)', seats: 6, shape: 'round', category: 'group' },
-];
+export type TablePaletteItem = {
+  id: string;
+  label: string;
+  seats: number;
+  shape: 'rect' | 'round';
+  category: string;
+  width: number;
+  depth: number;
+};
 
-export type TableFailure = { message: string; status: number; problems?: LayoutProblem[]; bookings?: BlockingBooking[] };
+export type TableFailure = { message: string; status: number; problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] };
 export type TableDraftState = 'published' | 'saving' | 'draft' | 'error';
 
 const DRAFT_URL = '/admin/layout/draft';
@@ -78,7 +79,7 @@ export function useTableDraft({ published, version, serverDraft, onPublished }: 
   const serverIssues = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of failure?.problems ?? []) {
-      const key = p.table_id != null ? `t${p.table_id}` : p.client_id;
+      const key = p.item_id;
       if (key) m.set(key, p.problem);
     }
     return m;
@@ -188,7 +189,9 @@ export function useTableDraft({ published, version, serverDraft, onPublished }: 
           const hit = /^table\s*(\d+)$/i.exec(n.trim());
           return hit ? Math.max(m, Number(hit[1])) : m;
         }, 0) + 1;
-      const proto: TableDef = { id: -index, type: type.label, cap: type.seats, x: 0, z: 0, loc: '', rot: 0, ...defaultFootprint(type.seats, type.shape) };
+      const proto: TableDef = type.shape === 'round'
+        ? { id: -index, type: type.label, cap: type.seats, x: 0, z: 0, loc: '', rot: 0, shape: 'round', r: Math.max(type.width, type.depth) / 2 }
+        : { id: -index, type: type.label, cap: type.seats, x: 0, z: 0, loc: '', rot: 0, shape: 'rect', w: type.width, d: type.depth };
       const spot = findFreeSpot(proto, d.tables.map((t) => t.def));
       if (!spot) return setNote({ text: 'There is no free space left for this table.', warn: true });
       const def = { ...proto, x: spot.x, z: spot.z } as TableDef;
@@ -216,8 +219,8 @@ export function useTableDraft({ published, version, serverDraft, onPublished }: 
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError) {
-      const body = e.body as { problems?: LayoutProblem[]; bookings?: BlockingBooking[] } | null;
-      setFailure({ message: e.message, status: e.status, problems: body?.problems, bookings: body?.bookings });
+      const body = e.body as { problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] } | null;
+      setFailure({ message: e.message, status: e.status, problems: body?.problems, blockingBookings: body?.blockingBookings });
     } else setFailure({ message: 'Something went wrong. Nothing was changed.', status: 0 });
   };
 
