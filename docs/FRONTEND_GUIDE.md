@@ -1,190 +1,98 @@
-# Frontend Guide: Restaurant Table Reservation
+# Frontend Guide
 
-Welcome! This guide explains how the frontend is organised, what each folder and file is for, and how to add features without breaking things. Read it once, then use it as a reference.
+This Next.js App Router application provides the guest reservation flow and the restaurant's administration UI. The NestJS backend is the source of truth for room geometry, catalog definitions, availability, bookings, settings, and public content.
 
-## 1. What we are building
-
-Two experiences in one Next.js app:
-
-- **Guests (public):** book a table with no account. Pick a date and a time range, see which tables are **Available** or **Unavailable**, enter details, get a confirmation.
-- **Admin (private):** sign in, see an overview, view all reservations, and manage tables.
-
-The backend is a separate NestJS + Prisma + PostgreSQL project. This app only talks to it over HTTP.
-
-## 2. Tech stack
-
-| Tool | What it is for |
-|---|---|
-| Next.js (App Router) + TypeScript | Pages, routing, server and client components |
-| Tailwind CSS + shadcn/ui | Styling and ready-made accessible components |
-| react-hook-form + zod | Forms and validation (rules mirror the backend DTOs) |
-| TanStack Query | Fetching, caching and refreshing server data |
-| date-fns | Date and time maths |
-
-## 3. Getting started
+## Setup
 
 ```bash
 npm install
-cp .env.example .env.local     # then edit the values
-npm run dev                    # http://localhost:3001 (backend uses 3000)
+Copy-Item .env.example .env.local
+# Set NEXT_PUBLIC_API_URL to the backend origin in .env.local.
+npm run dev
 ```
 
-`.env.local`:
+The backend must allow the frontend origin through CORS and accept its session cookie. Do not put credentials in `NEXT_PUBLIC_*` variables.
 
-```
-NEXT_PUBLIC_API_URL=http://localhost:3000
-```
+## Routes
 
-The backend must be running, and its `CORS_ORIGINS` must contain this app's URL (for example `http://localhost:3001`). Demo admin login (local only): `admin@gmail.com` / `admin123`.
-
-## 4. Folder structure
-
-```
-.env.local
-next.config.ts
-src/
-├── app/
-├── components/
-├── lib/
-├── hooks/
-├── types/
-└── middleware.ts
-```
-
-### 4.1 `src/app/`: pages and routing
-
-Each folder is a URL. A folder in parentheses, like `(public)`, groups files without changing the URL.
-
-| Path | URL | Purpose |
-|---|---|---|
-| `layout.tsx` | all | Root layout: fonts, `<Providers>`. Stays a server component. |
-| `globals.css` | all | Design tokens (colours, radius) for light and dark mode. |
-| `loading.tsx`, `error.tsx`, `not-found.tsx` | all | Skeleton, error screen and 404 page. `error.tsx` must be `"use client"`. |
-| `(public)/layout.tsx` | guest pages | Guest header and page width. |
-| `(public)/page.tsx` | `/` | The **Book a table** page. |
-| `(public)/confirmation/page.tsx` | `/confirmation` | Success screen. Reads `ref`, `date`, `from`, `to`, `table` from the URL. Never put private data in the URL. |
-| `admin/login/page.tsx` | `/admin/login` | Admin sign-in form. |
-| `admin/(dashboard)/layout.tsx` | `/admin/*` | Admin shell (tabs or sidebar) and the **real auth check**. |
-| `admin/(dashboard)/page.tsx` | `/admin` | Overview: stats and today's bookings. |
-| `admin/(dashboard)/reservations/page.tsx` | `/admin/reservations` | Searchable list of all reservations. |
-| `admin/(dashboard)/tables/page.tsx` | `/admin/tables` | Add, enable, disable and delete tables. |
-
-Rule of thumb: keep `page.tsx` files as **server components** and put `"use client"` only on components that use state, effects or hooks.
-
-### 4.2 `src/components/`: UI pieces
-
-- **`providers.tsx`** (`"use client"`): wraps the app in the TanStack Query client, the theme provider and the toast container.
-- **`ui/`**: shadcn/ui primitives (Button, Input, Select, Dialog, Tabs, Table, Badge, Sonner). Add with `npx shadcn@latest add <name>`. Edit them freely, they belong to us.
-- **`booking/`**: the guest flow.
-  - `TimeRangePicker.tsx`: date plus From and Until selects, with quick picks (Lunch, Afternoon, Dinner). Minimum booking is 1 hour.
-  - `TableCard.tsx`: one table with a clear green **Available** or red **Unavailable** badge. Seats are secondary, small text.
-  - `TableGrid.tsx`: lists the cards, shows "X of Y free", and handles selection.
-  - `BookingForm.tsx`: guest details, validation, and submit.
-- **`admin/`**: the dashboard.
-  - `StatCard.tsx`: one number with a label.
-  - `ReservationsTable.tsx`: search plus a scrollable table.
-  - `TableManager.tsx`: add form plus the list with toggle and delete.
-
-### 4.3 `src/lib/`: shared logic (no React here)
-
-- **`api.ts`**: the only place that calls `fetch`. It reads `NEXT_PUBLIC_API_URL`, sends `credentials: "include"` (the session is a cookie), parses JSON, and throws a typed error for non-2xx responses. Never call `fetch` directly in components.
-- **`schemas/`**: zod schemas. `reservation.ts` (names, phone `^\+?[0-9]{7,15}$`, date `YYYY-MM-DD`, times `HH:mm`, end after start), `table.ts`, `auth.ts`. Keep them in sync with the backend DTOs.
-- **`time.ts`**: all time logic in one place: 30-minute slot generator, 12-hour display (`3:00 PM`), the overlap check, and the 1-hour minimum. Do not duplicate this elsewhere.
-- **`utils.ts`**: small helpers, including shadcn's `cn()`.
-
-### 4.4 `src/hooks/`: data access
-
-Components never talk to the API directly. They use these hooks, built on TanStack Query.
-
-| Hook | Does |
+| Route | Purpose |
 |---|---|
-| `use-tables.ts` | Loads tables and their availability for a date and time range. |
-| `use-create-reservation.ts` | Creates a reservation, then refreshes the tables. |
-| `use-admin-reservations.ts` | Loads all reservations for admins. |
-| `use-admin-tables.ts` | Loads tables for admins, plus add, toggle and delete mutations. |
-| `use-admin-session.ts` | `GET /auth/me`, sign-in and sign-out. Used by the dashboard layout and the login page. |
+| `/` | Public restaurant page: profile, room, opening hours, menu, chefs, testimonials, and contact links |
+| `/book` | Guest booking using published bookable units and current availability |
+| `/confirmation` | Booking result and booked-unit details |
+| `/admin/login` | Staff sign-in |
+| `/admin` | Dashboard |
+| `/admin/reservations` | Filtered, paginated booking groups and allowed status transitions |
+| `/admin/customers` | Customer list and client-side search |
+| `/admin/floor-plan` | Shared 2D/3D room editor |
+| `/admin/availability` | Bookable-item list and live availability controls |
+| `/admin/opening-hours` | Opening-hours editor |
+| `/admin/menu` | Food categories and items |
+| `/admin/chefs` | Chef profiles |
+| `/admin/testimonials` | Guest testimonials |
+| `/admin/profile` | Restaurant profile and uploads |
+| `/admin/settings` | Group limits and booking protection |
 
-### 4.5 `src/types/`: API shapes
+## Data flow and ownership
 
-`table.ts`, `reservation.ts`, `admin.ts` describe what the **API returns**. Form types come from zod with `z.infer<typeof schema>`, so the two never drift.
+- `src/lib/api.ts` is the only module that calls `fetch`. It attaches cookies, uses `NEXT_PUBLIC_API_URL`, and converts non-success responses to `ApiError`.
+- Typed API modules in `src/lib/*Api.ts` own endpoint paths and request/response shapes. `contentApi.ts` caches public reads on the server for 60 seconds; public fetch failures are rendered as section-level fallbacks.
+- Admin routes live in `src/app/admin/(dashboard)`. The responsive navigation links to all admin features; the server decides whether an account is permitted to perform a write.
+- The `RoomEditorProvider` mounts one `useRoomEditor` store for the floor plan. `LayoutEditor` switches between plan and 3D views of the same `{ room, items }` draft. Catalog types, dimensions, variants, and child templates come from `GET /catalog`.
+- Availability is not part of the layout draft. It changes immediately through `PATCH /admin/items/:id/availability`.
+- `src/three/models` renders catalog `modelBuilder` values; room surfaces are generated from the room document.
+- Guest booking uses the shared `CatalogProvider`, `UnifiedLayoutViewer`, `useLiveLayout`, API client, and item/time normalizers. The renderer uses the published room and flat item list; child positions remain local to their parent. A null room means booking has not been set up.
+- Guest time strings are displayed as the backend returned them. Do not convert them between time zones. Restaurant-local “today” uses UTC+3. API date/time normalization is in `src/lib/apiDateTime.ts`.
 
-### 4.6 `src/middleware.ts`: fast redirects
+## Guest booking flow
 
-Runs on `/admin/:path*` and skips `/admin/login`. It only checks that a session cookie exists and redirects to the login page if not. It cannot prove the session is valid, so the dashboard layout also calls `/auth/me`. Both layers are needed.
+1. `/book` loads public opening hours. The shared viewer loads the published scene (`/scene`, with `/layout` as an alias) and catalog. A null room is shown as “Booking isn't set up yet.”
+2. The guest chooses “Just me” or “A group”, a future date, and a 30-minute start/end range. Closed weekdays are disabled; the end cannot exceed closing time. When the backend has no opening-hours rows, the UI offers future half-hour slots and leaves hour validation to the backend.
+3. Availability refreshes when date, start/end time, booking mode, or (in solo mode) party size changes. The request is `GET /tables/availability?date=YYYY-MM-DD&start_time=HH:mm&end_time=HH:mm`. Only solo mode adds `party_size`, and only for 1–20; group mode never sends it. The list and scene use the returned `state`, and group seats are presented under their parent.
+4. Only `SEATING` and `SEAT` items can be selected. Solo permits one unit. Groups permit 1–10 units (tables, sofas, and individual bar/open-kitchen seats, in any combination). Capacity is the sum of chair counts; each `SEAT` contributes one. The client caps party size at 30 and enforces the selected capacity.
+5. Before submit, availability is fetched again. The frontend sends one all-or-nothing `POST /reservations` with `item_ids`, `mode`, guest details, party size, date, and start/end times. It does not send `table_id`. A 409 removes only the reported conflicting selections, keeps the other choices, and refreshes availability; if the conflict id list is empty, the guest keeps every selection and is asked to review states and confirm again.
+6. The complete successful response is kept in short-lived `sessionStorage` and shown on `/confirmation`; the page does not call a public booking lookup endpoint. It displays the response booking id (and `confirmationCode` if one is ever returned), guest name, date/time, party size, and booked units.
 
-## 5. How data flows
+## Main endpoint groups
 
-```
-Component → hook (TanStack Query) → lib/api.ts → NestJS backend
-                                          ↑
-                          zod schemas validate forms before sending
-```
-
-Guest booking, step by step:
-
-1. `TimeRangePicker` updates the date, from and until values.
-2. `use-tables` fetches availability for that range, and `TableGrid` shows Available or Unavailable.
-3. The guest picks an available table and fills `BookingForm` (zod validates).
-4. `use-create-reservation` posts the booking, then redirects to `/confirmation?...`.
-
-## 6. Backend endpoints we use
-
-| Method and route | Used for |
+| Area | Endpoints |
 |---|---|
-| `GET /tables` | Tables list (we will add date and time filtering for availability) |
-| `POST /tables` | Admin: create a table |
-| `POST /reservations` | Create a reservation |
-| `POST /auth/sign-in` | Admin sign in (sets the session cookie) |
-| `GET /auth/me` | Who is signed in |
-| `GET /admin/dashboard` | Admin overview data |
+| Auth | `/auth/sign-in`, `/auth/sign-out`, `/auth/me` |
+| Public scene and catalog | `/scene` (`/layout` alias), `/catalog` |
+| Layout editing | `/admin/layout/draft`, `/admin/layout/publish` |
+| Availability | `/tables/availability`, `/admin/items`, `/admin/items/:id/availability` |
+| Reservations | `POST /reservations`, `/admin/reservations`, `/admin/reservations/:id/status` |
+| Public booking schedule | `/opening-hours` |
+| Settings | `/admin/settings` |
+| Public content | `/restaurant-profile`, `/opening-hours`, `/food-categories`, `/food-items`, `/chefs`, `/testimonials` |
+| Admin content | `/admin/opening-hours`, `/admin/food-categories`, `/admin/food-items`, `/admin/chefs`, `/admin/testimonials`, `/admin/restaurant-profile`, `/admin/uploads/images` |
 
-**Backend rules the frontend relies on:**
+## Important backend behavior
 
-- Reservations have `start_time` and `end_time`. Overlapping ranges on the same table are rejected (`409`); back-to-back bookings are allowed.
-- `GET /tables/availability?date=&start_time=&end_time=` returns `available` and `booked_ranges` per table. The booking form asks again right before saving, and the server checks once more when saving.
-- `POST /auth/sign-in` is limited to 5 attempts per 10 minutes. The sixth gets `429` with a `Retry-After` header, and the login form shows a countdown.
+- `/layout` returns `{ room, items }` without a version, and `room` can be `null`. The editor gets the version from `/admin/layout/draft`.
+- Saving a draft can return server-generated children. Use the response as the next editor state.
+- Publishing sends the complete layout. Omitted items and their descendants are removed; publish only after local validation. A publish can return `warnings[]` or `blockingBookings[]`.
+- Availability includes `SEATING` and `SEAT` items, with `state` values `available`, `reserved`, `occupied`, `too_small`, or `unavailable`. A parent's unavailable status blocks its seats. `COMPOUND_SEATING`, `DECOR`, and room structure are never bookable.
+- Reservation lists represent booking groups and include `items[].item`; pagination uses `skip` and `take`.
+- Public reservations require `first_name`, `last_name`, `phone_number`, `item_ids`, `party_size`, `reservation_date`, `start_time`, `end_time`, and `mode` (`SOLO` or `GROUP`). Email and special requests are optional. `MAX_ITEMS = 10` and `MAX_GUESTS = 30` are the public client caps; there is no public endpoint for admin-configured group limits, so display server validation messages as returned.
+- A `400` displays the backend `message` verbatim (arrays are joined). On `404`, explain that a selected unit is no longer bookable. On `409`, use `conflictingItemIds` to identify units and preserve other selections; an empty list is a valid fallback and must not clear selections. `429` and `503` use friendly retry guidance.
+- Request dates are `YYYY-MM-DD`; times are `HH:mm`. Responses may use ISO strings: use only the date part and read the `HH:mm` portion of a time as written. Never shift times through the browser's timezone.
+- `/auth/me` has no role field. Show the feature links and surface backend permission errors.
+- The backend has no public booking-limit endpoint or contact-form endpoint. The app relies on server validation for group limits and links to the profile's phone, email, address, and map coordinates.
 
-## 7. Design rules
+## Validation
 
-- **Tokens:** colours live as CSS variables in `globals.css` (light and `.dark`). Use Tailwind classes that read them. No hard-coded hex values in components.
-- **Type:** serif for headings, system font for body text.
-- **Status:** always a badge with a text label (Available, Unavailable). Never use colour alone.
-- **Shape and size:** rounded corners 12–16px, minimum tap target 40px, one primary action per screen.
-- **States:** every list and form needs a loading skeleton, an empty state and a clear inline error.
-- **Accessibility:** label every input, keep visible focus rings, add `aria-label`s to icon buttons, test with the keyboard.
+```bash
+npx tsc --noEmit
+npm test
+npm run lint
+npm run build
+```
 
-## 8. Conventions
+Vitest covers API date/time normalization, editor operations and history, booking validation and time rules, availability query construction and states, booking conflict handling, layout normalization, API errors, and reservation status transitions.
 
-- TypeScript strict. No `any` unless commented why.
-- One file naming style across the repo (pick `kebab-case` or `PascalCase` for components and stick to it).
-- `"use client"` only where needed.
-- Never `fetch` in a component, use a hook.
-- Never put secrets in `NEXT_PUBLIC_*` variables. They are visible to everyone.
-- Never trust the client: validation here is for user experience, the backend is the real gatekeeper.
+## Adding a furniture type
 
-## 9. Adding a feature: checklist
-
-1. Add or update the **type** in `types/`.
-2. Add or update the **zod schema** in `lib/schemas/` if a form is involved.
-3. Add an **api call** in `lib/api.ts` and a **hook** in `hooks/`.
-4. Build the **component** in `components/booking/` or `components/admin/`.
-5. Use it in the right **page**, with loading, empty and error states.
-6. Test on mobile width, in dark mode, and by keyboard.
-7. Open a pull request with a screenshot.
-
-## 10. Git workflow
-
-- Branch from `main` as `feature/<short-name>`.
-- Small commits with clear messages (`feat: add TimeRangePicker`).
-- Pull the latest `main` before opening a pull request, and resolve conflicts locally.
-- Never commit `.env.local` or `node_modules`.
-
-## 11. Troubleshooting
-
-| Problem | Likely cause |
-|---|---|
-| CORS error in the browser | Backend `CORS_ORIGINS` does not exactly match this app's URL, including the port |
-| Logged in but `/auth/me` returns 401 | Cookie not sent: check `credentials: "include"` and the cookie settings, or use the `/api` rewrite in `next.config.ts` |
-| Admin pages redirect in a loop | Middleware matcher is not skipping `/admin/login` |
-| Hook runs on the server and crashes | Missing `"use client"` on the component |
-| Form accepts a value the backend rejects | The zod schema is out of sync with the DTO |
+1. Add the type definition to the backend catalog, including its `typeKey`, category, dimensions, chair limits, variants, child template, and `modelBuilder` key as applicable. The catalog is the source of truth; do not duplicate presets or dimensions in the frontend.
+2. Add one model builder for that `modelBuilder` key to the frontend registry in `src/three/models/index.ts` (or reuse the shared catalog builder when its shape/category is already supported).
+3. Verify that the published scene item and its generated children render through the shared renderer and that only `SEATING`/`SEAT` categories are selectable for guest booking.

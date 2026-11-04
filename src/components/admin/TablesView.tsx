@@ -1,59 +1,47 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { StateMessage } from "@/components/ui/state-message";
-import { api } from "@/lib/api";
-import type { DraftResponse } from "@/types/layout";
-import type { Table } from "@/types/legacy-table";
-import { TableManager } from "./TableManager";
-
-type Loaded = { tables: Table[]; layout: DraftResponse };
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StateMessage } from '@/components/ui/state-message';
+import { getAdminItems } from '@/lib/itemsApi';
+import { useRoomEditorContext } from '@/providers/RoomEditorProvider';
+import type { AdminItem } from '@/types/table';
+import { TableManager } from './TableManager';
 
 export function TablesView() {
-  const [data, setData] = useState<Loaded | null>(null);
+  const { editor } = useRoomEditorContext();
+  const [items, setItems] = useState<AdminItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
+  const [retry, setRetry] = useState(0);
 
-  // The tables and the layout version/draft are loaded together, so the editor never gets
-  // tables from one version and a version number from another.
   useEffect(() => {
-    let live = true;
-    Promise.all([api<Table[]>("/admin/tables"), api<DraftResponse>("/admin/layout/draft")])
-      .then(([tables, layout]) => {
-        if (!live) return;
-        setData({ tables, layout });
+    let active = true;
+    getAdminItems()
+      .then((response) => {
+        if (!active) return;
+        setItems(response);
         setError(null);
       })
-      .catch((e: Error) => live && setError(e.message));
-    return () => { live = false; };
-  }, [tick]);
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setItems(null);
+        setError(cause instanceof Error ? cause.message : 'Could not load admin items.');
+      });
+    return () => { active = false; };
+  }, [editor?.publishRevision, retry]);
 
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  function itemChanged(updated: AdminItem) {
+    setItems((current) => current?.map((item) => item.id === updated.id ? { ...item, ...updated } : item) ?? current);
+  }
 
-  if (!data && !error) return <Skeleton className="h-64" />;
-  if (!data) {
+  if (!items && !error) return <Skeleton className="h-64" />;
+  if (!items) {
     return (
-      <StateMessage title="Couldn't load tables" description={error ?? undefined}>
-        <Button onClick={() => { setError(null); reload(); }}>Try again</Button>
+      <StateMessage title="Couldn't load items" description={error ?? undefined}>
+        <Button onClick={() => { setError(null); setRetry((current) => current + 1); }}>Try again</Button>
       </StateMessage>
     );
   }
-
-  return (
-    <div className="space-y-4">
-      {flash && <p role="status" className="rounded-xl bg-success/15 px-4 py-3 text-sm text-success">{flash}</p>}
-      {/* A new version means a new editor: it starts from the freshly loaded layout. */}
-      <TableManager
-        key={data.layout.version}
-        initialTables={data.tables}
-        version={data.layout.version}
-        serverDraft={data.layout.draft}
-        onPublished={(message) => { setFlash(message); reload(); }}
-        onReload={() => { setFlash(null); reload(); }}
-      />
-    </div>
-  );
+  return <TableManager items={items} onItemChanged={itemChanged} />;
 }

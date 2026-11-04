@@ -3,6 +3,18 @@ import { ITEM_CATEGORIES, type Item, type ItemCategory, type ItemShape, type Ite
 
 type Raw = Record<string, unknown>;
 
+export const DEFAULT_ROOM: Room = {
+  id: 'unpublished-room',
+  floorWidth: 20,
+  floorDepth: 23,
+  floorFinish: 'oak',
+  wallHeight: 3,
+  wallThickness: 0.2,
+  wallFinish: null,
+  wallsHidden: false,
+  updatedAt: '',
+};
+
 function objectValue(value: unknown, message: string): Raw {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(message);
   return value as Raw;
@@ -42,7 +54,7 @@ export function normalizeRoom(value: unknown): Room {
     wallThickness: numberField(raw.wallThickness, 'wall thickness'),
     wallFinish,
     wallsHidden: raw.wallsHidden,
-    updatedAt: stringField(raw.updatedAt, 'room updatedAt'),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };
 }
 
@@ -54,10 +66,10 @@ export function normalizeItem(value: unknown): Item {
   if (raw.shape !== null && typeof raw.shape !== 'string') {
     throw new Error('The scene response contains an item with an invalid shape.');
   }
-  if (raw.status !== undefined && raw.status !== 'AVAILABLE' && raw.status !== 'UNAVAILABLE') {
+  if (raw.status !== undefined && raw.status !== null && raw.status !== 'AVAILABLE' && raw.status !== 'UNAVAILABLE') {
     throw new Error('The scene response contains an item with an invalid status.');
   }
-  if (raw.props !== null && typeof raw.props !== 'object') {
+  if (raw.props !== undefined && raw.props !== null && (typeof raw.props !== 'object' || Array.isArray(raw.props))) {
     throw new Error('The scene response contains invalid item properties.');
   }
   if (raw.retiredAt !== undefined && raw.retiredAt !== null) {
@@ -89,15 +101,15 @@ export function normalizeItem(value: unknown): Item {
     shape: raw.shape as ItemShape | null,
     zoneId,
     retiredAt: null,
-    createdAt: stringField(raw.createdAt, 'item createdAt'),
-    updatedAt: stringField(raw.updatedAt, 'item updatedAt'),
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };
-  if (raw.status !== undefined) item.status = raw.status as ItemStatus;
+  if (raw.status !== undefined) item.status = raw.status as ItemStatus | null;
   return item;
 }
 
 export async function fetchLayout(): Promise<LayoutDocument> {
-  const value = await api<unknown>('/scene');
+  const value = await api<unknown>('/layout');
   const raw = objectValue(value, 'The scene response is invalid.');
   if (!Array.isArray(raw.items)) throw new Error('The scene response is missing its items.');
   return {

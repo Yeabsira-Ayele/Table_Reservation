@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 const links = [
   { href: "/", label: "Home" },
-  { href: "/#about", label: "About" },
+  { href: "/#restaurant", label: "Restaurant" },
+  { href: "/#hours", label: "Hours" },
   { href: "/#menu", label: "Menu" },
   { href: "/#chefs", label: "Chefs" },
-  { href: "/#reviews", label: "Reviews" },
+  { href: "/#testimonials", label: "Testimonials" },
   { href: "/#contact", label: "Contact" },
 ];
 
@@ -20,7 +22,7 @@ const sectionIds = links
 const bookClass =
   "inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90";
 
-export default function Navbar() {
+export default function Navbar({ restaurantName, logoUrl }: { restaurantName: string; logoUrl: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [activeHash, setActiveHash] = useState("");
@@ -72,8 +74,9 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="font-serif text-xl font-semibold">
-          TG
+        <Link href="/" className="flex min-h-11 items-center gap-2 font-serif text-lg font-semibold" aria-label={`${restaurantName} home`}>
+          {logoUrl && <Image src={logoUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-full object-cover" />}
+          <span className="max-w-[35vw] truncate">{restaurantName}</span>
         </Link>
 
         {/* Desktop */}

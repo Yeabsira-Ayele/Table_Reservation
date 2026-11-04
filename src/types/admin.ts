@@ -1,14 +1,46 @@
-// Response of GET /admin/dashboard.
 export interface DashboardResponse {
   message: string;
   data: {
     totalCustomers: number;
-    totalTables: number;
-    availableTables: number;
-    unavailableTables: number;
-    totalReservations: number;
+    totalItems: number;
+    availableItems: number;
+    unavailableItems: number;
+    totalBookings: number;
     totalAdmins: number;
-    todayReservations: number;
-    reservationsByStatus: Record<string, number>;
+    todayBookings: number;
+    bookingsByStatus: Record<ReservationStatus, number>;
   };
+}
+
+export type ReservationStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'seated'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show';
+
+export interface AdminBookingItem {
+  id: string;
+  itemId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  item: { id: string; name: string; chairCount: number | null };
+}
+
+export interface AdminBooking {
+  id: string;
+  mode: 'SOLO' | 'GROUP';
+  guestName: string;
+  guestPhone: string;
+  guestEmail: string | null;
+  partySize: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: ReservationStatus;
+  specialRequests: string | null;
+  confirmationCode?: string;
+  items: AdminBookingItem[];
 }

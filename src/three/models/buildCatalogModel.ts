@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BOOKABLE_CATEGORIES, type Item, type ItemTypeDef } from '@/types/table';
 import { seatPositions } from '@/lib/threeLib/seats';
-import { buildChair } from '../furniture';
+import { buildChair } from './buildChair';
 
 export type UnitState = 'available' | 'reserved' | 'occupied' | 'too_small' | 'unavailable';
 
@@ -10,6 +10,7 @@ export interface ModelBuildOptions {
   definition: ItemTypeDef;
   interactive?: boolean;
   state?: UnitState;
+  selected?: boolean;
 }
 
 export type ModelBuilder = (options: ModelBuildOptions) => THREE.Group;
@@ -281,44 +282,3 @@ export const buildCatalogItem: ModelBuilder = (options) => {
   }
   return buildDecor(options);
 };
-
-export function buildSeatingModel(
-  modelBuilder: string,
-  options: SeatingModelOptions,
-): THREE.Group {
-  const definition: ItemTypeDef = {
-    typeKey: modelBuilder,
-    label: modelBuilder,
-    category: 'SEATING',
-    defaultSize: { width: options.width, depth: options.depth, height: options.height },
-    minSize: { width: 0.1, depth: 0.1, height: 0.1 },
-    maxSize: { width: 20, depth: 10, height: 10 },
-    defaultChairs: options.chairCount,
-    modelBuilder,
-  };
-  const item: Item = {
-    id: modelBuilder,
-    typeKey: modelBuilder,
-    category: 'SEATING',
-    name: modelBuilder,
-    parentId: null,
-    posX: 0,
-    posZ: 0,
-    elevation: 0,
-    rotation: 0,
-    width: options.width,
-    depth: options.depth,
-    height: options.height,
-    variant: options.variant,
-    color: options.color,
-    props: null,
-    chairCount: options.chairCount,
-    shape: options.shape ?? 'rect',
-    status: 'AVAILABLE',
-    zoneId: null,
-    retiredAt: null,
-    createdAt: '',
-    updatedAt: '',
-  };
-  return buildCatalogItem({ item, definition });
-}

@@ -5,12 +5,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
-import { api , ApiError } from "@/lib/api";
+import { ApiError, api, humanizeApiError } from "@/lib/api";
 // Asks the backend who is signed in. No session (401) sends you to the login page.
 // This only protects the screen: the backend still guards the data.
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [status, setStatus] = useState<"checking" | "ok" | "offline">("checking");
+  const [status, setStatus] = useState<"checking" | "ok" | "offline" | "denied">("checking");
+  const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -20,15 +21,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 401) router.replace("/admin/login");
-        else setStatus("offline");
+        else {
+          setFailure(humanizeApiError(e));
+          setStatus(e instanceof ApiError && e.status === 403 ? "denied" : "offline");
+        }
       });
     return () => { live = false; };
   }, [router, attempt]);
 
   if (status === "ok") return <>{children}</>;
-  if (status === "offline") {
+  if (status === "offline" || status === "denied") {
     return (
-      <StateMessage title="Can't reach the server" description="Check that the backend is running, then try again.">
+      <StateMessage title={status === "denied" ? "Access restricted" : "Can't verify your session"} description={failure ?? "Check your connection, then try again."}>
         <Button onClick={() => { setStatus("checking"); setAttempt((a) => a + 1); }}>Try again</Button>
       </StateMessage>
     );

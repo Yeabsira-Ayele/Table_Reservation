@@ -29,11 +29,16 @@ export interface Item {
   props: unknown | null;
   chairCount: number | null;
   shape: string | null;
-  status?: ItemStatus;
+  status?: ItemStatus | null;
   zoneId: string | null;
   retiredAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminItem extends Item {
+  children: AdminItem[];
+  _count?: { bookingItems: number };
 }
 
 export interface Room {

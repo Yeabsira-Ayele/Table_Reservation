@@ -7,6 +7,7 @@ import { snapWallMountedItem } from '@/lib/threeLib/room';
 
 export interface UnifiedLayoutOptions {
   interactiveIds?: ReadonlySet<string>;
+  selectedIds?: ReadonlySet<string>;
   stateFor?: (item: Item) => UnitState;
 }
 
@@ -67,6 +68,7 @@ export function buildUnifiedLayout(
       definition,
       interactive: group.userData.interactive,
       state: options.stateFor?.(item),
+      selected: options.selectedIds?.has(item.id) ?? false,
     }));
     parent.add(group);
     for (const child of itemsByParent.get(item.id) ?? []) addItem(child, group);
@@ -82,6 +84,15 @@ export function findInteractiveItem(hit: THREE.Object3D): string | null {
     if (current.userData.interactive && typeof current.userData.itemId === 'string') {
       return current.userData.itemId;
     }
+    current = current.parent;
+  }
+  return null;
+}
+
+export function findLayoutItem(hit: THREE.Object3D): string | null {
+  let current: THREE.Object3D | null = hit;
+  while (current) {
+    if (typeof current.userData.itemId === 'string') return current.userData.itemId;
     current = current.parent;
   }
   return null;

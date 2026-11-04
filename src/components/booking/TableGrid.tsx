@@ -1,31 +1,56 @@
-import type { TableAvailability } from "@/types/legacy-table";
-import { overlaps, rangeLabel } from "@/lib/threeLib/time";
-import { TableCard, type TableState } from "./TableCard";
+"use client";
+
+import { overlaps, rangeLabel } from "@/lib/bookingTime";
+import type { AvailableUnit } from "@/lib/availabilityApi";
 import type { Range } from "./TimeRangePicker";
+import { TableCard } from "./TableCard";
 
-interface Props {
-  tables: TableAvailability[];
+export function TableGrid({
+  items,
+  range,
+  selectedIds,
+  onSelect,
+}: {
+  items: AvailableUnit[];
   range: Range;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
-}
+  selectedIds: string[];
+  onSelect: (id: string) => void;
+}) {
+  if (items.length === 0) {
+    return <p className="py-4 text-center text-muted-foreground">No bookable units are published yet.</p>;
+  }
+  const free = items.filter((item) => item.state === "available").length;
+  const tables = items.filter((item) => item.category === "SEATING");
+  const seatsByParent = new Map<string, AvailableUnit[]>();
+  for (const seat of items.filter((item) => item.category === "SEAT")) {
+    const key = seat.parentId ?? "unattached";
+    seatsByParent.set(key, [...(seatsByParent.get(key) ?? []), seat]);
+  }
+  const groups = [
+    ...(tables.length ? [{ title: "Tables and sofas", units: tables }] : []),
+    ...Array.from(seatsByParent, ([parentId, units]) => ({
+      title: units[0]?.parent?.name ?? units[0]?.parentName ?? "Bar / open-kitchen seats",
+      units,
+      parentId,
+    })),
+  ];
 
-// For a table that is taken, show the bookings that clash with the chosen time.
-function bookedDetail(ranges: { start: string; end: string }[], range: Range) {
-  const clashing = ranges.filter((b) => overlaps(range.from, range.to, b.start, b.end));
-  return (clashing.length ? clashing : ranges).map((b) => rangeLabel(b.start, b.end)).join(", ");
-}
-
-// The server decides which tables are free. This component only shows the result.
-export function TableGrid({ tables, range, selectedId, onSelect }: Props) {
-  const rows = tables.map((t) => {
-    const state: TableState = t.available ? "available" : t.state === "too_small" ? "too_small" : t.status !== "available" ? "offline" : "booked";
-    return { t, state };
-  });
-  const free = rows.filter((r) => r.state === "available").length;
-
-  if (tables.length === 0) {
-    return <p className="py-4 text-center text-muted-foreground">No tables are set up yet. Please check back soon.</p>;
+  function renderCard(item: AvailableUnit) {
+    const clashes = item.booked_ranges.filter((booking) => overlaps(range.from, range.to, booking.start, booking.end));
+    const detail = (clashes.length ? clashes : item.booked_ranges)
+      .map((booking) => rangeLabel(booking.start, booking.end)).join(", ");
+    return (
+      <TableCard
+        key={item.id}
+        name={item.name}
+        seats={item.chairCount ?? 1}
+        state={item.state}
+        detail={detail}
+        selected={selectedIds.includes(item.id)}
+        onSelect={() => onSelect(item.id)}
+        kind={item.category === "SEAT" ? "Seat" : "Table or sofa"}
+      />
+    );
   }
 
   return (
@@ -33,19 +58,16 @@ export function TableGrid({ tables, range, selectedId, onSelect }: Props) {
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
         <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-success" />Available</span>
         <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-danger" />Unavailable</span>
-        <span className="sm:ml-auto" aria-live="polite">{free} of {tables.length} free for {rangeLabel(range.from, range.to)}</span>
+        <span className="sm:ml-auto" aria-live="polite">{free} of {items.length} available</span>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {rows.map(({ t, state }) => (
-          <TableCard
-            key={t.table_id}
-            name={t.name}
-            seats={t.seating_capacity}
-            state={state}
-            detail={bookedDetail(t.booked_ranges, range)}
-            selected={selectedId === t.table_id}
-            onSelect={() => onSelect(t.table_id)}
-          />
+      <div className="space-y-5">
+        {groups.map((group) => (
+          <section key={"parentId" in group ? group.parentId : group.title} aria-label={group.title}>
+            <h4 className="mb-2 font-medium">{group.title}</h4>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {group.units.map(renderCard)}
+            </div>
+          </section>
         ))}
       </div>
     </div>

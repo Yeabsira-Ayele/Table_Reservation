@@ -1,80 +1,88 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { StateMessage } from "@/components/ui/state-message";
-import { fmtDate, rangeLabel } from "@/lib/threeLib/time";
-import type { Reservation } from "@/types/reservation";
+import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { humanizeApiError } from '@/lib/api';
+import { NEXT_BOOKING_STATUSES } from '@/lib/reservationStatus';
+import { updateBookingStatus } from '@/lib/reservationsApi';
+import type { AdminBooking, ReservationStatus } from '@/types/admin';
+import { apiDate, apiTime } from '@/lib/apiDateTime';
 
-export function ReservationsTable({ reservations }: { reservations: Reservation[] }) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const rows = reservations
-    .filter((r) => `${r.first_name} ${r.last_name} ${r.phone_number}`.toLowerCase().includes(q))
-    .sort((a, b) => (a.reservation_date + a.start_time).localeCompare(b.reservation_date + b.start_time));
+export type AdminReservation = AdminBooking;
 
+export function ReservationsTable({
+  reservations,
+  onChanged,
+}: {
+  reservations: AdminReservation[];
+  onChanged: () => void;
+}) {
+  const [updates, setUpdates] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function changeStatus(reservation: AdminReservation, status: ReservationStatus) {
+    setUpdates((current) => ({ ...current, [reservation.id]: '' }));
+    setBusyId(reservation.id);
+    try {
+      await updateBookingStatus(reservation.id, status);
+      onChanged();
+    } catch (cause) {
+      setUpdates((current) => ({
+        ...current,
+        [reservation.id]: humanizeApiError(cause),
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (reservations.length === 0) {
+    return <Card><p className="py-6 text-center text-muted-foreground">No reservations match these filters.</p></Card>;
+  }
   return (
-    <div className="space-y-4">
-      <Input
-        type="search"
-        aria-label="Search reservations"
-        placeholder="Search by name or phone"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className="sm:max-w-sm"
-      />
-
-      {rows.length === 0 ? (
-        <Card><StateMessage title="No matching reservations" description="Try a different name or phone number." /></Card>
-      ) : (
-        <>
-          {/* Wide screens: table */}
-          <Card className="hidden overflow-x-auto p-0 md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  {["Date", "Time", "Guest", "Phone", "Table", "Notes"].map((h) => (
-                    <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-b border-border last:border-0">
-                    <td className="whitespace-nowrap px-4 py-3">{fmtDate(r.reservation_date)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{rangeLabel(r.start_time, r.end_time)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-medium">{r.first_name} {r.last_name}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{r.phone_number}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{r.table_name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.special_requests || "—"}</td>
-                  </tr>
+    <ul className="space-y-3">
+      {reservations.map((reservation) => (
+        <li key={reservation.id}>
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-medium">{reservation.guestName}</p>
+                {reservation.guestPhone && <p className="text-sm text-muted-foreground">{reservation.guestPhone}</p>}
+                <p className="mt-1 text-sm">{apiDate(reservation.date)} · {apiTime(reservation.startTime)}–{apiTime(reservation.endTime)}</p>
+                <p className="text-sm text-muted-foreground">
+                  {reservation.mode} · {reservation.partySize} {reservation.partySize === 1 ? 'guest' : 'guests'}
+                  {reservation.guestEmail ? ` · ${reservation.guestEmail}` : ''}
+                </p>
+              </div>
+              <Badge>{reservation.status.replace('_', ' ')}</Badge>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase text-muted-foreground">Booked units</p>
+              <ul className="mt-1 flex flex-wrap gap-2">
+                {reservation.items.map(({ item }) => <li key={item.id} className="rounded-full bg-soft px-2 py-1 text-sm">{item.name}</li>)}
+              </ul>
+            </div>
+            {reservation.specialRequests && <p className="text-sm"><span className="font-medium">Special requests:</span> {reservation.specialRequests}</p>}
+            {reservation.confirmationCode && <p className="text-xs text-muted-foreground">Confirmation: {reservation.confirmationCode}</p>}
+            {NEXT_BOOKING_STATUSES[reservation.status].length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {NEXT_BOOKING_STATUSES[reservation.status].map((next) => (
+                  <Button
+                    key={next}
+                    size="sm"
+                    variant={next === 'cancelled' || next === 'no_show' ? 'outline' : undefined}
+                    disabled={busyId === reservation.id}
+                    onClick={() => void changeStatus(reservation, next)}
+                  >{next === 'no_show' ? 'Mark no-show' : next === 'completed' ? 'Complete' : next[0]!.toUpperCase() + next.slice(1)}</Button>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
+            {updates[reservation.id] && <p role="alert" className="rounded-lg bg-danger/10 p-2 text-sm text-danger">{updates[reservation.id]}</p>}
           </Card>
-
-          {/* Small screens: cards */}
-          <ul className="space-y-3 md:hidden">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Card className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium">{r.first_name} {r.last_name}</p>
-                      <p className="text-sm text-muted-foreground">{r.phone_number}</p>
-                    </div>
-                    <Badge>{r.table_name}</Badge>
-                  </div>
-                  <p className="mt-3 text-sm">{fmtDate(r.reservation_date)} · {rangeLabel(r.start_time, r.end_time)}</p>
-                  {r.special_requests && <p className="mt-1 text-sm text-muted-foreground">{r.special_requests}</p>}
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+        </li>
+      ))}
+    </ul>
   );
 }

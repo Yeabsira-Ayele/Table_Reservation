@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, humanizeApiError } from "@/lib/api";
 
 export function LoginForm() {
   const router = useRouter();
@@ -47,11 +47,9 @@ export function LoginForm() {
       setLockedUntil(start + (err.retryAfter ?? 600) * 1000); // server limit is 5 per 10 minutes
       setError("Too many sign-in attempts. Please wait before trying again.");
     } else {
-      setError(
-        err instanceof ApiError && err.status === 401
-          ? "Wrong email or password"
-          : err instanceof Error ? err.message : "Could not sign in. Try again.",
-      );
+      setError(err instanceof ApiError && err.status === 401
+        ? "Wrong email or password"
+        : humanizeApiError(err));
     }
   } finally {
     setBusy(false);

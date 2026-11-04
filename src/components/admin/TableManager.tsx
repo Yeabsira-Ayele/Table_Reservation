@@ -1,74 +1,100 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
-import type { ServerDraft } from "@/types/layout";
-import type { Table } from "@/types/legacy-table";
-import { LayoutEditor } from "./LayoutEditor";
+import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { humanizeApiError } from '@/lib/api';
+import { setItemAvailability } from '@/lib/itemsApi';
+import type { AdminItem, ItemStatus } from '@/types/table';
 
-type Props = {
-  initialTables: Table[];
-  version: string; // version of the published layout
-  serverDraft: ServerDraft | null;
-  onPublished: (message: string) => void;
-  onReload: () => void;
-};
+function isBookable(item: AdminItem) {
+  return item.category === 'SEATING' || item.category === 'SEAT';
+}
 
-export function TableManager({ initialTables, version, serverDraft, onPublished, onReload }: Props) {
-  const [tables, setTables] = useState(initialTables);
-  const [error, setError] = useState("");
+export function TableManager({ items, onItemChanged }: {
+  items: AdminItem[];
+  onItemChanged: (item: AdminItem) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Availability is a live switch (it takes effect straight away). It is NOT part of the layout draft.
-  async function toggle(t: Table) {
-    setError("");
+  async function toggle(item: AdminItem) {
+    const status: ItemStatus = item.status === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
+    setError(null);
+    setNotice(null);
+    setBusyId(item.id);
     try {
-      const updated = await api<Table>(`/admin/tables/${t.table_id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: t.status === "available" ? "unavailable" : "available" }),
-      });
-      setTables((list) => list.map((x) => (x.table_id === t.table_id ? { ...x, ...updated } : x)));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not update the table.");
+      const updated = await setItemAvailability(item.id, status);
+      onItemChanged({ ...item, ...updated });
+      setNotice(`${item.name} is now ${status === 'AVAILABLE' ? 'available' : 'unavailable'}.`);
+    } catch (cause) {
+      setError(humanizeApiError(cause));
+    } finally {
+      setBusyId(null);
     }
   }
 
+  const displayed = items
+    .filter((item) => !item.parentId)
+    .flatMap((parent) => [
+      ...(isBookable(parent) || parent.children.some(isBookable)
+        ? [{ item: parent, blockedBy: null as string | null }]
+        : []),
+      ...parent.children.filter(isBookable).map((child) => ({
+        item: child,
+        blockedBy: parent.status === 'UNAVAILABLE' ? parent.name : null,
+      })),
+    ]);
+
   return (
-    <div className="space-y-4">
-      {error && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{error}</p>}
-
-      <Card>
-        <CardTitle>Floor plan</CardTitle>
-        <LayoutEditor published={tables} version={version} serverDraft={serverDraft} onPublished={onPublished} onReload={onReload} />
-      </Card>
-
-      <Card>
-        <CardTitle>Availability</CardTitle>
-        <p className="mb-2 text-sm text-muted-foreground">Switching a table off stops new bookings straight away. It doesn't change the floor plan.</p>
-        {tables.length === 0 ? (
-          <p className="py-6 text-center text-muted-foreground">No tables yet.</p>
-        ) : (
-          <ul>
-            {tables.map((t) => {
-              const on = t.status === "available";
-              return (
-                <li key={t.table_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-0">
-                  <div>
-                    <p className="font-medium">{t.name}</p>
-                    <p className="text-sm text-muted-foreground">Seats {t.seating_capacity}{t.zone ? ` · ${t.zone.name}` : ""}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={on ? "success" : "danger"}>{on ? "Available" : "Unavailable"}</Badge>
-                    <Button variant="outline" size="sm" onClick={() => toggle(t)}>{on ? "Mark unavailable" : "Mark available"}</Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-    </div>
+    <Card>
+      <h2 className="mb-2 font-medium">Bookable items and availability</h2>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Availability changes immediately and is independent of the layout draft.
+      </p>
+      {error && <p role="alert" className="mb-3 rounded-lg bg-danger/10 p-2 text-sm text-danger">{error}</p>}
+      {notice && <p role="status" className="mb-3 rounded-lg bg-success/10 p-2 text-sm">{notice}</p>}
+      {displayed.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">No bookable items have been published.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {displayed.map(({ item, blockedBy }) => {
+            const bookable = isBookable(item);
+            const available = item.status === 'AVAILABLE';
+            return (
+              <li key={item.id} className={`flex flex-wrap items-center justify-between gap-3 py-3 ${item.parentId ? 'pl-6' : ''}`}>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{item.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {item.parentId ? 'Generated seat' : `${item.typeKey} · ${item.category.replaceAll('_', ' ')}`}
+                    {blockedBy ? ` · blocked by ${blockedBy}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {bookable ? (
+                    <>
+                      <Badge tone={blockedBy || !available ? 'danger' : 'success'}>
+                        {blockedBy ? 'Blocked' : available ? 'Available' : 'Unavailable'}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === item.id}
+                        aria-pressed={available}
+                        onClick={() => void toggle(item)}
+                      >
+                        Set {available ? 'unavailable' : 'available'}
+                      </Button>
+                    </>
+                  ) : <Badge>{item.name}</Badge>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }

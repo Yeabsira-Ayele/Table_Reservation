@@ -3,8 +3,8 @@ import "./globals.css";
 import { CatalogProvider } from "@/providers/CatalogProvider";
 
 export const metadata: Metadata = {
-  title: { default: "Saffron Table", template: "%s · Saffron Table" },
-  description: "Reserve a table at Saffron Table.",
+  title: { default: "Restaurant reservations", template: "%s · Restaurant reservations" },
+  description: "Restaurant details and reservations.",
 };
 
 export const viewport: Viewport = {

@@ -7,7 +7,7 @@ import { useUnitInteraction, type UnitStates } from '@/hooks/useUnitInteraction'
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
 import type { Catalog, LayoutDocument } from '@/types/table';
-import { buildUnifiedLayout, findInteractiveItem } from '@/three/UnifiedLayout';
+import { buildUnifiedLayout, findInteractiveItem, findLayoutItem } from '@/three/UnifiedLayout';
 
 interface UnifiedLayoutRendererProps {
   layout: LayoutDocument;
@@ -15,7 +15,11 @@ interface UnifiedLayoutRendererProps {
   className?: string;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
+  selectedUnitIds?: string[];
+  emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
+  onItemClick?: (itemId: string) => void;
+  onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
 }
 
 export function UnifiedLayoutRenderer({
@@ -24,7 +28,11 @@ export function UnifiedLayoutRenderer({
   className,
   interactiveUnits = false,
   unitStates,
+  selectedUnitIds = [],
+  emptyStateText = 'No published floor plan.',
   onUnitClick,
+  onItemClick,
+  onItemPositionChange,
 }: UnifiedLayoutRendererProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const interactions = useUnitInteraction(layout.items, unitStates);
@@ -62,6 +70,7 @@ export function UnifiedLayoutRenderer({
     const renderableLayout = { ...layout, room };
     const layoutGroup = buildUnifiedLayout(renderableLayout, catalog, {
       interactiveIds: interactiveUnits ? interactions.interactiveIds : undefined,
+      selectedIds: new Set(selectedUnitIds),
       stateFor: interactions.stateFor,
     });
     scene.add(layoutGroup);
@@ -79,19 +88,80 @@ export function UnifiedLayoutRenderer({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const onClick = (event: MouseEvent) => {
-      if (!interactiveUnits || !onUnitClick) return;
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const floorPoint = new THREE.Vector3();
+    let drag: { id: string; group: THREE.Object3D; offsetX: number; offsetZ: number; startX: number; startZ: number } | null = null;
+    const setPointer = (event: MouseEvent | PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       pointer.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         -((event.clientY - rect.top) / rect.height) * 2 + 1,
       );
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObject(layoutGroup, true)[0]?.object;
-      const itemId = hit ? findInteractiveItem(hit) : null;
-      if (itemId) onUnitClick(itemId);
     };
+    const onClick = (event: MouseEvent) => {
+      if ((!interactiveUnits || !onUnitClick) && !onItemClick) return;
+      setPointer(event);
+      const hit = raycaster.intersectObject(layoutGroup, true)[0]?.object;
+      if (!hit) return;
+      const itemId = onItemClick ? findLayoutItem(hit) : findInteractiveItem(hit);
+      if (!itemId) return;
+      onItemClick?.(itemId);
+      if (interactiveUnits) onUnitClick?.(itemId);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!onItemPositionChange || event.button !== 0) return;
+      setPointer(event);
+      const hit = raycaster.intersectObject(layoutGroup, true)[0]?.object;
+      if (!hit) return;
+      const id = findLayoutItem(hit);
+      const item = layout.items.find((candidate) => candidate.id === id);
+      if (!id || !item || item.parentId) return;
+      let group: THREE.Object3D | null = hit;
+      while (group && group.userData.itemId !== id) group = group.parent;
+      const point = raycaster.ray.intersectPlane(floorPlane, floorPoint);
+      if (!group || !point) return;
+      drag = {
+        id,
+        group,
+        offsetX: group.position.x - point.x,
+        offsetZ: group.position.z - point.z,
+        startX: group.position.x,
+        startZ: group.position.z,
+      };
+      controls.enabled = false;
+      canvas.setPointerCapture(event.pointerId);
+      onItemClick?.(id);
+      event.preventDefault();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag) return;
+      setPointer(event);
+      const point = raycaster.ray.intersectPlane(floorPlane, floorPoint);
+      if (!point) return;
+      drag.group.position.x = point.x + drag.offsetX;
+      drag.group.position.z = point.z + drag.offsetZ;
+    };
+    const finishDrag = (event: PointerEvent, commit: boolean) => {
+      if (!drag) return;
+      const finished = drag;
+      drag = null;
+      controls.enabled = true;
+      if (!commit) {
+        finished.group.position.set(finished.startX, finished.group.position.y, finished.startZ);
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        return;
+      }
+      onItemPositionChange?.(finished.id, Math.round(finished.group.position.x), Math.round(finished.group.position.z));
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    };
+    const onPointerUp = (event: PointerEvent) => finishDrag(event, true);
+    const onPointerCancel = (event: PointerEvent) => finishDrag(event, false);
     canvas.addEventListener('click', onClick);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
 
     let frame = 0;
     const render = () => {
@@ -105,6 +175,11 @@ export function UnifiedLayoutRenderer({
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
+      controls.enabled = true;
       controls.dispose();
       scene.remove(layoutGroup);
       layoutGroup.traverse((object) => {
@@ -116,13 +191,13 @@ export function UnifiedLayoutRenderer({
       });
       renderer.dispose();
     };
-  }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onUnitClick]);
+  }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onItemClick, onItemPositionChange, onUnitClick, selectedUnitIds]);
 
   return (
     <div className={`relative h-full w-full ${className ?? ''}`}>
       {layout.room
         ? <canvas ref={canvasRef} className="block h-full w-full" aria-label="Interactive 3D restaurant layout" />
-        : <div className="grid h-full place-items-center" role="status">No published floor plan.</div>}
+        : <div className="grid h-full place-items-center" role="status">{emptyStateText}</div>}
     </div>
   );
 }
@@ -131,7 +206,11 @@ interface UnifiedLayoutViewerProps {
   className?: string;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
+  selectedUnitIds?: string[];
+  emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
+  onItemClick?: (itemId: string) => void;
+  onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
 }
 
 export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
@@ -148,6 +227,8 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           catalog={catalog}
           interactiveUnits={props.interactiveUnits}
           unitStates={props.unitStates}
+          selectedUnitIds={props.selectedUnitIds}
+          emptyStateText={props.emptyStateText}
           onUnitClick={props.onUnitClick}
         />
       )}

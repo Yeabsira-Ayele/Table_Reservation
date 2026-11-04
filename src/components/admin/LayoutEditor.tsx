@@ -1,588 +1,642 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
-import { api, ApiError } from "@/lib/api";
-import { findFreeSpot, placementProblem } from "@/lib/floorplan";
-import {
-  type Draft, type DraftTable, fromPublished, restoreDraft, signature, snap, summarize, toPayload,
-} from "@/lib/layoutDraft";
-import { defaultFootprint } from "@/lib/threeLib/layout";
-import type { TableDef } from "@/lib/types";
-import type { BlockingBooking, LayoutProblem, PublishResponse, SaveDraftResponse, ServerDraft } from "@/types/layout";
-import type { Table } from "@/types/legacy-table";
-import { C, PLAN_VIEWBOX, PlanBackdrop, PlanLegend, PlanTable } from "./FloorPlan";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { UnifiedLayoutRenderer } from '@/components/UnifiedLayoutViewer';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { humanizeApiError } from '@/lib/api';
+import { setItemAvailability } from '@/lib/itemsApi';
+import { readableLayoutProblem } from '@/lib/layoutMessages';
+import { descendantsOf } from '@/lib/roomEditor';
+import { worldPosition } from '@/lib/threeLib/room';
+import { useCatalog } from '@/providers/CatalogProvider';
+import { useRoomEditorContext, type RoomEditorState } from '@/providers/RoomEditorProvider';
+import { FLOOR_FINISHES } from '@/three/floors/finishes';
+import type { LayoutProblem } from '@/types/layout';
+import { BOOKABLE_CATEGORIES, type Item, type ItemStatus, type ItemTypeDef } from '@/types/table';
 
-type PaletteType = { id: string; label: string; seats: number; shape: "rect" | "round"; category: string };
+type Props = {
+  view?: 'plan' | '3d';
+  onAvailabilityChanged?: (item: Item) => void;
+};
 
-const PALETTE: PaletteType[] = [
-  { id: "for_2", label: "Table for 2", seats: 2, shape: "rect", category: "for_2" },
-  { id: "for_4", label: "Table for 4", seats: 4, shape: "rect", category: "for_4" },
-  { id: "group_rect", label: "Group table (6)", seats: 6, shape: "rect", category: "group" },
-  { id: "group_round", label: "Round table (6)", seats: 6, shape: "round", category: "group" },
-];
+const fieldClass = 'w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm';
+const isBookable = (item: Item) => BOOKABLE_CATEGORIES.includes(item.category as (typeof BOOKABLE_CATEGORIES)[number]);
 
-const MAX_UNDO = 50;
-const LIMITS = { x0: -10.9, x1: 6.9, z0: -9.9, z1: 10.1 }; // can't drag a table off the plan
-
-type Drag = { key: string; dx: number; dz: number; before: Draft; moved: boolean };
-
-type Failure = { message: string; status: number; problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] };
-type Busy = "draft" | "publish" | "discard" | null;
-
-const DRAFT_URL = "/admin/layout/draft";
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-function Swatch({ type }: { type: PaletteType }) {
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step = 0.1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
   return (
-    <svg viewBox="-1.2 -1.2 2.4 2.4" className="size-9 shrink-0" aria-hidden>
-      {type.shape === "round" ? (
-        <circle r="0.7" fill="#2ecc71" stroke="#1f3d2b" strokeWidth="0.1" />
-      ) : (
-        <rect x={type.seats <= 2 ? -0.45 : type.seats <= 4 ? -0.75 : -1.1} y="-0.45" width={type.seats <= 2 ? 0.9 : type.seats <= 4 ? 1.5 : 2.2} height="0.9" rx="0.1" fill="#2ecc71" stroke="#1f3d2b" strokeWidth="0.1" />
-      )}
-    </svg>
+    <label className="block text-sm">
+      <span className="mb-1 block text-muted-foreground">{label}</span>
+      <input
+        className={fieldClass}
+        type="number"
+        step={step}
+        value={value}
+        min={min}
+        max={max}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (Number.isFinite(next)) onChange(next);
+        }}
+      />
+    </label>
   );
 }
 
-type Props = {
-  published: Table[];
-  version: string; // version of the published layout these tables belong to
-  serverDraft: ServerDraft | null; // this admin's saved draft, if any
-  onPublished: (message: string) => void; // the live layout changed: the parent reloads everything
-  onReload: () => void; // reload the page data (used after a version conflict)
-};
-
-export function LayoutEditor({ published, version, serverDraft, onPublished, onReload }: Props) {
-  const base = useMemo(() => fromPublished(published), [published]);
-  const baseSig = useMemo(() => signature(base), [base]);
-
-  // Work out the starting point once: the saved draft if it still fits the published layout, else the published layout.
-  const [init] = useState(() => {
-    if (!serverDraft) return { draft: base, restored: false, stale: false };
-    const restored = serverDraft.base_version === version ? restoreDraft(serverDraft.data, published) : null;
-    return restored ? { draft: restored, restored: true, stale: false } : { draft: base, restored: false, stale: true };
-  });
-
-  const [draft, setDraft] = useState<Draft>(init.draft);
-  const [undo, setUndo] = useState<Draft[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(
-    init.restored
-      ? { text: "Your saved draft was restored.", warn: false }
-      : init.stale
-        ? { text: "Your saved draft was discarded because the published layout has changed since.", warn: true }
-        : null,
-  );
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [confirmPublish, setConfirmPublish] = useState(false);
-
-  // What the server holds for this admin, and when it was saved.
-  const [hasServerDraft, setHasServerDraft] = useState(init.restored);
-  const [savedSig, setSavedSig] = useState(() => (init.restored ? signature(init.draft) : baseSig));
-  const [savedAt, setSavedAt] = useState<string | null>(init.restored ? serverDraft?.updated_at ?? null : null);
-
-  const [busy, setBusy] = useState<Busy>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
-
-  const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<Drag | null>(null);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
-
-  // A draft that no longer fits is useless: remove it from the server too (best effort).
-  useEffect(() => {
-    if (init.stale) api(DRAFT_URL, { method: "DELETE" }).catch(() => {});
-  }, [init.stale]);
-
-  const sig = useMemo(() => signature(draft), [draft]);
-  const dirty = sig !== baseSig; // differs from what customers see
-  const unsaved = sig !== savedSig; // differs from what is saved on the server
-
-  // Warn before leaving the page with edits that are not saved anywhere.
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
-
-  const available = useMemo(() => new Map(published.map((t) => [t.table_id, t.status === "available"])), [published]);
-  const zone = useMemo(() => new Map(published.map((t) => [t.table_id, t.zone?.name])), [published]);
-
-  const defs = useMemo(() => draft.tables.map((t) => t.def), [draft]);
-  const problems = useMemo(() => new Map(draft.tables.map((t) => [t.key, placementProblem(t.def, defs)])), [draft, defs]);
-  const invalidCount = [...problems.values()].filter(Boolean).length;
-  // Tables the server pointed at in its last refusal.
-  const serverIssues = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const p of failure?.problems ?? []) {
-      if (typeof p !== 'string' && p.itemId) m.set(p.itemId, p.issue);
-    }
-    return m;
-  }, [failure]);
-  const issueOf = (key: string) => problems.get(key) ?? serverIssues.get(key) ?? null;
-  const changes = useMemo(() => summarize(base, draft), [base, draft]);
-
-  const sel = draft.tables.find((t) => t.key === selected) ?? null;
-  const removedTables = base.tables.filter((t) => t.table_id !== null && draft.removed.includes(t.table_id));
-
-  // ---------- edits ----------
-
-  const commit = (next: Draft, prev: Draft = draftRef.current) => {
-    setUndo((u) => [...u.slice(-(MAX_UNDO - 1)), prev]);
-    setDraft(next);
-    setFailure(null);
-  };
-  const withDef = (key: string, patch: Partial<TableDef>): Draft => ({
-    ...draftRef.current,
-    tables: draftRef.current.tables.map((t) => (t.key === key ? { ...t, def: { ...t.def, ...patch } as TableDef } : t)),
-  });
-  const othersOf = (key: string) => draftRef.current.tables.filter((t) => t.key !== key).map((t) => t.def);
-
-  /** Try a change to one table; keep it only if the new spot is valid. */
-  function tryChange(key: string, patch: Partial<TableDef>, what: string) {
-    const t = draftRef.current.tables.find((x) => x.key === key);
-    if (!t) return;
-    const candidate = { ...t.def, ...patch } as TableDef;
-    const problem = placementProblem(candidate, othersOf(key));
-    if (problem) {
-      setNote({ text: `Can't ${what}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`, warn: true });
-      return;
-    }
-    setNote(null);
-    commit(withDef(key, patch));
-  }
-
-  const rotate = (key: string, delta: number) => {
-    const t = draftRef.current.tables.find((x) => x.key === key);
-    if (t) tryChange(key, { rot: (((t.def.rot ?? 0) + delta) % 360 + 360) % 360 }, "turn it there");
-  };
-  const nudge = (key: string, dx: number, dz: number) => {
-    const t = draftRef.current.tables.find((x) => x.key === key);
-    if (t) tryChange(key, { x: snap(t.def.x + dx), z: snap(t.def.z + dz) }, "move it there");
-  };
-
-  function remove(key: string) {
-    const t = draftRef.current.tables.find((x) => x.key === key);
-    if (!t) return;
-    commit({
-      tables: draftRef.current.tables.filter((x) => x.key !== key),
-      removed: t.table_id === null ? draftRef.current.removed : [...draftRef.current.removed, t.table_id],
-    });
-    setSelected(null);
-    setNote(null);
-  }
-
-  function putBack(tableId: number) {
-    const original = base.tables.find((t) => t.table_id === tableId);
-    if (!original) return;
-    commit({ tables: [...draftRef.current.tables, original], removed: draftRef.current.removed.filter((id) => id !== tableId) });
-    setSelected(original.key);
-  }
-
-  function addTable(type: PaletteType, at?: { x: number; z: number }) {
-    const d = draftRef.current;
-    const index = d.tables.reduce((m, t) => (t.table_id === null ? Math.max(m, Number(t.key.slice(1))) : m), 0) + 1;
-    const number = [...d.tables.map((t) => t.name), ...removedTables.map((t) => t.name)].reduce((m, n) => {
-      const hit = /^table\s*(\d+)$/i.exec(n.trim());
-      return hit ? Math.max(m, Number(hit[1])) : m;
-    }, 0) + 1;
-    const draftDef: TableDef = { id: -index, type: type.label, cap: type.seats, x: 0, z: 0, loc: "", rot: 0, ...defaultFootprint(type.seats, type.shape) };
-    const spot = at ?? findFreeSpot(draftDef, d.tables.map((t) => t.def));
-    if (!spot) {
-      setNote({ text: "There is no free space left on the plan for this table.", warn: true });
-      return;
-    }
-    const def = { ...draftDef, x: spot.x, z: spot.z } as TableDef;
-    const problem = placementProblem(def, d.tables.map((t) => t.def));
-    if (problem) {
-      setNote({ text: `Can't put a table there: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`, warn: true });
-      return;
-    }
-    const made: DraftTable = { key: `n${index}`, table_id: null, name: `Table ${number}`, category: type.category, def };
-    commit({ ...d, tables: [...d.tables, made] });
-    setSelected(made.key);
-    setNote(null);
-  }
-
-  function undoLast() {
-    const prev = undo[undo.length - 1];
-    if (!prev) return;
-    setUndo((u) => u.slice(0, -1));
-    setDraft(prev);
-    setSelected(null);
-    setNote(null);
-    setFailure(null);
-  }
-
-  function fail(e: unknown) {
-    if (e instanceof ApiError) {
-      const body = e.body as { problems?: LayoutProblem[]; blockingBookings?: BlockingBooking[] } | null;
-      setFailure({ message: e.message, status: e.status, problems: body?.problems, blockingBookings: body?.blockingBookings });
-    } else {
-      setFailure({ message: "Something went wrong. Nothing was changed.", status: 0 });
-    }
-  }
-
-  /** Save draft: stores the plan on the server for this admin only. Customers are not affected. */
-  async function saveDraft() {
-    if (busy) return;
-    setBusy("draft");
-    setFailure(null);
-    const current = draftRef.current;
-    try {
-      if (signature(current) === baseSig) {
-        // Back to the published layout: there is nothing worth keeping.
-        await api(DRAFT_URL, { method: "DELETE" });
-        setHasServerDraft(false);
-        setSavedAt(null);
-        setSavedSig(baseSig);
-        setNote({ text: "The plan matches the published layout, so the saved draft was removed.", warn: false });
-      } else {
-        const res = await api<SaveDraftResponse>(DRAFT_URL, {
-          method: "PUT",
-          body: JSON.stringify(toPayload(current, version)),
-        });
-        setHasServerDraft(true);
-        setSavedAt(res.updated_at);
-        setSavedSig(signature(current));
-        setNote({ text: "Draft saved. Only you can see it. Customers still see the published layout.", warn: false });
-      }
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  /** Save layout: publishes the plan. The only action that changes what customers see. */
-  async function publish() {
-    if (busy) return;
-    setConfirmPublish(false);
-    setBusy("publish");
-    setFailure(null);
-    setNote(null);
-    try {
-      const res = await api<PublishResponse>("/admin/layout/publish", {
-        method: "POST",
-        body: JSON.stringify(toPayload(draftRef.current, version)),
-      });
-      // The draft is live now. Remove it (if this fails the draft just shows as out of date next time).
-      if (hasServerDraft) await api(DRAFT_URL, { method: "DELETE" }).catch(() => {});
-      const s = res.summary;
-      const parts = s
-        ? [
-            s.added.length && `${s.added.length} added`,
-            s.moved.length && `${s.moved.length} moved`,
-            s.retired.length + s.deleted.length && `${s.retired.length + s.deleted.length} removed`,
-          ].filter(Boolean)
-        : [];
-      onPublished(
-        res.changed
-          ? `Layout saved${parts.length ? `: ${parts.join(" · ")}` : ""}. Customers see it now.`
-          : "Nothing changed: the plan already matched the published layout.",
-      );
-      if (!res.changed) setBusy(null); // the version is the same, so the parent keeps this editor
-    } catch (e) {
-      fail(e);
-      setBusy(null);
-    }
-    // On success the parent reloads and replaces this editor, so there is nothing more to reset here.
-  }
-
-  async function discard() {
-    setConfirmDiscard(false);
-    setBusy("discard");
-    setFailure(null);
-    try {
-      if (hasServerDraft) await api(DRAFT_URL, { method: "DELETE" });
-      setDraft(base);
-      setUndo([]);
-      setSelected(null);
-      setHasServerDraft(false);
-      setSavedAt(null);
-      setSavedSig(baseSig);
-      setNote({ text: "Draft discarded. The plan shows the published layout again.", warn: false });
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  // ---------- pointer: drag to move ----------
-
-  const toPlan = (clientX: number, clientY: number) => {
-    const svg = svgRef.current;
-    const m = svg?.getScreenCTM();
-    if (!svg || !m) return null;
-    const p = svg.createSVGPoint();
-    p.x = clientX;
-    p.y = clientY;
-    const r = p.matrixTransform(m.inverse());
-    return { x: r.x, z: r.y };
-  };
-
-  function onTablePointerDown(e: React.PointerEvent<SVGGElement>, t: DraftTable) {
-    e.stopPropagation();
-    if (e.button !== 0) return;
-    const pt = toPlan(e.clientX, e.clientY);
-    if (!pt) return;
-    setSelected(t.key);
-    setNote(null);
-    drag.current = { key: t.key, dx: pt.x - t.def.x, dz: pt.z - t.def.z, before: draftRef.current, moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-
-  function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
-    const d = drag.current;
-    if (!d) return;
-    const pt = toPlan(e.clientX, e.clientY);
-    if (!pt) return;
-    const x = Math.min(LIMITS.x1, Math.max(LIMITS.x0, snap(pt.x - d.dx)));
-    const z = Math.min(LIMITS.z1, Math.max(LIMITS.z0, snap(pt.z - d.dz)));
-    const cur = draftRef.current.tables.find((t) => t.key === d.key);
-    if (!cur || (cur.def.x === x && cur.def.z === z)) return;
-    d.moved = true;
-    setDraft(withDef(d.key, { x, z })); // follows the pointer, red while the spot is not allowed
-  }
-
-  function onPointerUp() {
-    const d = drag.current;
-    drag.current = null;
-    if (!d || !d.moved) return;
-    const cur = draftRef.current.tables.find((t) => t.key === d.key);
-    const problem = cur ? placementProblem(cur.def, othersOf(d.key)) : null;
-    if (problem) {
-      setDraft(d.before); // snap back to where it was
-      setNote({ text: `Put back where it was: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`, warn: true });
-    } else {
-      setUndo((u) => [...u.slice(-(MAX_UNDO - 1)), d.before]);
-    }
-  }
-
-  // ---------- keyboard ----------
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const tag = (e.target as HTMLElement).tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    const k = e.key;
-    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") {
-      e.preventDefault();
-      undoLast();
-      return;
-    }
-    if (k === "Escape") return setSelected(null);
-    if (!sel) return;
-    const step = e.shiftKey ? 1 : 0.25;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (moves[k]) {
-      e.preventDefault();
-      nudge(sel.key, ...moves[k]);
-    } else if (k.toLowerCase() === "r") {
-      e.preventDefault();
-      rotate(sel.key, e.shiftKey ? -90 : 90);
-    } else if (k === "Delete" || k === "Backspace") {
-      e.preventDefault();
-      remove(sel.key);
-    }
-  }
-
-  // ---------- drop from the palette ----------
-
-  function onDrop(e: React.DragEvent<SVGSVGElement>) {
-    e.preventDefault();
-    const type = PALETTE.find((p) => p.id === e.dataTransfer.getData("text/plain"));
-    const pt = toPlan(e.clientX, e.clientY);
-    if (type && pt) addTable(type, { x: snap(pt.x), z: snap(pt.z) });
-  }
-
-  const sentence = [
-    changes.added && `${changes.added} added`,
-    changes.moved && `${changes.moved} moved`,
-    changes.removed && `${changes.removed} removed`,
-  ].filter(Boolean).join(" · ");
-
+function OutlinerNode({
+  item,
+  childrenByParent,
+  selectedId,
+  statusOf,
+  problemsByItem,
+  allItems,
+  onSelect,
+}: {
+  item: Item;
+  childrenByParent: ReadonlyMap<string, Item[]>;
+  selectedId: string | null;
+  statusOf: (item: Item) => ItemStatus;
+  problemsByItem: ReadonlyMap<string, LayoutProblem[]>;
+  allItems: readonly Item[];
+  onSelect: (id: string) => void;
+}) {
+  const children = childrenByParent.get(item.id) ?? [];
   return (
-    <div className="space-y-3" onKeyDown={onKeyDown}>
-      <div aria-live="polite" className="space-y-2">
-        <p className={`rounded-xl px-4 py-2 text-sm ${dirty ? "bg-accent/15 text-foreground" : "bg-soft text-muted-foreground"}`}>
-          {dirty
-            ? `Draft${sentence ? `: ${sentence}` : ""}. ${
-                unsaved
-                  ? "Not saved yet."
-                  : `Saved${savedAt ? ` at ${timeOf(savedAt)}` : ""}.`
-              } Only you can see this. Customers still see the published layout.`
-            : unsaved
-              ? "The plan matches the published layout, but an older draft is still saved. Press Save draft to clear it."
-              : "No changes. This is the layout customers see."}
-        </p>
-        {failure && (
-          <div role="alert" className="space-y-2 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">
-            <p className="font-medium">{failure.message}</p>
-            {failure.problems && failure.problems.length > 0 && (
-              <ul className="list-disc pl-5">
-                {failure.problems.map((p, i) => (
-                <li key={`${typeof p === 'string' ? p : p.itemId}-${i}`}>
-                  {typeof p === 'string'
-                    ? p
-                    : <><span className="font-medium">{p.itemName}:</span> {p.issue}</>}
-                </li>
-              ))}
-              </ul>
-            )}
-            {failure.blockingBookings && failure.blockingBookings.length > 0 && (
-              <ul className="list-disc pl-5">
-              {failure.blockingBookings.map((b, i) => (
-                <li key={`${b.itemId}-${b.bookingId}-${i}`}>
-                  {b.itemName}: {b.guestName}, {b.date} {b.startTime}–{b.endTime}
-                </li>
-              ))}
-              </ul>
-            )}
-            {failure.status === 409 && !failure.blockingBookings && (
-              <Button variant="outline" size="sm" onClick={onReload}>Reload the layout</Button>
-            )}
-          </div>
-        )}
-        {note && <p role="status" className={`rounded-xl px-4 py-2 text-sm ${note.warn ? "bg-danger/15 text-danger" : "bg-soft text-muted-foreground"}`}>{note.text}</p>}
-      </div>
+    <li>
+      <button
+        type="button"
+        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${selectedId === item.id ? 'bg-accent/15 text-foreground' : 'hover:bg-soft'}`}
+        aria-current={selectedId === item.id ? 'true' : undefined}
+        onClick={() => onSelect(item.id)}
+      >
+        <span className="min-w-0 flex-1 truncate">{item.name || '(unnamed item)'}</span>
+        {isBookable(item) && <span className="rounded-full bg-soft px-1.5 py-0.5 text-[10px]">Bookable</span>}
+        {isBookable(item) && statusOf(item) === 'UNAVAILABLE' &&
+          <span className="rounded-full bg-danger/15 px-1.5 py-0.5 text-[10px] text-danger">Unavailable</span>}
+      </button>
+      {problemsByItem.get(item.id)?.map((problem) => (
+        <p key={problem.issue} className="ml-2 truncate text-xs text-danger" title={readableLayoutProblem(problem, allItems)}>{readableLayoutProblem(problem, allItems)}</p>
+      ))}
+      {children.length > 0 && (
+        <ul className="ml-4 border-l border-border pl-2">
+          {children.map((child) => (
+            <OutlinerNode
+              key={child.id}
+              item={child}
+              childrenByParent={childrenByParent}
+              selectedId={selectedId}
+              statusOf={statusOf}
+              problemsByItem={problemsByItem}
+              allItems={allItems}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_17rem]">
-        <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={undoLast} disabled={undo.length === 0 || !!busy}>Undo</Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirmDiscard(true)} disabled={(!dirty && !hasServerDraft) || !!busy}>Discard draft</Button>
-            <span className="grow" />
-            <Button variant="outline" size="sm" onClick={saveDraft} disabled={!unsaved || !!busy} title="Keep this plan for later. Customers are not affected.">
-              {busy === "draft" ? "Saving…" : "Save draft"}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setConfirmPublish(true)}
-              disabled={!dirty || invalidCount > 0 || !!busy}
-              title={invalidCount > 0 ? "Fix the red tables first" : "Publish this plan: customers see it straight away"}
-            >
-              {busy === "publish" ? "Saving…" : "Save layout"}
-            </Button>
+function Inspector({
+  item,
+  definition,
+  allItems,
+  status,
+  problems,
+  busy,
+  availabilityEnabled,
+  onPatch,
+  onAvailability,
+  onDelete,
+}: {
+  item: Item | null;
+  definition: ItemTypeDef | undefined;
+  allItems: readonly Item[];
+  status: ItemStatus;
+  problems: LayoutProblem[];
+  busy: boolean;
+  availabilityEnabled: boolean;
+  onPatch: (patch: Partial<Item>) => void;
+  onAvailability: (status: ItemStatus) => void;
+  onDelete: () => void;
+}) {
+  if (!item) return <p className="text-sm text-muted-foreground">Select an item in the plan, 3D view, or outliner.</p>;
+  const child = item.parentId !== null;
+  const dimensionFields = [
+    ['width', item.width],
+    ['depth', item.depth],
+    ['height', item.height],
+  ] as const;
+  return (
+    <div className="space-y-3">
+      <h3 className="font-medium">{definition?.label ?? item.typeKey}</h3>
+      {problems.map((problem, index) => (
+        <p key={`${problem.issue}-${index}`} role="alert" className="rounded-md bg-danger/10 px-2 py-1 text-xs text-danger">{readableLayoutProblem(problem, allItems)}</p>
+      ))}
+      {child ? (
+        <p className="text-xs text-muted-foreground">This generated child stays attached to its parent. You can customize its variant and colour.</p>
+      ) : (
+        <>
+          <label className="block text-sm">
+            <span className="mb-1 block text-muted-foreground">Name</span>
+            <Input value={item.name} onChange={(event) => onPatch({ name: event.target.value })} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {dimensionFields.map(([dimension, value]) => (
+              <NumberField
+                key={dimension}
+                label={`${dimension[0]!.toUpperCase()}${dimension.slice(1)} (m)`}
+                value={value}
+                min={definition?.minSize[dimension]}
+                max={definition?.maxSize[dimension]}
+                onChange={(next) => onPatch({ [dimension]: next })}
+              />
+            ))}
           </div>
-
-          <div tabIndex={0} className="rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent" aria-label="Floor plan editor. Click a table, then use the arrow keys to move it, R to turn it, Delete to remove it.">
-            <svg
-              ref={svgRef}
-              viewBox={PLAN_VIEWBOX}
-              className="block max-h-[78vh] w-full touch-none select-none rounded-xl border border-border"
-              style={{ background: C.outside }}
-              onPointerDown={() => setSelected(null)}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
-              onDrop={onDrop}
-            >
-              <PlanBackdrop />
-              {draft.tables.map((t) => (
-                <PlanTable
-                  key={t.key}
-                  def={t.def}
-                  name={t.name}
-                  available={t.table_id === null ? true : available.get(t.table_id) ?? true}
-                  zone={t.table_id === null ? undefined : zone.get(t.table_id)}
-                  invalid={issueOf(t.key) ?? undefined}
-                  selected={t.key === selected}
-                  onPointerDown={(e) => onTablePointerDown(e, t)}
-                />
-              ))}
-            </svg>
+          {(definition?.minChairs !== undefined || definition?.maxChairs !== undefined) && item.chairCount !== null && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm">Chairs</span>
+              <div className="flex items-center gap-2">
+                <Button type="button" size="sm" variant="outline" aria-label="Fewer chairs" disabled={item.chairCount <= (definition.minChairs ?? 0)} onClick={() => onPatch({ chairCount: item.chairCount! - 1 })}>−</Button>
+                <span aria-live="polite" className="min-w-6 text-center">{item.chairCount}</span>
+                <Button type="button" size="sm" variant="outline" aria-label="More chairs" disabled={item.chairCount >= (definition.maxChairs ?? Number.MAX_SAFE_INTEGER)} onClick={() => onPatch({ chairCount: item.chairCount! + 1 })}>+</Button>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <NumberField label="X" value={item.posX} step={1} onChange={(posX) => onPatch({ posX })} />
+            <NumberField label="Z" value={item.posZ} step={1} onChange={(posZ) => onPatch({ posZ })} />
+            <NumberField label="Rotation" value={item.rotation} step={1} onChange={(rotation) => onPatch({ rotation })} />
           </div>
-          <PlanLegend />
-          <p className="mt-1 text-sm text-muted-foreground">Red tables are in a spot that isn't allowed (through a wall, on the bar, overlapping another table).</p>
+        </>
+      )}
+      {definition?.variants && definition.variants.length > 0 && (
+        <label className="block text-sm">
+          <span className="mb-1 block text-muted-foreground">Variant</span>
+          <select className={fieldClass} value={item.variant ?? ''} onChange={(event) => onPatch({ variant: event.target.value || null })}>
+            <option value="">Default</option>
+            {definition.variants.map((variant) => <option key={variant.key} value={variant.key}>{variant.label}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="block text-sm">
+        <span className="mb-1 block text-muted-foreground">Colour</span>
+        <Input aria-label="Item colour" value={item.color ?? ''} placeholder="#9a6b3f" onChange={(event) => onPatch({ color: event.target.value || null })} />
+      </label>
+      {isBookable(item) && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
+          <div>
+            <p className="text-sm font-medium">Bookable now</p>
+            <p className="text-xs text-muted-foreground">{availabilityEnabled ? 'Availability changes immediately and does not require publishing.' : 'Availability can be managed after this item is published.'}</p>
+          </div>
+          <Button type="button" size="sm" variant={status === 'AVAILABLE' ? 'outline' : undefined} disabled={busy || !availabilityEnabled} onClick={() => onAvailability(status === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE')}>
+            {status === 'AVAILABLE' ? 'Mark unavailable' : 'Mark available'}
+          </Button>
         </div>
+      )}
+      {!child && <Button type="button" size="sm" variant="danger" onClick={onDelete}>Delete item</Button>}
+    </div>
+  );
+}
 
-        <aside className="space-y-4">
-          <section aria-label="Add a table" className="rounded-xl border border-border p-3">
-            <h3 className="font-medium">Add a table</h3>
-            <p className="mb-2 text-sm text-muted-foreground">Drag onto the plan, or click to place it on the first free spot.</p>
-            <ul className="space-y-2">
-              {PALETTE.map((p) => (
-                <li key={p.id}>
+export function LayoutEditor({ view = 'plan', onAvailabilityChanged }: Props) {
+  const { catalog, error: catalogError, retry } = useCatalog();
+  const { editor, loading, error: editorError, reload } = useRoomEditorContext();
+  if (!editor) {
+    return loading
+      ? <p role="status" className="rounded-lg bg-soft p-4 text-sm">Loading room editor…</p>
+      : <div role="alert" className="rounded-lg bg-danger/10 p-4 text-sm text-danger">{editorError ?? catalogError ?? 'Room editor is unavailable.'} <button type="button" className="ml-2 underline" onClick={reload}>Reload</button></div>;
+  }
+  return <ReadyLayoutEditor view={view} editor={editor} catalog={catalog ?? []} catalogError={catalogError} retryCatalog={retry} onAvailabilityChanged={onAvailabilityChanged} />;
+}
+
+function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, onAvailabilityChanged }: {
+  view: 'plan' | '3d';
+  editor: RoomEditorState;
+  catalog: ItemTypeDef[];
+  catalogError: string | null;
+  retryCatalog: () => void;
+  onAvailabilityChanged?: (item: Item) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState(view);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [addPanelOpen, setAddPanelOpen] = useState(false);
+  const [dragPreview, setDragPreview] = useState<{ id: string; x: number; z: number } | null>(null);
+  const dragOrigin = useRef<{ id: string; dx: number; dz: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const types = catalog;
+  const childTypeKeys = useMemo(
+    () => new Set(types.flatMap((type) => type.childTemplate?.map((child) => child.typeKey) ?? [])),
+    [types],
+  );
+  const addableTypes = types.filter((type) => type.category !== 'SEAT' && !childTypeKeys.has(type.typeKey));
+  const groupedTypes = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    const groups = new Map<string, ItemTypeDef[]>();
+    for (const type of addableTypes) {
+      if (query && !`${type.label} ${type.typeKey} ${type.category}`.toLocaleLowerCase().includes(query)) continue;
+      groups.set(type.category, [...(groups.get(type.category) ?? []), type]);
+    }
+    return [...groups];
+  }, [addableTypes, search]);
+  const byId = useMemo(() => new Map(editor.items.map((item) => [item.id, item])), [editor.items]);
+  const childrenByParent = useMemo(() => {
+    const children = new Map<string, Item[]>();
+    for (const item of editor.items) {
+      if (!item.parentId) continue;
+      children.set(item.parentId, [...(children.get(item.parentId) ?? []), item]);
+    }
+    return children;
+  }, [editor.items]);
+  const typeByKey = useMemo(() => new Map(types.map((type) => [type.typeKey, type])), [types]);
+  const statusOf = (item: Item): ItemStatus => item.status ?? 'AVAILABLE';
+  const selectedType = editor.selected ? typeByKey.get(editor.selected.typeKey) : undefined;
+  const childNames = deleteTarget ? descendantsOf(editor.items, deleteTarget.id).map((item) => item.name) : [];
+  const selectedProblems = editor.selected ? editor.problemsByItem.get(editor.selected.id) ?? [] : [];
+  const addType = (type: ItemTypeDef, position?: { posX: number; posZ: number }) => {
+    const id = editor.addItem(type, position);
+    if (id && type.childTemplate?.length) void editor.save();
+    return id;
+  };
+  const addPanel = (
+    <>
+      <Input type="search" aria-label="Search item types" placeholder="Search catalog" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <div className="mt-3 max-h-80 space-y-3 overflow-auto">
+        {groupedTypes.map(([category, categoryTypes]) => (
+          <div key={category}>
+            <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{category.replaceAll('_', ' ')}</h3>
+            <ul className="space-y-1">
+              {categoryTypes.map((type) => (
+                <li key={type.typeKey}>
                   <button
                     type="button"
                     draggable
-                    onDragStart={(e) => { e.dataTransfer.setData("text/plain", p.id); e.dataTransfer.effectAllowed = "copy"; }}
-                    onClick={() => addTable(p)}
-                    className="flex w-full cursor-grab items-center gap-3 rounded-lg border border-border bg-background px-2 py-1.5 text-left hover:bg-soft"
-                  >
-                    <Swatch type={p} />
-                    <span>
-                      <span className="block text-sm font-medium">{p.label}</span>
-                      <span className="block text-sm text-muted-foreground">Seats {p.seats}</span>
-                    </span>
-                  </button>
+                    onDragStart={(event) => event.dataTransfer.setData('text/plain', type.typeKey)}
+                    onClick={() => { addType(type); setAddPanelOpen(false); }}
+                    className="min-h-11 w-full rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-soft"
+                  >+ {type.label}</button>
                 </li>
               ))}
             </ul>
-          </section>
+          </div>
+        ))}
+        {groupedTypes.length === 0 && <p className="text-sm text-muted-foreground">No matching item types.</p>}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Drag a type onto the 2D plan or choose it to place near the room centre.</p>
+    </>
+  );
+  const selectFromOutliner = (id: string) => {
+    editor.select(id);
+    if (window.matchMedia('(max-width: 1279px)').matches) setInspectorOpen(true);
+  };
 
-          <section aria-label="Selected table" className="rounded-xl border border-border p-3">
-            {sel ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-medium">{sel.name}</h3>
-                  {sel.table_id === null ? <Badge tone="success">New</Badge> : null}
-                </div>
-                <p className="text-sm text-muted-foreground">Seats {sel.def.cap}</p>
-                {issueOf(sel.key) && <p className="mt-1 text-sm text-danger">{issueOf(sel.key)}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => rotate(sel.key, -15)} aria-label="Turn left 15 degrees">↺ 15°</Button>
-                  <Button variant="outline" size="sm" onClick={() => rotate(sel.key, 15)} aria-label="Turn right 15 degrees">↻ 15°</Button>
-                  <Button variant="outline" size="sm" onClick={() => rotate(sel.key, 90)}>Turn 90°</Button>
-                  <Button variant="outline" size="sm" onClick={() => remove(sel.key)}>Remove from plan</Button>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">Click a table to select it. Drag to move it. Press R to turn it and Delete to remove it. Arrow keys nudge it.</p>
-            )}
-          </section>
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
+      const key = event.key.toLowerCase();
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) editor.redo();
+        else editor.undo();
+        return;
+      }
+      if (modifier && key === 'y') {
+        event.preventDefault();
+        editor.redo();
+        return;
+      }
+      if (key === 'escape') {
+        editor.select(null);
+        return;
+      }
+      const selected = editor.selected;
+      if (!selected) return;
+      const step = event.shiftKey ? 5 : 1;
+      const moves: Record<string, [number, number]> = {
+        arrowleft: [-step, 0],
+        arrowright: [step, 0],
+        arrowup: [0, -step],
+        arrowdown: [0, step],
+      };
+      if (moves[key] && !selected.parentId) {
+        event.preventDefault();
+        editor.moveItem(selected.id, selected.posX + moves[key]![0], selected.posZ + moves[key]![1]);
+      } else if (key === 'r' && !selected.parentId) {
+        event.preventDefault();
+        editor.updateItem(selected.id, { rotation: selected.rotation + 90 });
+      } else if ((key === 'delete' || key === 'backspace') && !selected.parentId) {
+        event.preventDefault();
+        setDeleteTarget(selected);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editor]);
 
-          {removedTables.length > 0 && (
-            <section aria-label="Removed tables" className="rounded-xl border border-border p-3">
-              <h3 className="font-medium">Removed from the plan</h3>
-              <p className="mb-2 text-sm text-muted-foreground">Still on the published layout until you save.</p>
-              <ul className="space-y-1">
-                {removedTables.map((t) => (
-                  <li key={t.key} className="flex items-center justify-between gap-2 text-sm">
-                    <span>{t.name}</span>
-                    <Button variant="outline" size="sm" onClick={() => t.table_id !== null && putBack(t.table_id)}>Put back</Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+  const toRoomPoint = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    const transformed = point.matrixTransform(matrix.inverse());
+    return { x: transformed.x, z: transformed.y };
+  };
+  const itemPosition = (item: Item) => {
+    const position = worldPosition(item, byId);
+    if (dragPreview?.id === item.id) return { x: dragPreview.x, z: dragPreview.z, rotation: position.rotation };
+    return position;
+  };
+  const dropType = (typeKey: string, event: DragEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    const type = addableTypes.find((candidate) => candidate.typeKey === typeKey);
+    const point = toRoomPoint(event.clientX, event.clientY);
+    if (type && point) addType(type, { posX: Math.round(point.x), posZ: Math.round(point.z) });
+  };
+
+  const inspector = (
+    <Inspector
+      item={editor.selected}
+      definition={selectedType}
+      allItems={editor.items}
+      status={editor.selected ? statusOf(editor.selected) : 'AVAILABLE'}
+      problems={selectedProblems}
+      busy={editor.busy !== null}
+      availabilityEnabled={editor.selected ? editor.publishedIds.has(editor.selected.id) : false}
+      onPatch={(patch) => editor.selected && editor.updateItem(editor.selected.id, patch)}
+      onAvailability={async (status) => {
+        if (!editor.selected) return;
+        const item = editor.selected;
+        setAvailabilityError(null);
+        try {
+          const updated = await setItemAvailability(item.id, status);
+          editor.updateAvailability(item.id, updated.status ?? status);
+          onAvailabilityChanged?.({ ...item, ...updated });
+        } catch (cause) {
+          setAvailabilityError(humanizeApiError(cause));
+        }
+      }}
+      onDelete={() => editor.selected && setDeleteTarget(editor.selected)}
+    />
+  );
+
+  if (catalogError) {
+    return <div role="alert" className="rounded-xl bg-danger/10 p-4 text-sm text-danger">{catalogError} <button type="button" className="ml-2 underline" onClick={retryCatalog}>Try again</button></div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Layout publishing" className="sticky top-28 z-20 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
+          <p aria-live="polite" className={`mr-auto text-sm ${editor.unsaved ? 'font-medium' : 'text-muted-foreground'}`}>
+            {editor.unsaved ? 'Unsaved changes' : editor.dirty ? 'Draft saved' : 'No unpublished changes'}
+          </p>
+          <Button size="sm" variant="outline" disabled={!editor.unsaved || editor.busy !== null} onClick={() => void editor.save()}>Save draft</Button>
+          <Button size="sm" variant="outline" disabled={editor.busy !== null || (!editor.dirty && !editor.hasServerDraft)} onClick={() => void editor.discard()}>Discard</Button>
+          <Button size="sm" disabled={!editor.dirty || editor.busy !== null} onClick={() => void editor.publish()}>
+            {editor.busy === 'publish' ? 'Publishing…' : 'Publish'}
+          </Button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{editor.busy === 'save' ? 'Saving draft…' : editor.busy === 'discard' ? 'Discarding…' : `${editor.items.length} items`}</span>
+          <span className="grow" />
+          <Button size="sm" variant="ghost" disabled={!editor.canUndo || editor.busy !== null} onClick={editor.undo}>Undo</Button>
+          <Button size="sm" variant="ghost" disabled={!editor.canRedo || editor.busy !== null} onClick={editor.redo}>Redo</Button>
+        </div>
+      </section>
+
+      {editor.notice && <p role="status" className="rounded-lg bg-soft px-3 py-2 text-sm">{editor.notice}</p>}
+      {availabilityError && <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{availabilityError}</p>}
+      {editor.failure && (
+        <section role="alert" className="space-y-2 rounded-xl bg-danger/10 p-3 text-sm text-danger">
+          <p className="font-medium">
+            {editor.failure.status === 403 ? 'Only authorized staff can make this change. ' : ''}
+            {editor.failure.message}
+          </p>
+          {editor.failure.changedByOther && (
+            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>Reload latest layout</Button>
           )}
+          {editor.failure.problems.length > 0 && (
+            <ul className="list-inside list-disc">
+              {editor.failure.problems.map((problem, index) => (
+                <li key={index}>
+                  {typeof problem === 'string' ? problem : (
+                    <button type="button" className="text-left underline" onClick={() => editor.select(problem.itemId)}>
+                      {problem.itemName}: {problem.issue}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {editor.failure.blockingBookings.map((booking) => (
+            <p key={`${booking.bookingId}-${booking.itemId}`}>
+              {booking.itemName} is booked by {booking.guestName} on {booking.date} from {booking.startTime} to {booking.endTime}.
+            </p>
+          ))}
+        </section>
+      )}
+      {editor.warnings.length > 0 && (
+        <section role="status" className="rounded-xl bg-warning/15 p-3 text-sm">
+          <p className="font-medium">Published with warnings</p>
+          <ul className="list-inside list-disc">{editor.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </section>
+      )}
 
-          {invalidCount > 0 && <p className="text-sm text-danger">{invalidCount} table{invalidCount === 1 ? " is" : "s are"} in a spot that isn't allowed. Fix {invalidCount === 1 ? "it" : "them"} before saving.</p>}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">{activeView === '3d' ? '3D room' : '2D floor plan'}</span>
+            <span className="text-xs text-muted-foreground">Select an item to edit it; use the inspector for exact integer positions and rotation.</span>
+            <div className="ml-auto flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setActiveView(activeView === 'plan' ? '3d' : 'plan')}>
+                Switch to {activeView === 'plan' ? '3D view' : '2D plan'}
+              </Button>
+              <Button size="sm" variant="outline" className="xl:hidden" onClick={() => setAddPanelOpen(true)}>Add item</Button>
+              <Button size="sm" variant="outline" className="xl:hidden" disabled={!editor.selected} onClick={() => setInspectorOpen(true)}>Inspector</Button>
+            </div>
+          </div>
+          <div className="h-[min(65vh,44rem)] min-h-80 overflow-hidden rounded-xl border border-border bg-background">
+            {activeView === '3d' ? (
+              <UnifiedLayoutRenderer
+                layout={{ room: editor.room, items: editor.items }}
+                catalog={types}
+                className="h-full"
+                onItemClick={editor.select}
+                onItemPositionChange={editor.moveItem}
+              />
+            ) : (
+              <svg
+                ref={svgRef}
+                viewBox={`${-editor.room.floorWidth / 2} ${-editor.room.floorDepth / 2} ${editor.room.floorWidth} ${editor.room.floorDepth}`}
+                className="h-full w-full touch-none"
+                role="application"
+                aria-label="Editable 2D room plan"
+                onPointerMove={(event: PointerEvent<SVGSVGElement>) => {
+                  if (!dragOrigin.current) return;
+                  const point = toRoomPoint(event.clientX, event.clientY);
+                  if (!point) return;
+                  setDragPreview({
+                    id: dragOrigin.current.id,
+                    x: Math.round(point.x - dragOrigin.current.dx),
+                    z: Math.round(point.z - dragOrigin.current.dz),
+                  });
+                }}
+                onPointerUp={() => {
+                  if (dragPreview) editor.moveItem(dragPreview.id, dragPreview.x, dragPreview.z);
+                  dragOrigin.current = null;
+                  setDragPreview(null);
+                }}
+                onPointerCancel={() => { dragOrigin.current = null; setDragPreview(null); }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => dropType(event.dataTransfer.getData('text/plain'), event)}
+              >
+                <rect x={-editor.room.floorWidth / 2} y={-editor.room.floorDepth / 2} width={editor.room.floorWidth} height={editor.room.floorDepth} fill="var(--soft)" stroke={editor.room.wallsHidden ? 'transparent' : 'var(--foreground)'} strokeWidth="0.08" />
+                {editor.items.map((item) => {
+                  const position = itemPosition(item);
+                  const width = Math.max(item.width, 0.3);
+                  const depth = Math.max(item.depth, 0.3);
+                  const isSelected = editor.selectedId === item.id;
+                  const status = statusOf(item);
+                  const fill = isBookable(item) ? status === 'AVAILABLE' ? 'var(--success)' : 'var(--danger)' : 'var(--muted-foreground)';
+                  const common = {
+                    fill,
+                    stroke: isSelected ? 'var(--accent)' : 'var(--foreground)',
+                    strokeWidth: isSelected ? 0.07 : 0.035,
+                  };
+                  return (
+                    <g
+                      key={item.id}
+                      transform={`translate(${position.x} ${position.z}) rotate(${-position.rotation})`}
+                      className="cursor-pointer"
+                      onPointerDown={(event: PointerEvent<SVGGElement>) => {
+                        event.stopPropagation();
+                        editor.select(item.id);
+                        if (event.button !== 0 || item.parentId) return;
+                        const point = toRoomPoint(event.clientX, event.clientY);
+                        if (point) {
+                          dragOrigin.current = { id: item.id, dx: point.x - position.x, dz: point.z - position.z };
+                          event.currentTarget.setPointerCapture(event.pointerId);
+                        }
+                      }}
+                    >
+                      {item.shape === 'round'
+                        ? <circle r={Math.max(width, depth) / 2} {...common} />
+                        : <rect x={-width / 2} y={-depth / 2} width={width} height={depth} rx="0.08" {...common} />}
+                      <title>{item.name}{item.parentId ? ' (child item)' : ''}</title>
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
+          </div>
+
+          <details className="rounded-xl border border-border p-3">
+            <summary className="cursor-pointer font-medium">Room</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <NumberField label="Floor width (m)" value={editor.room.floorWidth} min={0.1} onChange={(floorWidth) => editor.updateRoom({ floorWidth })} />
+              <NumberField label="Floor depth (m)" value={editor.room.floorDepth} min={0.1} onChange={(floorDepth) => editor.updateRoom({ floorDepth })} />
+              <label className="text-sm"><span className="mb-1 block text-muted-foreground">Floor finish</span>
+                <select className={fieldClass} value={editor.room.floorFinish} onChange={(event) => editor.updateRoom({ floorFinish: event.target.value })}>
+                  {[...new Set([...FLOOR_FINISHES, editor.room.floorFinish])].map((finish) => <option key={finish}>{finish}</option>)}
+                </select>
+              </label>
+              <NumberField label="Wall height (m)" value={editor.room.wallHeight} min={0.1} onChange={(wallHeight) => editor.updateRoom({ wallHeight })} />
+              <NumberField label="Wall thickness (m)" value={editor.room.wallThickness} min={0.01} onChange={(wallThickness) => editor.updateRoom({ wallThickness })} />
+              <label className="text-sm"><span className="mb-1 block text-muted-foreground">Wall finish</span>
+                <Input value={editor.room.wallFinish ?? ''} placeholder="Finish name or colour" onChange={(event) => editor.updateRoom({ wallFinish: event.target.value || null })} />
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" checked={editor.room.wallsHidden} onChange={(event) => editor.updateRoom({ wallsHidden: event.target.checked })} />
+                Hide walls
+              </label>
+            </div>
+          </details>
+
+        </div>
+
+        <aside className="hidden space-y-4 xl:block">
+          <section className="rounded-xl border border-border p-3">
+            <h2 className="mb-2 font-medium">Inspector</h2>
+            {inspector}
+          </section>
+          <section className="rounded-xl border border-border p-3">
+            <h2 className="mb-2 font-medium">Outliner</h2>
+            <ul className="max-h-64 space-y-0.5 overflow-auto">
+              {editor.items.filter((item) => !item.parentId).map((item) => (
+                <OutlinerNode key={item.id} item={item} childrenByParent={childrenByParent} selectedId={editor.selectedId} statusOf={statusOf} problemsByItem={editor.problemsByItem} allItems={editor.items} onSelect={selectFromOutliner} />
+              ))}
+              {editor.items.length === 0 && <li className="text-sm text-muted-foreground">No items in the room.</li>}
+            </ul>
+          </section>
+          <section className="rounded-xl border border-border p-3">
+            <h2 className="mb-2 font-medium">Add item</h2>
+            {addPanel}
+          </section>
         </aside>
       </div>
 
-      <Dialog
-        open={confirmPublish}
-        onClose={() => setConfirmPublish(false)}
-        title="Save this layout?"
-        description={`Customers will see the new floor plan straight away${sentence ? ` (${sentence})` : ""}. Tables with booking history are retired, not erased.`}
-      >
-        <Button variant="outline" onClick={() => setConfirmPublish(false)}>Keep editing</Button>
-        <Button onClick={publish}>Save layout</Button>
-      </Dialog>
+      <section className="grid gap-4 lg:grid-cols-2 xl:hidden">
+        <div className="rounded-xl border border-border p-3">
+          <h2 className="mb-2 font-medium">Outliner</h2>
+          <ul className="max-h-56 space-y-0.5 overflow-auto">
+            {editor.items.filter((item) => !item.parentId).map((item) => (
+              <OutlinerNode key={item.id} item={item} childrenByParent={childrenByParent} selectedId={editor.selectedId} statusOf={statusOf} problemsByItem={editor.problemsByItem} allItems={editor.items} onSelect={selectFromOutliner} />
+            ))}
+          </ul>
+        </div>
+      </section>
 
-      <Dialog open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Discard your draft?" description="Your changes to the floor plan, including a saved draft, will be lost. The published layout isn't affected.">
-        <Button variant="outline" onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
-        <Button variant="danger" onClick={discard}>Discard draft</Button>
+      <Dialog
+        open={addPanelOpen}
+        onClose={() => setAddPanelOpen(false)}
+        title="Add item"
+        description="Choose a catalog type to add it to the room."
+        className="fixed inset-x-0 bottom-0 m-0 max-h-[85dvh] w-full max-w-full rounded-t-2xl rounded-b-none"
+        contentClassName="mt-4 max-h-[68dvh] overflow-y-auto"
+      >{addPanel}</Dialog>
+      <Dialog
+        open={inspectorOpen}
+        onClose={() => setInspectorOpen(false)}
+        title={editor.selected?.name ?? 'Item inspector'}
+        description="Changes are part of the room draft."
+        className="fixed inset-x-0 bottom-0 m-0 max-h-[85dvh] w-full max-w-full rounded-t-2xl rounded-b-none"
+        contentClassName="mt-4 max-h-[68dvh] overflow-y-auto"
+      >{inspector}</Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.name ?? 'item'}?`}
+        description={childNames.length ? `Deleting ${deleteTarget?.name} will also remove: ${childNames.join(', ')}.` : 'This item will be removed from the draft.'}
+      >
+        <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+        <Button type="button" variant="danger" onClick={() => {
+          if (deleteTarget) editor.deleteItem(deleteTarget.id);
+          setDeleteTarget(null);
+        }}>Delete cascade</Button>
       </Dialog>
     </div>
   );
