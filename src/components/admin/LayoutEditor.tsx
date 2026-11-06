@@ -188,7 +188,17 @@ function Inspector({
       {definition?.variants && definition.variants.length > 0 && (
         <label className="block text-sm">
           <span className="mb-1 block text-muted-foreground">Variant</span>
-          <select className={fieldClass} value={item.variant ?? ''} onChange={(event) => onPatch({ variant: event.target.value || null })}>
+          <select className={fieldClass} value={item.variant ?? ''} onChange={(event) => {
+            const variant = event.target.value || null;
+            const componentId = definition.variants?.find((option) => option.key === variant)?.componentId
+              ?? definition.componentId;
+            const props: Record<string, unknown> = item.props && typeof item.props === 'object' && !Array.isArray(item.props)
+              ? { ...item.props as Record<string, unknown> }
+              : {};
+            if (componentId) props.componentId = componentId;
+            else delete props.componentId;
+            onPatch({ variant, props: Object.keys(props).length ? props : null });
+          }}>
             <option value="">Default</option>
             {definition.variants.map((variant) => <option key={variant.key} value={variant.key}>{variant.label}</option>)}
           </select>
@@ -234,6 +244,7 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
   onAvailabilityChanged?: (item: Item) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [shapeFilter, setShapeFilter] = useState<'all' | 'round' | 'rect'>('all');
   const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState(view);
@@ -253,11 +264,12 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
     const query = search.trim().toLocaleLowerCase();
     const groups = new Map<string, ItemTypeDef[]>();
     for (const type of addableTypes) {
+      if (shapeFilter !== 'all' && (type.shape ?? 'rect') !== shapeFilter) continue;
       if (query && !`${type.label} ${type.typeKey} ${type.category}`.toLocaleLowerCase().includes(query)) continue;
       groups.set(type.category, [...(groups.get(type.category) ?? []), type]);
     }
     return [...groups];
-  }, [addableTypes, search]);
+  }, [addableTypes, search, shapeFilter]);
   const byId = useMemo(() => new Map(editor.items.map((item) => [item.id, item])), [editor.items]);
   const childrenByParent = useMemo(() => {
     const children = new Map<string, Item[]>();
@@ -280,6 +292,18 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
   const addPanel = (
     <>
       <Input type="search" aria-label="Search item types" placeholder="Search catalog" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block text-muted-foreground">Shape</span>
+        <select
+          className={fieldClass}
+          value={shapeFilter}
+          onChange={(event) => setShapeFilter(event.target.value as 'all' | 'round' | 'rect')}
+        >
+          <option value="all">All shapes</option>
+          <option value="rect">Rectangular</option>
+          <option value="round">Round</option>
+        </select>
+      </label>
       <div className="mt-3 max-h-80 space-y-3 overflow-auto">
         {groupedTypes.map(([category, categoryTypes]) => (
           <div key={category}>

@@ -9,6 +9,7 @@ export interface UnifiedLayoutOptions {
   interactiveIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   stateFor?: (item: Item) => UnitState;
+  renderer?: THREE.WebGLRenderer;
 }
 
 export function buildUnifiedLayout(
@@ -18,7 +19,7 @@ export function buildUnifiedLayout(
 ): THREE.Group {
   const root = new THREE.Group();
   root.name = 'published-layout';
-  root.add(buildRoom(layout.room));
+  root.add(buildRoom(layout.room, options.renderer));
 
   const sourceById = new Map(layout.items.map((item) => [item.id, item]));
   for (const item of layout.items) {

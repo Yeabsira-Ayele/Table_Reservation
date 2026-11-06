@@ -1,12 +1,11 @@
 
 // sofa-app/components/OakFloor.tsx
-// Floor only, taken from BarStools.tsx: warm oak planks with grain, seams and end joints,
-// lit by the same warm sun + soft room environment. Drag to orbit, scroll to zoom.
+// Warm oak planks with grain, seams and end joints at a fixed world-scale repeat.
 import * as THREE from "three";
+import { registerCachedTexture } from "../textureCache";
 
-const BG = "#cdbfa6"; // same background as BarStools; the far floor fades into it
-const FLOOR_SIZE = 40; // metres
-const TILE_M = 4; // metres covered by one texture tile (same plank size as BarStools)
+export const OAK_TILE_M = 4; // metres covered by one texture tile (same plank size as BarStools)
+let floorTexture: THREE.CanvasTexture | null = null;
 
 function mulberry32(seed: number) {
   return () => {
@@ -19,6 +18,8 @@ function mulberry32(seed: number) {
 }
 
 function makeFloorTexture() {
+  if (floorTexture) return floorTexture;
+
   const rand = mulberry32(21);
   const W = 1024,
     H = 1024;
@@ -49,28 +50,30 @@ function makeFloorTexture() {
     const joint = rand() * H;
     g.fillRect(x, joint, plankW, 2);
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = registerCachedTexture(new THREE.CanvasTexture(c));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  t.repeat.set(FLOOR_SIZE / TILE_M, FLOOR_SIZE / TILE_M);
-  return t;
+  floorTexture = t;
+  return floorTexture;
 }
 
 export interface FloorMaterial {
-  material: THREE.Material;
-  /** Frees the textures and the material. */
+  material: THREE.MeshStandardMaterial;
+  /** Frees this build's material while retaining the shared texture. */
   dispose: () => void;
 }
 
-/** Warm oak planks (from OakFloor.tsx), sized to cover a `width` x `depth` metre room. */
+/** Warm oak planks with a fixed four-metre texture scale. */
 export function createOakFloor(width: number, depth: number, anisotropy = 8): FloorMaterial {
   const prev = THREE.ColorManagement.enabled;
-  THREE.ColorManagement.enabled = true; // build colours the way the original component did
-  const map = makeFloorTexture();
-  map.anisotropy = anisotropy;
-  map.repeat.set(width / TILE_M, depth / TILE_M);
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
-  THREE.ColorManagement.enabled = prev;
-  return { material, dispose: () => { map.dispose(); material.dispose(); } };
+  try {
+    THREE.ColorManagement.enabled = true;
+    const map = makeFloorTexture();
+    map.anisotropy = anisotropy;
+    const material = new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
+    return { material, dispose: () => material.dispose() };
+  } finally {
+    THREE.ColorManagement.enabled = prev;
+  }
 }

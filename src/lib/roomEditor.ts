@@ -112,7 +112,7 @@ export function addCatalogItem(
     ...definition.defaultSize,
     variant: definition.variants?.[0]?.key ?? null,
     color: null,
-    props: null,
+    props: definition.componentId ? { componentId: definition.componentId } : null,
     chairCount: definition.defaultChairs ?? null,
     shape: definition.shape ?? null,
     status: definition.category === 'SEATING' ? 'AVAILABLE' : undefined,

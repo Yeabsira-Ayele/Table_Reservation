@@ -104,6 +104,12 @@ describe('room editor history and catalog bounds', () => {
     expect(redoHistory(undoHistory(afterEdit)).present.items[0]).toMatchObject({ posX: 2, width: 2, variant: 'walnut' });
   });
 
+  it('stores the detailed component identifier in item props on catalog add', () => {
+    const type = { ...catalog[0]!, componentId: 'oak-table' };
+    const added = addCatalogItem(document([]), type, 'detailed-table');
+    expect(added.items[0]?.props).toEqual({ componentId: 'oak-table' });
+  });
+
   it('lists item problems caused by shrinking the floor', () => {
     const table = item({ posX: 4 });
     const problems = validateRoomEditorDocument(

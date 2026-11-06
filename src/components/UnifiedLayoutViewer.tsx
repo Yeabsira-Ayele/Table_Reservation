@@ -8,6 +8,7 @@ import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
 import type { Catalog, LayoutDocument } from '@/types/table';
 import { buildUnifiedLayout, findInteractiveItem, findLayoutItem } from '@/three/UnifiedLayout';
+import { applyRestaurantLighting } from '@/three/lighting';
 
 interface UnifiedLayoutRendererProps {
   layout: LayoutDocument;
@@ -43,12 +44,6 @@ export function UnifiedLayoutRenderer({
     if (!canvas || !room) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#d7dbe0');
-    scene.add(new THREE.HemisphereLight('#ffffff', '#77716a', 2));
-    const keyLight = new THREE.DirectionalLight('#ffffff', 3);
-    keyLight.position.set(room.floorWidth, room.wallHeight * 1.8, room.floorDepth);
-    keyLight.castShadow = true;
-    scene.add(keyLight);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
     const maxDimension = Math.max(room.floorWidth, room.floorDepth);
@@ -57,10 +52,8 @@ export function UnifiedLayoutRenderer({
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const cleanupLighting = applyRestaurantLighting(scene, renderer, room);
 
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0, 0);
@@ -72,6 +65,7 @@ export function UnifiedLayoutRenderer({
       interactiveIds: interactiveUnits ? interactions.interactiveIds : undefined,
       selectedIds: new Set(selectedUnitIds),
       stateFor: interactions.stateFor,
+      renderer,
     });
     scene.add(layoutGroup);
 
@@ -189,6 +183,7 @@ export function UnifiedLayoutRenderer({
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         materials.forEach((material) => material.dispose());
       });
+      cleanupLighting();
       renderer.dispose();
     };
   }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onItemClick, onItemPositionChange, onUnitClick, selectedUnitIds]);

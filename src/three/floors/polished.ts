@@ -3,13 +3,13 @@
 // Floor only: polished grey terrazzo / exposed-aggregate concrete.
 //  - cool grey cement paste with soft cloudy patches
 //  - thousands of smooth, rounded river-pebble flecks (charcoal, black, grey, white)
-//  - glossy finish that mirrors warm ceiling lights as long blurred streaks, plus pale window glow
-// Far parts of the floor fade into the page colour (FADE_COLOR). Drag to orbit, scroll to zoom.
+// - Glossy finish reflects the shared restaurant environment; room edges fade into the scene background.
 import * as THREE from "three";
+import { getRestaurantEnvironment } from "../lighting";
+import { registerCachedTexture } from "../textureCache";
 
-const FADE_COLOR = 0xf6f6f4; // keep equal to the page background in page.tsx
-const FLOOR_SIZE = 60; // metres
-const TILE_M = 1.2; // metres covered by one texture tile (smaller = finer pebbles)
+export const POLISHED_TILE_M = 1.2; // metres covered by one texture tile (smaller = finer pebbles)
+let floorMaps: { map: THREE.CanvasTexture; rough: THREE.CanvasTexture } | null = null;
 
 function rng(seed: number) {
   return () => {
@@ -43,6 +43,8 @@ function pickAggregate(r: number) {
 
 /** Seamless colour + roughness canvases drawn together so pebbles line up in both. */
 function makeFloorMaps() {
+  if (floorMaps) return floorMaps;
+
   const S = 2048;
   const col = document.createElement("canvas");
   const rgh = document.createElement("canvas");
@@ -142,62 +144,14 @@ function makeFloorMaps() {
     });
   }
 
-  const map = new THREE.CanvasTexture(col);
+  const map = registerCachedTexture(new THREE.CanvasTexture(col));
   map.colorSpace = THREE.SRGBColorSpace;
-  const rough = new THREE.CanvasTexture(rgh);
+  const rough = registerCachedTexture(new THREE.CanvasTexture(rgh));
   for (const t of [map, rough]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(FLOOR_SIZE / TILE_M, FLOOR_SIZE / TILE_M);
   }
-  return { map, rough };
-}
-
-/**
- * Custom "room" for the floor to reflect: a grey ceiling with rows of warm lights
- * (they become long blurred vertical streaks on the glossy floor) and a few
- * pale window panels far away on the left.
- */
-function makeReflectionRoom() {
-  const room = new THREE.Scene();
-  const shell = new THREE.Mesh(
-    new THREE.BoxGeometry(80, 24, 80),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color("#5c6061"), side: THREE.BackSide })
-  );
-  shell.position.y = 8;
-  room.add(shell);
-
-  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(7.5, 5.2, 2.6) });
-  const lightGeo = new THREE.BoxGeometry(0.9, 0.12, 0.9);
-  const xs = [-9, -4.5, 0, 4.5, 9];
-  const zs = [-6, -10, -15, -21];
-  for (const z of zs) {
-    for (const x of xs) {
-      if (Math.abs(x) < 0.1 && z === -6) continue;
-      const m = new THREE.Mesh(lightGeo, warm);
-      m.position.set(x + (z % 2 ? 1.2 : 0), 4.6, z);
-      room.add(m);
-    }
-  }
-  // lights nearer the viewer, so the foreground shows a few too
-  for (const [x, z] of [
-    [-3, -1],
-    [3.5, 0],
-    [7, -2],
-  ] as [number, number][]) {
-    const m = new THREE.Mesh(lightGeo, warm);
-    m.position.set(x, 4.6, z);
-    room.add(m);
-  }
-
-  // pale daylight panels (windows) far away, mostly on the left
-  const day = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.8, 4.2) });
-  const winGeo = new THREE.BoxGeometry(1.3, 5, 0.1);
-  for (const x of [-14, -11.5, -9, -2.5, 3]) {
-    const w = new THREE.Mesh(winGeo, day);
-    w.position.set(x, 2.5, -30);
-    room.add(w);
-  }
-  return room;
+  floorMaps = { map, rough };
+  return floorMaps;
 }
 
 export interface PolishedFloorMaterial {
@@ -206,51 +160,31 @@ export interface PolishedFloorMaterial {
 }
 
 /**
- * Polished grey terrazzo (from PolishedFloor.tsx). The gloss comes from a reflection map, which needs
- * the renderer to bake it; the map is applied to this material only, not to the whole scene.
+ * Polished terrazzo. The renderer's cached RoomEnvironment supplies reflections when available.
  */
 export function createPolishedFloor(
-  renderer: THREE.WebGLRenderer,
+  renderer: THREE.WebGLRenderer | undefined,
   width: number,
   depth: number,
   anisotropy = 8,
 ): PolishedFloorMaterial {
   const prev = THREE.ColorManagement.enabled;
-  THREE.ColorManagement.enabled = true;
-  const { map, rough } = makeFloorMaps();
-  map.anisotropy = rough.anisotropy = anisotropy;
-  map.repeat.set(width / TILE_M, depth / TILE_M);
-  rough.repeat.set(width / TILE_M, depth / TILE_M);
-
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = makeReflectionRoom();
-  const envTarget = pmrem.fromScene(room, 0.0);
-  room.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
-    }
-  });
-  pmrem.dispose();
-
-  const material = new THREE.MeshPhysicalMaterial({
-    map,
-    roughnessMap: rough,
-    roughness: 1,
-    metalness: 0,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.1,
-    envMap: envTarget.texture,
-    envMapIntensity: 1.25,
-  });
-  THREE.ColorManagement.enabled = prev;
-  return {
-    material,
-    dispose: () => {
-      map.dispose();
-      rough.dispose();
-      envTarget.dispose();
-      material.dispose();
-    },
-  };
+  try {
+    THREE.ColorManagement.enabled = true;
+    const { map, rough } = makeFloorMaps();
+    map.anisotropy = rough.anisotropy = anisotropy;
+    const envMap = renderer ? getRestaurantEnvironment(renderer) : undefined;
+    const material = new THREE.MeshPhysicalMaterial({
+      map,
+      roughnessMap: rough,
+      roughness: 1,
+      metalness: 0,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.1,
+      ...(envMap ? { envMap, envMapIntensity: 1.05 } : { envMapIntensity: 0 }),
+    });
+    return { material, dispose: () => material.dispose() };
+  } finally {
+    THREE.ColorManagement.enabled = prev;
+  }
 }

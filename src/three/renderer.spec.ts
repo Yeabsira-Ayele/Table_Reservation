@@ -1,0 +1,362 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import type { Item, ItemTypeDef, Room } from '@/types/table';
+import { buildUnifiedLayout } from './UnifiedLayout';
+import { buildCatalogModel, MODEL_BUILDERS, type UnitState } from './models/buildCatalogModel';
+import { disposeCachedTextures } from './textureCache';
+import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
+
+function installCanvasStub() {
+  const context = new Proxy({
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createImageData: (width: number, height: number) => ({
+      data: new Uint8ClampedArray(width * height * 4),
+    }),
+  }, {
+    get(target, property) {
+      return Reflect.get(target, property) ?? (() => {});
+    },
+  });
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => context,
+    }),
+  });
+}
+
+function createRoom(
+  floorFinish: string,
+  floorWidth = 10,
+  floorDepth = 8,
+  wallsHidden = false,
+): Room {
+  return {
+    id: 'room',
+    floorWidth,
+    floorDepth,
+    floorFinish,
+    wallHeight: 3.4,
+    wallThickness: 0.24,
+    wallFinish: '#e5ddd0',
+    wallsHidden,
+    updatedAt: '',
+  };
+}
+
+function itemFor(type: ItemTypeDef, id: string, width: number, depth: number, height: number): Item {
+  return {
+    id,
+    typeKey: type.typeKey,
+    category: type.category,
+    name: type.label,
+    parentId: null,
+    posX: 0,
+    posZ: 0,
+    elevation: 0,
+    rotation: 0,
+    width,
+    depth,
+    height,
+    variant: type.variants?.[0]?.key ?? null,
+    color: null,
+    props: null,
+    chairCount: type.defaultChairs ?? 2,
+    shape: type.shape ?? 'rect',
+    zoneId: null,
+    retiredAt: null,
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+
+function typeFor(modelBuilder: string): ItemTypeDef {
+  const seat = ['barSeat', 'hornChair', 'pumpkinChair'].includes(modelBuilder);
+  const decor = ['openKitchen', 'kitchen', 'toilet', 'entrance', 'featureWall', 'videoWall', 'plants', 'partitions', 'kitchenDoor'].includes(modelBuilder);
+  return {
+    typeKey: modelBuilder,
+    label: modelBuilder,
+    category: seat ? 'SEAT' : decor ? 'DECOR' : modelBuilder === 'bar' ? 'COMPOUND_SEATING' : 'SEATING',
+    shape: modelBuilder === 'roundTable' ? 'round' : 'rect',
+    defaultSize: { width: 1, depth: 0.9, height: 0.8 },
+    minSize: { width: 0.45, depth: 0.4, height: 0.35 },
+    maxSize: { width: 5, depth: 4, height: 3 },
+    defaultChairs: 4,
+    minChairs: 1,
+    maxChairs: 8,
+    variants: ['bistro', 'oak', 'dining', 'horn-chair'].map((key) => ({ key, label: key })),
+    modelBuilder,
+  };
+}
+
+const states: UnitState[] = ['available', 'reserved', 'occupied', 'too_small', 'unavailable'];
+
+describe('unified restaurant renderer', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('resolves catalog items to reusable detailed furniture builders', () => {
+    installCanvasStub();
+    expect(catalogComponentId('bistro-set', 'bistroSet', null)).toBe('bistro-set-table');
+    expect(catalogComponentId('booth-sofa', 'boothSofa', null)).toBe('booth-sofa');
+    expect(catalogComponentId('bar-seat', 'barSeat', null)).toBe('bar-stool');
+
+    const spec = { width: 1.4, depth: 0.68, height: 1, paint: null };
+    const first = buildDetailedComponent('booth-sofa', spec)!;
+    const second = buildDetailedComponent('booth-sofa', spec)!;
+    const firstMesh = first.children.find((child) => child instanceof THREE.Mesh) as THREE.Mesh;
+    const secondMesh = second.children.find((child) => child instanceof THREE.Mesh) as THREE.Mesh;
+    expect(first.children.length).toBeGreaterThan(4);
+    expect(firstMesh.geometry).not.toBe(secondMesh.geometry);
+    expect(new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).x).toBeCloseTo(spec.width);
+  });
+
+  it('builds every registered catalog model at min/max sizes with selection on and off', () => {
+    installCanvasStub();
+    for (const modelBuilder of Object.keys(MODEL_BUILDERS)) {
+      const definition = typeFor(modelBuilder);
+      for (const size of [definition.minSize, definition.maxSize]) {
+        const item = itemFor(definition, modelBuilder, size.width, size.depth, size.height);
+        for (const selected of [false, true]) {
+          const model = buildCatalogModel({ item, definition, selected });
+          expect(model).toBeInstanceOf(THREE.Group);
+          model.traverse((object) => {
+            if (object instanceof THREE.Mesh) {
+              expect(Number.isFinite(object.scale.x) && Number.isFinite(object.scale.y) && Number.isFinite(object.scale.z)).toBe(true);
+            }
+          });
+        }
+      }
+    }
+  });
+
+  it('adds cached markers to bookable SEAT and sofa items only when needed', () => {
+    installCanvasStub();
+    const definition = typeFor('tableForTwo');
+    const item = itemFor(definition, 'table', 1, 0.8, 0.75);
+    const defaultAvailable = buildCatalogModel({ item, definition, state: 'available' });
+    const defaultMarkers: THREE.Sprite[] = [];
+    defaultAvailable.traverse((object) => {
+      if (object instanceof THREE.Sprite) defaultMarkers.push(object);
+    });
+    expect(defaultMarkers).toHaveLength(0);
+
+    const interactiveAvailable = buildCatalogModel({ item, definition, state: 'available', interactive: true });
+    const interactiveMarkers: THREE.Sprite[] = [];
+    interactiveAvailable.traverse((object) => {
+      if (object instanceof THREE.Sprite) interactiveMarkers.push(object);
+    });
+    expect(interactiveMarkers).toHaveLength(1);
+
+    let reservedTexture: THREE.Texture | null = null;
+    for (const state of states.filter((value) => value !== 'available')) {
+      const model = buildCatalogModel({ item, definition, state });
+      const markers: THREE.Sprite[] = [];
+      model.traverse((object) => {
+        if (object instanceof THREE.Sprite) markers.push(object);
+      });
+      expect(markers).toHaveLength(1);
+      expect(markers[0].material).toMatchObject({ depthTest: false, toneMapped: false });
+      expect(markers[0].raycast).not.toBe(THREE.Object3D.prototype.raycast);
+      if (state === 'reserved') {
+        reservedTexture = markers[0].material.map;
+        const secondModel = buildCatalogModel({ item, definition, state });
+        let secondTexture: THREE.Texture | null = null;
+        secondModel.traverse((object) => {
+          if (object instanceof THREE.Sprite) secondTexture = object.material.map;
+        });
+        expect(secondTexture).toBe(reservedTexture);
+      }
+    }
+
+    let seatMarkerHeight: number | undefined;
+    let sofaMarkerHeight: number | undefined;
+    for (const modelBuilder of ['barSeat', 'hornChair', 'pumpkinChair', 'sofa', 'boothSofa']) {
+      const type = typeFor(modelBuilder);
+      const seatItem = itemFor(type, modelBuilder, 1, 0.8, 0.75);
+      const model = buildCatalogModel({ item: seatItem, definition: type, state: 'occupied' });
+      const markers: THREE.Sprite[] = [];
+      model.traverse((object) => {
+        if (object instanceof THREE.Sprite) markers.push(object);
+      });
+      expect(markers).toHaveLength(1);
+      expect(markers[0].position.y).toBeGreaterThan(seatItem.height);
+      if (seatItem.category === 'SEAT') seatMarkerHeight = markers[0].scale.y;
+      else sofaMarkerHeight = markers[0].scale.y;
+    }
+    expect(seatMarkerHeight).toBeLessThan(sofaMarkerHeight!);
+  });
+
+  it('does not add chairs to compound kitchen models', () => {
+    installCanvasStub();
+    const definition = { ...typeFor('openKitchen'), category: 'COMPOUND_SEATING' as const };
+    const item = { ...itemFor(definition, 'kitchen', 2, 1, 1), chairCount: 6 };
+    const model = buildCatalogModel({ item, definition });
+    expect(model.children.some((child) => child instanceof THREE.Group)).toBe(false);
+
+    const unknownDefinition = { ...definition, modelBuilder: 'unknownCompoundModel' };
+    const unknownItem = { ...item, typeKey: unknownDefinition.typeKey };
+    const fallbackModel = buildCatalogModel({ item: unknownItem, definition: unknownDefinition });
+    expect(fallbackModel.children.some((child) => child instanceof THREE.Group)).toBe(false);
+  });
+
+  it('keeps bar pendant spacing fixed and uses no per-bar point lights', () => {
+    installCanvasStub();
+    const definition = typeFor('bar');
+    const size = definition.maxSize;
+    const model = buildCatalogModel({
+      item: itemFor(definition, 'bar', size.width, size.depth, size.height),
+      definition,
+    });
+    const pendantPositions: number[] = [];
+    let pointLights = 0;
+    model.traverse((object) => {
+      if (object.name === 'bar-pendant-glow') pendantPositions.push(object.position.x);
+      if (object instanceof THREE.PointLight) pointLights += 1;
+    });
+    pendantPositions.sort((a, b) => a - b);
+    expect(pendantPositions.length).toBeGreaterThan(1);
+    expect(pointLights).toBe(0);
+    for (let index = 1; index < pendantPositions.length; index += 1) {
+      expect(pendantPositions[index] - pendantPositions[index - 1]).toBeCloseTo(1.6);
+    }
+  });
+
+  it('builds each floor finish, wall visibility, and small/large room dimensions', () => {
+    installCanvasStub();
+    const rooms = [
+      createRoom('wood', 4, 3),
+      createRoom('oak', 4, 3),
+      createRoom('polished', 4, 3),
+      createRoom('unrecognized-finish', 24, 18),
+      createRoom('oak', 24, 18, true),
+    ];
+    for (const room of rooms) {
+      const layout = buildUnifiedLayout({ room, items: [] }, [], {});
+      const floor = layout.getObjectByName('room-floor') as THREE.Mesh;
+      const bounds = new THREE.Box3().setFromObject(floor);
+      expect(bounds.getSize(new THREE.Vector3()).x).toBeCloseTo(room.floorWidth);
+      expect(bounds.getSize(new THREE.Vector3()).z).toBeCloseTo(room.floorDepth);
+      const walls = layout.getObjectByName('room-walls');
+      expect(walls?.visible).toBe(!room.wallsHidden);
+      expect(layout.getObjectByName('room-wall-south')).toBeTruthy();
+      expect(layout.getObjectByName('room-wall-north')).toBeTruthy();
+      const material = floor.material as THREE.MeshStandardMaterial;
+      if (room.floorFinish === 'oak' || room.floorFinish === 'polished') {
+        expect(material.map?.repeat.x).toBe(1);
+        expect(material.map?.repeat.y).toBe(1);
+      } else {
+        expect(material.map).toBeNull();
+      }
+    }
+
+    const smallLayout = buildUnifiedLayout({ room: rooms[0], items: [] }, [], {});
+    const largeLayout = buildUnifiedLayout({ room: rooms[3], items: [] }, [], {});
+    const wallPostPositions = (layout: THREE.Group) => {
+      const wall = layout.getObjectByName('room-wall-west');
+      const positions: number[] = [];
+      wall?.traverse((object) => {
+        if (object.name === 'glass-wall-post') positions.push(object.position.z);
+      });
+      return positions.sort((a, b) => a - b);
+    };
+    const smallPosts = wallPostPositions(smallLayout);
+    const largePosts = wallPostPositions(largeLayout);
+    expect(largePosts.length).toBeGreaterThan(smallPosts.length);
+    for (const positions of [smallPosts, largePosts]) {
+      for (let index = 1; index < positions.length; index += 1) {
+        expect(positions[index] - positions[index - 1]).toBeLessThanOrEqual(2.5);
+        expect(positions[index] - positions[index - 1]).toBeGreaterThanOrEqual(0.5);
+      }
+    }
+
+    const north = smallLayout.getObjectByName('room-wall-north');
+    let plasterThickness: number | undefined;
+    north?.traverse((object) => {
+      if (object.name === 'plaster-wall-panel' && object instanceof THREE.Mesh) {
+        plasterThickness = object.geometry.parameters.depth;
+      }
+    });
+    expect(plasterThickness).toBeCloseTo(rooms[0].wallThickness);
+    const south = smallLayout.getObjectByName('room-wall-south');
+    let entranceWidth: number | undefined;
+    south?.traverse((object) => {
+      if (object.name === 'entrance-threshold' && object instanceof THREE.Mesh) {
+        entranceWidth = object.geometry.parameters.width;
+      }
+    });
+    expect(entranceWidth).toBeCloseTo(Math.min(3, rooms[0].floorWidth * 0.6));
+    const glass = smallLayout.getObjectByName('room-walls');
+    let nonRaycastGlassCount = 0;
+    glass?.traverse((object) => {
+      if (
+        object instanceof THREE.Mesh
+        && (object.name === 'glass-wall-pane' || object.name === 'entrance-transom')
+        && object.raycast !== THREE.Object3D.prototype.raycast
+      ) {
+        nonRaycastGlassCount += 1;
+      }
+    });
+    expect(nonRaycastGlassCount).toBeGreaterThan(0);
+  });
+
+  it('shares floor and plaster textures across room sizes and releases cached textures', () => {
+    installCanvasStub();
+    const oakSmall = buildUnifiedLayout({ room: createRoom('oak', 4, 3), items: [] }, [], {});
+    const oakLarge = buildUnifiedLayout({ room: createRoom('oak', 24, 18), items: [] }, [], {});
+    const polishedSmall = buildUnifiedLayout({ room: createRoom('polished', 4, 3), items: [] }, [], {});
+    const polishedLarge = buildUnifiedLayout({ room: createRoom('polished', 24, 18), items: [] }, [], {});
+    const plasterSmall = oakSmall.getObjectByName('plaster-wall-panel') as THREE.Mesh;
+    const plasterLarge = oakLarge.getObjectByName('plaster-wall-panel') as THREE.Mesh;
+    const mapOf = (object: THREE.Object3D) => (object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    const oakMap = ((oakSmall.getObjectByName('room-floor') as THREE.Mesh).material as THREE.MeshStandardMaterial).map!;
+    const oakLargeMap = ((oakLarge.getObjectByName('room-floor') as THREE.Mesh).material as THREE.MeshStandardMaterial).map!;
+    const polishedMaterial = (polishedSmall.getObjectByName('room-floor') as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+    const polishedLargeMaterial = (polishedLarge.getObjectByName('room-floor') as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+    const plasterMap = mapOf(plasterSmall).map!;
+
+    expect(oakMap).toBe(oakLargeMap);
+    expect(polishedMaterial.map).toBe(polishedLargeMaterial.map);
+    expect(polishedMaterial.roughnessMap).toBe(polishedLargeMaterial.roughnessMap);
+    expect(plasterMap).toBe(mapOf(plasterLarge).map);
+    const oakUvs = (oakSmall.getObjectByName('room-floor') as THREE.Mesh).geometry.getAttribute('uv');
+    const oakLargeUvs = (oakLarge.getObjectByName('room-floor') as THREE.Mesh).geometry.getAttribute('uv');
+    expect(Math.max(...Array.from({ length: oakUvs.count }, (_, index) => oakUvs.getX(index)))).toBeCloseTo(1);
+    expect(Math.max(...Array.from({ length: oakLargeUvs.count }, (_, index) => oakLargeUvs.getX(index)))).toBeCloseTo(6);
+
+    const seat = itemFor(typeFor('tableForFour'), 'table', 1.2, 1, 0.9);
+    const woodModel = buildCatalogModel({ item: seat, definition: typeFor('tableForFour') });
+    const woodTexture = (() => {
+      let texture: THREE.Texture | null = null;
+      woodModel.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          const material = object.material as THREE.MeshStandardMaterial;
+          texture ??= material.map;
+        }
+      });
+      return texture;
+    })();
+    const markerModel = buildCatalogModel({
+      item: seat,
+      definition: typeFor('tableForFour'),
+      state: 'reserved',
+    });
+    let markerTexture: THREE.Texture | null = null;
+    markerModel.traverse((object) => {
+      if (object instanceof THREE.Sprite) markerTexture = object.material.map;
+    });
+
+    const textures = [
+      oakMap,
+      polishedMaterial.map!,
+      polishedMaterial.roughnessMap!,
+      plasterMap,
+      woodTexture!,
+      markerTexture!,
+    ];
+    const disposeSpies = textures.map((texture) => vi.spyOn(texture, 'dispose'));
+    disposeCachedTextures();
+    for (const dispose of disposeSpies) expect(dispose).toHaveBeenCalledOnce();
+  });
+});

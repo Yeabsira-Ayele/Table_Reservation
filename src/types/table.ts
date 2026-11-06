@@ -57,6 +57,7 @@ export interface CatalogVariant {
   key: string;
   label: string;
   swatch?: string;
+  componentId?: string;
 }
 
 export interface ChildTemplate {
@@ -82,6 +83,7 @@ export interface ItemTypeDef {
   variants?: CatalogVariant[];
   childTemplate?: ChildTemplate[];
   modelBuilder: string;
+  componentId?: string;
 }
 
 export type Catalog = ItemTypeDef[];
