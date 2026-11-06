@@ -18,8 +18,12 @@ const LushFicus = dynamic(() => import("../components/LushFicus"), { ssr: false 
 const PolishedFloor = dynamic(() => import("../components/PolishedFloor"), { ssr: false });
 const OakFloor = dynamic(() => import("../components/OakFloor"), { ssr: false });
 const WineGlass = dynamic(() => import("../components/WineGlass"), { ssr: false });
+const GlassPartition = dynamic(() => import("../components/GlassPartition"), { ssr: false });
+const SlattedDivider = dynamic(() => import("../components/SlattedDivider"), { ssr: false });
 
 type Id =
+  | "divider"
+  | "partition"
   | "wineglass"
   | "oakfloor"
   | "floor"
@@ -39,6 +43,8 @@ type Id =
 type View = Id | "all";
 
 const TABS: { id: View; label: string }[] = [
+  { id: "divider", label: "Slatted divider" },
+  { id: "partition", label: "Glass partition" },
   { id: "wineglass", label: "Wine glass" },
   { id: "oakfloor", label: "Oak floor" },
   { id: "floor", label: "Polished floor" },
@@ -59,6 +65,8 @@ const TABS: { id: View; label: string }[] = [
 ];
 
 const SCENES: Record<Id, React.ComponentType> = {
+  divider: SlattedDivider,
+  partition: GlassPartition,
   wineglass: WineGlass,
   oakfloor: OakFloor,
   floor: PolishedFloor,
@@ -87,7 +95,7 @@ const btn = (active: boolean): React.CSSProperties => ({
 });
 
 export default function Page() {
-  const [view, setView] = useState<View>("wineglass");
+  const [view, setView] = useState<View>("divider");
   const ids = (view === "all" ? Object.keys(SCENES) : [view]) as Id[];
 
   return (
