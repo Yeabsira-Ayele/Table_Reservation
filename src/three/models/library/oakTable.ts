@@ -6,7 +6,7 @@ export const NATIVE = { width: 1.2, depth: 0.78, height: 0.776 };
 export type { BuildSpec } from './spec';
 
 export function build(spec: BuildSpec): THREE.Group {
-  return cachedModel('oakTable', spec, buildOriginalOakTable, true);
+  return cachedModel('oakTable', spec, buildOriginalOakTable);
 }
 
 export function buildTable(spec: BuildSpec): THREE.Group {

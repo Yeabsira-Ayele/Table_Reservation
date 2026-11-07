@@ -151,8 +151,6 @@ export function patchItem(
     }
   }
   if (bounded.rotation !== undefined) bounded.rotation = Math.round(bounded.rotation);
-  if (bounded.posX !== undefined) bounded.posX = Math.round(bounded.posX);
-  if (bounded.posZ !== undefined) bounded.posZ = Math.round(bounded.posZ);
   return {
     ...document,
     items: document.items.map((item) => item.id === id ? { ...item, ...bounded } : item),

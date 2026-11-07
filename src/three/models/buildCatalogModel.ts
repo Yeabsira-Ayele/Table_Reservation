@@ -43,6 +43,7 @@ const METAL = '#292d30';
 const BRASS = '#b68b4d';
 const GLASS = '#a8d0d8';
 const CUSHION = '#806b5e';
+const TABLE_CHAIR_SIZE = { width: 1.125, depth: 1.125, height: 1.875 };
 const NAMED_PAINT_COLORS = new Set([
   'white', 'black', 'red', 'green', 'blue', 'brown', 'gray', 'grey', 'tan',
   'beige', 'ivory', 'navy', 'teal', 'orange', 'purple', 'pink', 'yellow',
@@ -159,9 +160,7 @@ function createTable(options: ModelBuildOptions): THREE.Group {
       depth,
     })) {
       const chair = buildDetailedComponent(chairComponentId, {
-        width: height * 0.6,
-        depth: height * 0.6,
-        height,
+        ...TABLE_CHAIR_SIZE,
         variant: item.variant,
         paint: validPaintColor(item.color) ? item.color : null,
       });
@@ -226,9 +225,7 @@ function createTable(options: ModelBuildOptions): THREE.Group {
     depth,
   })) {
     const chair = buildChair({
-      width: height * 0.6,
-      depth: height * 0.6,
-      height,
+      ...TABLE_CHAIR_SIZE,
       variant: item.variant,
       color: validPaintColor(item.color) ? item.color : null,
       modelBuilder: definition.modelBuilder,
@@ -427,8 +424,21 @@ function createPartition(item: Item): THREE.Group {
 
 function createDecor(options: ModelBuildOptions): THREE.Group {
   const { item, definition } = options;
+  const detailed = buildDetailedComponent(itemComponentId(item, definition), {
+    width: item.width,
+    depth: item.depth,
+    height: item.height,
+    variant: item.variant,
+    paint: validPaintColor(item.color) ? item.color : null,
+  });
+  if (detailed) return detailed;
   switch (definition.modelBuilder) {
     case 'plants':
+    case 'yarrowBouquet':
+    case 'flowerVase':
+    case 'arecaPalm':
+    case 'braidedFicus':
+    case 'lushFicus':
       return createPlants(item);
     case 'kitchen':
     case 'openKitchen':
@@ -499,6 +509,11 @@ function buildModel(options: ModelBuildOptions): THREE.Group {
     case 'featureWall':
     case 'videoWall':
     case 'plants':
+    case 'yarrowBouquet':
+    case 'flowerVase':
+    case 'arecaPalm':
+    case 'braidedFicus':
+    case 'lushFicus':
     case 'partitions':
     case 'kitchenDoor':
       return createDecor(options);
@@ -528,6 +543,11 @@ const registry: Readonly<Record<string, ModelBuilder>> = {
   featureWall: buildModel,
   videoWall: buildModel,
   plants: buildModel,
+  yarrowBouquet: buildModel,
+  flowerVase: buildModel,
+  arecaPalm: buildModel,
+  braidedFicus: buildModel,
+  lushFicus: buildModel,
   partitions: buildModel,
   pumpkinChair: buildModel,
   hornChair: buildModel,

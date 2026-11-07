@@ -52,5 +52,15 @@ describe('normalizeDocument', () => {
       shape: 'rect',
       zoneId: null,
     });
+
+    const roundHornChairTable = {
+      ...draftResponse.draft.data,
+      items: draftResponse.draft.data.items.map((item) => ({
+        ...item,
+        typeKey: 'horn-chair-table',
+        shape: 'round',
+      })),
+    };
+    expect(normalizeDocument(roundHornChairTable).items[0]?.shape).toBe('rect');
   });
 });

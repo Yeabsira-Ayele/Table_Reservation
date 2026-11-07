@@ -179,8 +179,8 @@ function Inspector({
             </div>
           )}
           <div className="grid grid-cols-3 gap-2">
-            <NumberField label="X" value={item.posX} step={1} onChange={(posX) => onPatch({ posX })} />
-            <NumberField label="Z" value={item.posZ} step={1} onChange={(posZ) => onPatch({ posZ })} />
+            <NumberField label="X" value={item.posX} onChange={(posX) => onPatch({ posX })} />
+            <NumberField label="Z" value={item.posZ} onChange={(posZ) => onPatch({ posZ })} />
             <NumberField label="Rotation" value={item.rotation} step={1} onChange={(rotation) => onPatch({ rotation })} />
           </div>
         </>
@@ -271,6 +271,10 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
     return [...groups];
   }, [addableTypes, search, shapeFilter]);
   const byId = useMemo(() => new Map(editor.items.map((item) => [item.id, item])), [editor.items]);
+  const previewItems = useMemo(
+    () => editor.items.map((item) => item.typeKey === 'horn-chair-table' ? { ...item, chairCount: 0, shape: 'rect' } : item),
+    [editor.items],
+  );
   const childrenByParent = useMemo(() => {
     const children = new Map<string, Item[]>();
     for (const item of editor.items) {
@@ -432,25 +436,6 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
 
   return (
     <div className="space-y-4">
-      <section aria-label="Layout publishing" className="sticky top-28 z-20 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex flex-wrap items-center gap-2">
-          <p aria-live="polite" className={`mr-auto text-sm ${editor.unsaved ? 'font-medium' : 'text-muted-foreground'}`}>
-            {editor.unsaved ? 'Unsaved changes' : editor.dirty ? 'Draft saved' : 'No unpublished changes'}
-          </p>
-          <Button size="sm" variant="outline" disabled={!editor.unsaved || editor.busy !== null} onClick={() => void editor.save()}>Save draft</Button>
-          <Button size="sm" variant="outline" disabled={editor.busy !== null || (!editor.dirty && !editor.hasServerDraft)} onClick={() => void editor.discard()}>Discard</Button>
-          <Button size="sm" disabled={!editor.dirty || editor.busy !== null} onClick={() => void editor.publish()}>
-            {editor.busy === 'publish' ? 'Publishing…' : 'Publish'}
-          </Button>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{editor.busy === 'save' ? 'Saving draft…' : editor.busy === 'discard' ? 'Discarding…' : `${editor.items.length} items`}</span>
-          <span className="grow" />
-          <Button size="sm" variant="ghost" disabled={!editor.canUndo || editor.busy !== null} onClick={editor.undo}>Undo</Button>
-          <Button size="sm" variant="ghost" disabled={!editor.canRedo || editor.busy !== null} onClick={editor.redo}>Redo</Button>
-        </div>
-      </section>
-
       {editor.notice && <p role="status" className="rounded-lg bg-soft px-3 py-2 text-sm">{editor.notice}</p>}
       {availabilityError && <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{availabilityError}</p>}
       {editor.failure && (
@@ -505,7 +490,7 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
           <div className="h-[min(65vh,44rem)] min-h-80 overflow-hidden rounded-xl border border-border bg-background">
             {activeView === '3d' ? (
               <UnifiedLayoutRenderer
-                layout={{ room: editor.room, items: editor.items }}
+                layout={{ room: editor.room, items: previewItems }}
                 catalog={types}
                 className="h-full"
                 onItemClick={editor.select}
@@ -538,7 +523,7 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
                 onDrop={(event) => dropType(event.dataTransfer.getData('text/plain'), event)}
               >
                 <rect x={-editor.room.floorWidth / 2} y={-editor.room.floorDepth / 2} width={editor.room.floorWidth} height={editor.room.floorDepth} fill="var(--soft)" stroke={editor.room.wallsHidden ? 'transparent' : 'var(--foreground)'} strokeWidth="0.08" />
-                {editor.items.map((item) => {
+                {previewItems.map((item) => {
                   const position = itemPosition(item);
                   const width = Math.max(item.width, 0.3);
                   const depth = Math.max(item.depth, 0.3);
@@ -662,6 +647,25 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
           setDeleteTarget(null);
         }}>Delete cascade</Button>
       </Dialog>
+
+      <footer aria-label="Layout publishing" className="sticky bottom-0 z-20 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
+          <p aria-live="polite" className={`mr-auto text-sm ${editor.unsaved ? 'font-medium' : 'text-muted-foreground'}`}>
+            {editor.unsaved ? 'Unsaved changes' : editor.dirty ? 'Draft saved' : 'No unpublished changes'}
+          </p>
+          <Button size="sm" variant="outline" disabled={!editor.unsaved || editor.busy !== null} onClick={() => void editor.save()}>Save draft</Button>
+          <Button size="sm" variant="outline" disabled={editor.busy !== null || (!editor.dirty && !editor.hasServerDraft)} onClick={() => void editor.discard()}>Discard</Button>
+          <Button size="sm" disabled={!editor.dirty || editor.busy !== null} onClick={() => void editor.publish()}>
+            {editor.busy === 'publish' ? 'Publishing…' : 'Publish'}
+          </Button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{editor.busy === 'save' ? 'Saving draft…' : editor.busy === 'discard' ? 'Discarding…' : `${editor.items.length} items`}</span>
+          <span className="grow" />
+          <Button size="sm" variant="ghost" disabled={!editor.canUndo || editor.busy !== null} onClick={editor.undo}>Undo</Button>
+          <Button size="sm" variant="ghost" disabled={!editor.canRedo || editor.busy !== null} onClick={editor.redo}>Redo</Button>
+        </div>
+      </footer>
     </div>
   );
 }

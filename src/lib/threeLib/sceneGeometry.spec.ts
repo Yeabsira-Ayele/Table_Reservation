@@ -78,6 +78,15 @@ describe('seatPositions', () => {
       expect(seatPositions({ chairCount: count, shape: 'round', width: 1.4, depth: 1.4 }).length).toBe(count);
     }
   });
+
+  it('increases spacing between rectangular and round chairs', () => {
+    const rectangular = seatPositions({ chairCount: 4, shape: 'rect', width: 2, depth: 1 });
+    expect(Math.abs(rectangular[0][0] - rectangular[1][0])).toBeCloseTo(1.375);
+    expect(Math.abs(rectangular[0][1])).toBeGreaterThan(1 / 2 + 0.395);
+
+    const round = seatPositions({ chairCount: 4, shape: 'round', width: 2, depth: 2 });
+    expect(Math.hypot(round[0][0], round[0][1])).toBeCloseTo((1 + 0.395) * 1.5);
+  });
 });
 
 describe('room geometry', () => {

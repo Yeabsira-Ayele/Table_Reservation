@@ -26,6 +26,7 @@ import {
   CURVED_BOOTH_NATIVE_SIZE,
   CURVED_BOOTH_TABLE_NATIVE_SIZE,
 } from '../../components/CurvedBooth';
+import { buildOriginalPumpkinChair } from './pumpkinChair';
 import { buildDetailedComponent } from '../../componentRegistry';
 
 const canvasContext = new Proxy({}, {
@@ -69,14 +70,11 @@ function modelSize(model: THREE.Group) {
 function assertSize(
   model: THREE.Group,
   size: { width: number; depth: number; height: number },
-  preserveAspectRatio = false,
-  nativeSize = size,
 ) {
   const actual = modelSize(model);
-  const ratio = size.width / nativeSize.width;
   expect(actual.width).toBeCloseTo(size.width, 2);
-  expect(actual.height).toBeCloseTo(preserveAspectRatio ? nativeSize.height * ratio : size.height, 2);
-  expect(actual.depth).toBeCloseTo(preserveAspectRatio ? nativeSize.depth * ratio : size.depth, 2);
+  expect(actual.height).toBeCloseTo(size.height, 2);
+  expect(actual.depth).toBeCloseTo(size.depth, 2);
   expect(actual.minY).toBeCloseTo(0, 2);
 }
 
@@ -152,16 +150,16 @@ describe('converted furniture library', () => {
       barStool: await import('./barStool'),
     };
     const cases = [
-      { key: 'bistroSet', module: modules.bistroSet, native: modules.bistroSet.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'oakBistro', module: modules.oakBistro, native: modules.oakBistro.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'diningSet', module: modules.diningSet, native: modules.diningSet.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'oakTable', module: modules.oakTable, native: modules.oakTable.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'boothSofa', module: modules.boothSofa, native: modules.boothSofa.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'curvedBooth', module: modules.curvedBooth, native: modules.curvedBooth.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'pumpkinChair', module: modules.pumpkinChair, native: modules.pumpkinChair.NATIVE, min: [0.1, 0.05, 0.1], max: [20, 10, 10], preserveAspectRatio: false },
-      { key: 'barStool', module: modules.barStool, native: modules.barStool.NATIVE, min: [0.25, 0.25, 0.4], max: [1, 1, 1.5], preserveAspectRatio: true },
-      { key: 'glassPartition', module: await import('./glassPartition'), native: (await import('./glassPartition')).NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
-      { key: 'slattedDivider', module: await import('./slattedDivider'), native: (await import('./slattedDivider')).NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2], preserveAspectRatio: true },
+      { key: 'bistroSet', module: modules.bistroSet, native: modules.bistroSet.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'oakBistro', module: modules.oakBistro, native: modules.oakBistro.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'diningSet', module: modules.diningSet, native: modules.diningSet.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'oakTable', module: modules.oakTable, native: modules.oakTable.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'boothSofa', module: modules.boothSofa, native: modules.boothSofa.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'curvedBooth', module: modules.curvedBooth, native: modules.curvedBooth.NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'pumpkinChair', module: modules.pumpkinChair, native: modules.pumpkinChair.NATIVE, min: [0.1, 0.05, 0.1], max: [20, 10, 10] },
+      { key: 'barStool', module: modules.barStool, native: modules.barStool.NATIVE, min: [0.25, 0.25, 0.4], max: [1, 1, 1.5] },
+      { key: 'glassPartition', module: await import('./glassPartition'), native: (await import('./glassPartition')).NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
+      { key: 'slattedDivider', module: await import('./slattedDivider'), native: (await import('./slattedDivider')).NATIVE, min: [0.5, 0.5, 0.35], max: [5, 5, 2] },
     ] as const;
     const firstBuildTimes: Record<string, number> = {};
 
@@ -169,27 +167,21 @@ describe('converted furniture library', () => {
       const buildStart = performance.now();
       const nativeSpec = { ...entry.native, paint: null, variant: 'unknown-variant' };
       const nativeModel = entry.module.build(nativeSpec);
-      const referenceSize = modelSize(nativeModel);
-      assertSize(nativeModel, entry.native, entry.preserveAspectRatio, referenceSize);
+      assertSize(nativeModel, entry.native);
       firstBuildTimes[entry.key] = performance.now() - buildStart;
 
       const minSpec = { width: entry.min[0], depth: entry.min[1], height: entry.min[2], paint: null };
       const maxSpec = { width: entry.max[0], depth: entry.max[1], height: entry.max[2], paint: null };
-      assertSize(entry.module.build(minSpec), minSpec, entry.preserveAspectRatio, referenceSize);
-      assertSize(entry.module.build(maxSpec), maxSpec, entry.preserveAspectRatio, referenceSize);
-      assertSize(entry.module.build({ ...nativeSpec }), entry.native, entry.preserveAspectRatio, referenceSize);
-      assertSize(entry.module.build({ ...minSpec }), minSpec, entry.preserveAspectRatio, referenceSize);
-      assertSize(entry.module.build({ ...maxSpec }), maxSpec, entry.preserveAspectRatio, referenceSize);
+      assertSize(entry.module.build(minSpec), minSpec);
+      assertSize(entry.module.build(maxSpec), maxSpec);
+      assertSize(entry.module.build({ ...nativeSpec }), entry.native);
+      assertSize(entry.module.build({ ...minSpec }), minSpec);
+      assertSize(entry.module.build({ ...maxSpec }), maxSpec);
 
       if ('buildTable' in entry.module) {
         const tableSpec = 'TABLE_NATIVE' in entry.module ? entry.module.TABLE_NATIVE : entry.native;
         const tableModel = entry.module.buildTable({ ...tableSpec, paint: null });
-        assertSize(
-          tableModel,
-          tableSpec,
-          entry.preserveAspectRatio,
-          modelSize(tableModel),
-        );
+        assertSize(tableModel, tableSpec);
       }
       if ('buildChair' in entry.module) {
         const chairSpec = {
@@ -199,12 +191,7 @@ describe('converted furniture library', () => {
           paint: '#8b7664',
         };
         const chair = entry.module.buildChair(chairSpec);
-        if (entry.preserveAspectRatio) {
-          expect(chair.scale.x).toBeCloseTo(chair.scale.y);
-          expect(chair.scale.y).toBeCloseTo(chair.scale.z);
-        } else {
-          assertSize(chair, chairSpec);
-        }
+        assertSize(chair, chairSpec);
       }
     }
 
@@ -220,8 +207,6 @@ describe('converted furniture library', () => {
       assertSize(
         entry.module.build({ ...entry.native, paint: null }),
         entry.native,
-        entry.preserveAspectRatio,
-        modelSize(entry.module.build({ ...entry.native, paint: null })),
       );
     }
     expect(canvasBuildCount()).toBe(firstPassTextureCount);
@@ -244,6 +229,7 @@ describe('converted furniture library', () => {
       ['dining-table', buildOriginalDiningTable(diningMaterials), buildDetailedComponent('dining-set-table', { width: 1.34, depth: 1.34, height: 0.752, paint: null })!],
       ['dining-chair', buildOriginalDiningChair(diningMaterials), buildDetailedComponent('dining-set-chair', { width: 0.46, depth: 0.44, height: 0.74, paint: null })!],
       ['bar-stool', buildOriginalBarStool(barStoolMaterials.terracotta), buildDetailedComponent('bar-stool', { width: 0.46, depth: 0.5, height: 0.965, paint: null })!],
+      ['pumpkin-chair', buildOriginalPumpkinChair({ width: 1, depth: 1, height: 0.7, paint: null }), buildDetailedComponent('pumpkin-chair', { width: 1, depth: 1, height: 0.7, paint: null })!],
       ['glass-partition', buildOriginalGlassPartition(), buildDetailedComponent('glass-partition', { ...GLASS_PARTITION_NATIVE, paint: null })!],
       ['slatted-divider', buildOriginalSlattedDivider(), buildDetailedComponent('slatted-divider', { ...SLATTED_DIVIDER_NATIVE, paint: null })!],
       ['curved-booth', buildOriginalCurvedBooth(), buildDetailedComponent('curved-booth', { ...CURVED_BOOTH_NATIVE_SIZE, paint: null })!],

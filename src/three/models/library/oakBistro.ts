@@ -14,14 +14,14 @@ export function buildTable(spec: BuildSpec): THREE.Group {
   return cachedModel('oakBistro-table', spec, () => {
     const materials = createOakBistroMaterials();
     return buildOriginalOakBistroTable(materials);
-  }, true);
+  });
 }
 
 export function buildChair(spec: BuildSpec): THREE.Group {
   return cachedModel('oakBistro-chair', spec, () => {
     const materials = createOakBistroMaterials();
     return buildOriginalOakBistroChair(materials);
-  }, true);
+  });
 }
 
 export function build(spec: BuildSpec): THREE.Group {

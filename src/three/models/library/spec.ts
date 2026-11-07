@@ -15,7 +15,6 @@ export function cachedModel(
   key: string,
   spec: BuildSpec,
   create: () => THREE.Group,
-  preserveAspectRatio = false,
 ): THREE.Group {
   const cacheKey = `${key}:${spec.width}:${spec.depth}:${spec.height}:${spec.variant ?? ''}`;
   let prototype = prototypes.get(cacheKey);
@@ -24,13 +23,11 @@ export function cachedModel(
     prototype.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(prototype);
     const size = bounds.getSize(new THREE.Vector3());
-    const scale = preserveAspectRatio
-      ? new THREE.Vector3().setScalar(spec.width / Math.max(size.x, 0.0001))
-      : new THREE.Vector3(
-        spec.width / Math.max(size.x, 0.0001),
-        spec.height / Math.max(size.y, 0.0001),
-        spec.depth / Math.max(size.z, 0.0001),
-      );
+    const scale = new THREE.Vector3(
+      spec.width / Math.max(size.x, 0.0001),
+      spec.height / Math.max(size.y, 0.0001),
+      spec.depth / Math.max(size.z, 0.0001),
+    );
     const center = bounds.getCenter(new THREE.Vector3());
     prototype.scale.copy(scale);
     prototype.position.set(-center.x * scale.x, -bounds.min.y * scale.y, -center.z * scale.z);

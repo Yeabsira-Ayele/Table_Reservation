@@ -9,6 +9,13 @@ import * as pumpkinChair from './models/library/pumpkinChair';
 import * as barStool from './models/library/barStool';
 import * as glassPartition from './models/library/glassPartition';
 import * as slattedDivider from './models/library/slattedDivider';
+import * as videoWall from './models/library/videoWallModel';
+import * as openKitchen from './models/library/openKitchenModel';
+import * as yarrowBouquet from './models/library/yarrowBouquetModel';
+import * as flowerVase from './models/library/flowerVaseModel';
+import * as arecaPalm from './models/library/arecaPalmModel';
+import * as braidedFicus from './models/library/braidedFicusModel';
+import * as lushFicus from './models/library/lushFicusModel';
 import type { BuildSpec } from './models/library/spec';
 import type { Item, ItemTypeDef } from '@/types/table';
 
@@ -27,6 +34,13 @@ export const COMPONENT_IDS = [
   'bar-stool',
   'glass-partition',
   'slatted-divider',
+  'video-wall',
+  'open-kitchen',
+  'yarrow-bouquet',
+  'flower-vase',
+  'areca-palm',
+  'braided-ficus',
+  'lush-ficus',
 ] as const;
 
 export type ComponentId = (typeof COMPONENT_IDS)[number];
@@ -48,6 +62,13 @@ const COMPONENT_BUILDERS: Readonly<Record<ComponentId, ComponentBuilder>> = {
   'bar-stool': barStool.build,
   'glass-partition': glassPartition.build,
   'slatted-divider': slattedDivider.build,
+  'video-wall': videoWall.build,
+  'open-kitchen': openKitchen.build,
+  'yarrow-bouquet': yarrowBouquet.build,
+  'flower-vase': flowerVase.build,
+  'areca-palm': arecaPalm.build,
+  'braided-ficus': braidedFicus.build,
+  'lush-ficus': lushFicus.build,
 };
 
 export function isComponentId(value: unknown): value is ComponentId {
@@ -86,6 +107,13 @@ export function catalogComponentId(
     tableForFour: 'oak-table',
     groupTable: 'oak-table',
     roundTable: 'bistro-set-table',
+    videoWall: 'video-wall',
+    openKitchen: 'open-kitchen',
+    yarrowBouquet: 'yarrow-bouquet',
+    flowerVase: 'flower-vase',
+    arecaPalm: 'areca-palm',
+    braidedFicus: 'braided-ficus',
+    lushFicus: 'lush-ficus',
   };
   if (builderId[modelBuilder]) return builderId[modelBuilder];
 

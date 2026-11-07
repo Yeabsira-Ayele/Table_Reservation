@@ -12,11 +12,16 @@ export interface SeatLayoutInput {
 }
 
 const ROUND_ANGLE_OFFSET = Math.PI / 2;
+const CHAIR_SPACING_SCALE = 1.5;
+const MIN_CHAIR_GAP = 0.25;
 
 function centeredOffsets(count: number, span: number): number[] {
   if (count < 1) return [];
   if (count === 1) return [0];
-  const spacing = Math.min(0.7, span / (count - 1));
+  const spacing = Math.min(
+    1.125 + MIN_CHAIR_GAP,
+    (span * CHAIR_SPACING_SCALE) / (count - 1),
+  );
   return Array.from({ length: count }, (_, index) =>
     (index - (count - 1) / 2) * spacing,
   );
@@ -28,7 +33,7 @@ export function seatPositions(item: SeatLayoutInput): Seat[] {
   if (!count) return [];
 
   if (item.shape === 'round') {
-    const radius = Math.max(item.width, item.depth) / 2 + CHAIR_CENTER_REACH;
+    const radius = (Math.max(item.width, item.depth) / 2 + CHAIR_CENTER_REACH) * CHAIR_SPACING_SCALE;
     return Array.from({ length: count }, (_, index) => {
       const angle = (index * Math.PI * 2) / count + ROUND_ANGLE_OFFSET;
       return [
@@ -44,7 +49,7 @@ export function seatPositions(item: SeatLayoutInput): Seat[] {
   const front = centeredOffsets(frontCount, item.width);
   const back = centeredOffsets(backCount, item.width);
   return [
-    ...front.map((x): Seat => [x, item.depth / 2 + CHAIR_CENTER_REACH, Math.PI]),
-    ...back.map((x): Seat => [x, -item.depth / 2 - CHAIR_CENTER_REACH, 0]),
+    ...front.map((x): Seat => [x, item.depth / 2 + CHAIR_CENTER_REACH * CHAIR_SPACING_SCALE, Math.PI]),
+    ...back.map((x): Seat => [x, -item.depth / 2 - CHAIR_CENTER_REACH * CHAIR_SPACING_SCALE, 0]),
   ];
 }

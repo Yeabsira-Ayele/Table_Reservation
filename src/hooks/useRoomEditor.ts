@@ -51,7 +51,9 @@ export function normalizeDocument(value: unknown): RoomEditorDocument {
   if (!Array.isArray(data.items)) throw new Error('The admin layout response is missing its item list.');
   return {
     room: data.room === null ? { ...DEFAULT_ROOM } : normalizeRoom(data.room),
-    items: data.items.map(normalizeItem),
+    items: data.items.map(normalizeItem).map((item) =>
+      item.typeKey === 'horn-chair-table' ? { ...item, shape: 'rect' } : item,
+    ),
   };
 }
 

@@ -12,9 +12,9 @@ export const TABLE_NATIVE = CURVED_BOOTH_TABLE_NATIVE_SIZE;
 export type { BuildSpec } from './spec';
 
 export function build(spec: BuildSpec): THREE.Group {
-  return cachedModel('curvedBooth', spec, buildOriginalCurvedBooth, true);
+  return cachedModel('curvedBooth', spec, buildOriginalCurvedBooth);
 }
 
 export function buildTable(spec: BuildSpec): THREE.Group {
-  return cachedModel('curvedBooth-table', spec, buildOriginalCurvedBoothTable, true);
+  return cachedModel('curvedBooth-table', spec, buildOriginalCurvedBoothTable);
 }

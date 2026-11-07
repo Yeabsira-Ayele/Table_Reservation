@@ -6,5 +6,5 @@ export const NATIVE = NATIVE_SIZE;
 export type { BuildSpec } from './spec';
 
 export function build(spec: BuildSpec): THREE.Group {
-  return cachedModel('slattedDivider', spec, buildOriginalSlattedDivider, true);
+  return cachedModel('slattedDivider', spec, buildOriginalSlattedDivider);
 }

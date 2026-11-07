@@ -8,6 +8,7 @@ import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
 import type { Catalog, LayoutDocument } from '@/types/table';
 import { buildUnifiedLayout, findInteractiveItem, findLayoutItem } from '@/three/UnifiedLayout';
+import { disposeModelResources } from '@/three/disposeModelResources';
 import { applyRestaurantLighting } from '@/three/lighting';
 
 interface UnifiedLayoutRendererProps {
@@ -146,7 +147,7 @@ export function UnifiedLayoutRenderer({
         if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
         return;
       }
-      onItemPositionChange?.(finished.id, Math.round(finished.group.position.x), Math.round(finished.group.position.z));
+      onItemPositionChange?.(finished.id, finished.group.position.x, finished.group.position.z);
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     };
     const onPointerUp = (event: PointerEvent) => finishDrag(event, true);
@@ -176,13 +177,7 @@ export function UnifiedLayoutRenderer({
       controls.enabled = true;
       controls.dispose();
       scene.remove(layoutGroup);
-      layoutGroup.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.geometry.dispose();
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        materials.forEach((material) => material.dispose());
-      });
+      disposeModelResources(layoutGroup);
       cleanupLighting();
       renderer.dispose();
     };

@@ -6,6 +6,7 @@ import {
   deleteItemCascade,
   initialHistory,
   patchItem,
+  publishPayload,
   redoHistory,
   undoHistory,
   validateRoomEditorDocument,
@@ -84,6 +85,25 @@ describe('room editor history and catalog bounds', () => {
     const before = document([item()]);
     expect(patchItem(before, 'table-1', { chairCount: 99 }, catalog).items[0]?.chairCount).toBe(4);
     expect(patchItem(before, 'table-1', { chairCount: 0 }, catalog).items[0]?.chairCount).toBe(2);
+  });
+
+  it('preserves fractional X and Z positions for saved layouts', () => {
+    const before = document([item()]);
+    const moved = patchItem(before, 'table-1', {
+      posX: 1.375,
+      posZ: -2.625,
+      width: 1.75,
+      depth: 0.85,
+      height: 0.7,
+    }, catalog);
+
+    expect(publishPayload(moved, 'version-1').items[0]).toMatchObject({
+      posX: 1.375,
+      posZ: -2.625,
+      width: 1.75,
+      depth: 0.85,
+      height: 0.7,
+    });
   });
 
   it('undoes and redoes add, move, resize and variant edits', () => {

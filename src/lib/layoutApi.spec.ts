@@ -112,6 +112,23 @@ describe('normalizeItem', () => {
     });
   });
 
+  it('restores fractional positions and all three saved dimensions', () => {
+    expect(normalizeItem({
+      ...validItem,
+      posX: 1.375,
+      posZ: -2.625,
+      width: 1.275,
+      depth: 0.825,
+      height: 0.735,
+    })).toMatchObject({
+      posX: 1.375,
+      posZ: -2.625,
+      width: 1.275,
+      depth: 0.825,
+      height: 0.735,
+    });
+  });
+
   it('accepts a live item when retiredAt is omitted from the response', () => {
     expect(
       normalizeItem({

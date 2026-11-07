@@ -74,7 +74,10 @@ function itemFor(type: ItemTypeDef, id: string, width: number, depth: number, he
 
 function typeFor(modelBuilder: string): ItemTypeDef {
   const seat = ['barSeat', 'hornChair', 'pumpkinChair'].includes(modelBuilder);
-  const decor = ['openKitchen', 'kitchen', 'toilet', 'entrance', 'featureWall', 'videoWall', 'plants', 'partitions', 'kitchenDoor'].includes(modelBuilder);
+  const decor = [
+    'openKitchen', 'kitchen', 'toilet', 'entrance', 'featureWall', 'videoWall', 'plants',
+    'yarrowBouquet', 'flowerVase', 'arecaPalm', 'braidedFicus', 'lushFicus', 'partitions', 'kitchenDoor',
+  ].includes(modelBuilder);
   return {
     typeKey: modelBuilder,
     label: modelBuilder,
@@ -110,6 +113,18 @@ describe('unified restaurant renderer', () => {
     expect(first.children.length).toBeGreaterThan(4);
     expect(firstMesh.geometry).not.toBe(secondMesh.geometry);
     expect(new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).x).toBeCloseTo(spec.width);
+
+    const differentlySized = buildDetailedComponent('booth-sofa', {
+      width: 1.8,
+      depth: 0.42,
+      height: 0.72,
+      paint: null,
+    })!;
+    const differentSize = new THREE.Box3().setFromObject(differentlySized).getSize(new THREE.Vector3());
+    expect(differentSize.x).toBeCloseTo(1.8);
+    expect(differentSize.y).toBeCloseTo(0.72);
+    expect(differentSize.z).toBeCloseTo(0.42);
+    expect(differentlySized.children[0]).not.toBe(first.children[0]);
   });
 
   it('builds every registered catalog model at min/max sizes with selection on and off', () => {
@@ -129,6 +144,40 @@ describe('unified restaurant renderer', () => {
         }
       }
     }
+  });
+
+  it('keeps surrounding chair size independent from table dimensions', () => {
+    installCanvasStub();
+    const definition = typeFor('hornChairTable');
+    const defaultSize = definition.defaultSize;
+    const buildChairSize = (width: number, depth: number, height: number) => {
+      const model = buildCatalogModel({
+        item: itemFor(definition, 'horn-table', width, depth, height),
+        definition,
+      });
+      const chair = model.children[1];
+      expect(chair).toBeDefined();
+      const size = new THREE.Box3().setFromObject(chair).getSize(new THREE.Vector3());
+      return size;
+    };
+
+    const defaultChair = buildChairSize(
+      defaultSize.width,
+      defaultSize.depth,
+      defaultSize.height,
+    );
+    const chairBesideDifferentSizeTable = buildChairSize(
+      defaultSize.width * 2,
+      defaultSize.depth * 1.5,
+      defaultSize.height * 1.25,
+    );
+
+    expect(defaultChair.x).toBeCloseTo(1.125);
+    expect(defaultChair.z).toBeCloseTo(1.125);
+    expect(defaultChair.y).toBeCloseTo(1.875);
+    expect(chairBesideDifferentSizeTable.x).toBeCloseTo(defaultChair.x);
+    expect(chairBesideDifferentSizeTable.z).toBeCloseTo(defaultChair.z);
+    expect(chairBesideDifferentSizeTable.y).toBeCloseTo(defaultChair.y);
   });
 
   it('adds cached markers to bookable SEAT and sofa items only when needed', () => {
@@ -188,12 +237,14 @@ describe('unified restaurant renderer', () => {
     expect(seatMarkerHeight).toBeLessThan(sofaMarkerHeight!);
   });
 
-  it('does not add chairs to compound kitchen models', () => {
+  it('uses the detailed open kitchen without generating duplicate child seats', () => {
     installCanvasStub();
     const definition = { ...typeFor('openKitchen'), category: 'COMPOUND_SEATING' as const };
     const item = { ...itemFor(definition, 'kitchen', 2, 1, 1), chairCount: 6 };
     const model = buildCatalogModel({ item, definition });
-    expect(model.children.some((child) => child instanceof THREE.Group)).toBe(false);
+    expect(model.name).toBe('openKitchenBar');
+    expect(model.getObjectByName('openKitchenBar')).toBe(model);
+    expect(model.children.some((child) => child.userData.itemId)).toBe(false);
 
     const unknownDefinition = { ...definition, modelBuilder: 'unknownCompoundModel' };
     const unknownItem = { ...item, typeKey: unknownDefinition.typeKey };

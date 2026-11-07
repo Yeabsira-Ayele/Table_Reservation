@@ -17,6 +17,11 @@ const EMPTY: OpeningHour[] = DAYS.map((_, day_of_week) => ({
   close_time: '17:00',
 }));
 
+export function completeOpeningHoursWeek(rows: OpeningHour[]): OpeningHour[] {
+  const byDay = new Map(rows.map((day) => [day.day_of_week, day]));
+  return EMPTY.map((defaultDay) => byDay.get(defaultDay.day_of_week) ?? defaultDay);
+}
+
 export function OpeningHoursView() {
   const [days, setDays] = useState<OpeningHour[] | null>(null);
   const [saved, setSaved] = useState<OpeningHour[] | null>(null);
@@ -29,7 +34,7 @@ export function OpeningHoursView() {
     let active = true;
     getOpeningHours().then((rows) => {
       if (!active) return;
-      const ordered = [...rows].sort((a, b) => a.day_of_week - b.day_of_week);
+      const ordered = completeOpeningHoursWeek(rows);
       setDays(ordered);
       setSaved(ordered);
       setError(null);
@@ -53,7 +58,7 @@ export function OpeningHoursView() {
     setNotice(null);
   }
 
-  async function save() {
+  async function publish() {
     if (!days || validation || busy) return;
     setBusy(true);
     setError(null);
@@ -62,7 +67,7 @@ export function OpeningHoursView() {
       const result = await updateOpeningHours(days);
       setDays(result);
       setSaved(result);
-      setNotice('Opening hours saved.');
+      setNotice('Opening hours published. The public website and booking availability now use these hours.');
     } catch (cause) {
       setError(humanizeApiError(cause));
     } finally {
@@ -77,12 +82,13 @@ export function OpeningHoursView() {
 
   return (
     <div className="max-w-3xl space-y-4">
+      <p className="text-sm text-muted-foreground">Edit the weekly schedule, then publish to apply it to the public website and booking availability.</p>
       {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-lg bg-success/10 p-3 text-sm">{notice}</p>}
       {validation && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{validation}</p>}
       <div className="space-y-3">
         {DAYS.map((name, dayIndex) => {
-          const day = days.find((entry) => entry.day_of_week === dayIndex) ?? EMPTY[dayIndex]!;
+          const day = days.find((entry) => entry.day_of_week === dayIndex)!;
           return (
             <Card key={dayIndex} className="grid gap-3 sm:grid-cols-[1fr_auto_1fr_1fr] sm:items-end">
               <h2 className="font-medium">{name}</h2>
@@ -102,7 +108,7 @@ export function OpeningHoursView() {
           );
         })}
       </div>
-      <Button disabled={busy || !dirty || Boolean(validation)} onClick={() => void save()}>{busy ? 'Saving…' : 'Save opening hours'}</Button>
+      <Button disabled={busy || !dirty || Boolean(validation)} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish opening hours'}</Button>
     </div>
   );
 }

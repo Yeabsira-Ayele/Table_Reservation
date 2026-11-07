@@ -5,7 +5,7 @@ import { cachedModel, paintable, shadow, type BuildSpec } from './spec';
 export const NATIVE = { width: 1, depth: 1, height: 0.7 };
 export type { BuildSpec } from './spec';
 
-function buildArmchair(spec: BuildSpec): THREE.Group {
+function createPumpkinChair(spec: BuildSpec): THREE.Group {
   const group = new THREE.Group();
   const boucle = paintable(fabricMaterial('boucle', '#8a2a1c'));
   const radius = Math.min(spec.width, spec.depth) * 0.48;
@@ -39,8 +39,12 @@ function buildArmchair(spec: BuildSpec): THREE.Group {
   return group;
 }
 
+export function buildOriginalPumpkinChair(spec: BuildSpec): THREE.Group {
+  return cachedModel('pumpkinChair', spec, () => createPumpkinChair(spec));
+}
+
 export function build(spec: BuildSpec): THREE.Group {
-  return cachedModel('pumpkinChair', spec, () => buildArmchair(spec));
+  return buildOriginalPumpkinChair(spec);
 }
 
 export function buildOttoman(spec: BuildSpec): THREE.Group {

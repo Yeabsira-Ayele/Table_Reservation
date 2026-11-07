@@ -9,5 +9,5 @@ export function build(spec: BuildSpec): THREE.Group {
   return cachedModel('barStool', spec, () => {
     const { terracotta } = createBarStoolMaterials();
     return buildOriginalBarStool(terracotta);
-  }, true);
+  });
 }
