@@ -16,6 +16,11 @@ export type UploadedImage = {
   bytes: number;
 };
 
+function providerHttpStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object' || !('http_code' in error)) return undefined;
+  return typeof error.http_code === 'number' ? error.http_code : undefined;
+}
+
 /**
  * Pulls the Cloudinary public_id out of one of OUR delivery URLs, or returns null.
  * Only URLs on this account's cloud, under the "restaurant/" folder and carrying a
@@ -111,7 +116,13 @@ export class CloudinaryService {
         bytes: result.bytes,
       };
     } catch (error) {
-      this.logger.error(`Cloudinary upload failed: ${(error as Error)?.message ?? error}`);
+      const status = providerHttpStatus(error);
+      this.logger.error(`Cloudinary image upload failed${status ? ` (provider status ${status})` : ''}`);
+      if (status === 401) {
+        throw new ServiceUnavailableException(
+          'Image storage rejected the server credentials. Verify the Cloudinary cloud name, API key, and API secret.',
+        );
+      }
       throw new ServiceUnavailableException('The image could not be uploaded. Please try again.');
     }
   }

@@ -51,7 +51,9 @@ When a record's photo is replaced, or the record is deleted, the old image is re
 Cloudinary **after** the database change succeeds - and only if it is one of our own
 `restaurant/...` images that no other record still uses.
 
-On PATCH/PUT, `null` clears an optional field and an omitted field is left unchanged.
+On PATCH/PUT, `null` clears an optional field and an omitted field is left unchanged. The
+admin forms provide a **Remove image** action for optional photos; saving clears the URL,
+then removes the old Cloudinary asset only when no other database row references it.
 
 ## Admin endpoints
 

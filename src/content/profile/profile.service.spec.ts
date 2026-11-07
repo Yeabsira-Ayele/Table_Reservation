@@ -21,10 +21,18 @@ describe('ProfileService', () => {
   });
 
   it('keeps omitted fields, clears null fields', async () => {
-    const { svc, tx } = build({ id: 1, name: 'Old', phone: '+251911', logo_url: 'https://l/1.png', photo_url: null });
+    const { svc, tx, images } = build({
+      id: 1,
+      name: 'Old',
+      phone: '+251911',
+      logo_url: 'https://l/1.png',
+      photo_url: null,
+    });
     await svc.update(1, { name: 'New', logo_url: null });
     const update = tx.restaurantProfile.upsert.mock.calls[0][0].update;
     expect(update).toEqual({ name: 'New', logo_url: null }); // phone untouched
+    expect(images.releaseIfUnused).toHaveBeenCalledWith('https://l/1.png');
+    expect(tx.restaurantProfile.upsert.mock.invocationCallOrder[0]).toBeLessThan(images.releaseIfUnused.mock.invocationCallOrder[0]);
   });
 
   it('removes the replaced logo only after saving', async () => {

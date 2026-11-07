@@ -1,6 +1,7 @@
 import { ItemCategory, ItemStatus } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { generateCatalogChildren } from './item-catalog.js';
+import { ITEM_CATALOG } from './item-catalog.js';
 import { validateCatalogItem, validateCatalogItems } from './item-validation.js';
 
 const table = (overrides: Record<string, unknown> = {}) => ({
@@ -23,6 +24,76 @@ const table = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('catalog item validation', () => {
+  it('publishes the detailed component identifier for catalog reconstruction', () => {
+    const booth = ITEM_CATALOG.find((item) => item.typeKey === 'curved-booth');
+    expect(booth).toMatchObject({
+      modelBuilder: 'curvedBooth',
+      componentId: 'curved-booth',
+      defaultSize: { width: 5.88, depth: 1.46, height: 2.35 },
+    });
+    expect(validateCatalogItem({
+      ...table(),
+      typeKey: 'curved-booth',
+      category: ItemCategory.SEATING,
+      width: 5.88,
+      depth: 1.46,
+      height: 2.35,
+      shape: 'round',
+    })).toEqual([]);
+  });
+
+  it('publishes the remaining detailed models at their default dimensions', () => {
+    const expected = [
+      ['video-wall', 'videoWall', 'video-wall', { width: 2.52, depth: 0.58, height: 2.24 }],
+      ['open-kitchen', 'openKitchen', 'open-kitchen', { width: 8.55, depth: 5.21, height: 3.6 }],
+      ['yarrow-bouquet', 'yarrowBouquet', 'yarrow-bouquet', { width: 1.911, depth: 1.963, height: 1.911 }],
+      ['flower-vase', 'flowerVase', 'flower-vase', { width: 2.028, depth: 1.95, height: 1.976 }],
+      ['areca-palm', 'arecaPalm', 'areca-palm', { width: 2.47, depth: 2.041, height: 2.262 }],
+      ['braided-ficus', 'braidedFicus', 'braided-ficus', { width: 2.275, depth: 2.002, height: 2.548 }],
+      ['lush-ficus', 'lushFicus', 'lush-ficus', { width: 2.145, depth: 2.106, height: 2.496 }],
+    ] as const;
+
+    for (const [typeKey, modelBuilder, componentId, defaultSize] of expected) {
+      expect(ITEM_CATALOG.find((item) => item.typeKey === typeKey)).toMatchObject({
+        modelBuilder,
+        componentId,
+        defaultSize,
+      });
+    }
+  });
+
+  it('uses independent default scales for tables, chairs, sofas, and plants', () => {
+    const expectedSizes = {
+      'table-2': { width: 1.35, depth: 1.35, height: 1.40625 },
+      'table-4': { width: 2.25, depth: 1.35, height: 1.40625 },
+      'group-table': { width: 2.7, depth: 1.8, height: 1.40625 },
+      'round-table': { width: 2.1, depth: 2.1, height: 1.40625 },
+      'bistro-set': { width: 1.8, depth: 1.8, height: 1.40625 },
+      'oak-bistro': { width: 1.8, depth: 1.8, height: 1.40625 },
+      'dining-set': { width: 2.7, depth: 1.5, height: 1.40625 },
+      'horn-chair-table': { width: 2.25, depth: 1.35, height: 1.40625 },
+      sofa: { width: 4, depth: 1.8, height: 1.7 },
+      'booth-sofa': { width: 4.4, depth: 2, height: 2.2 },
+      'curved-booth': { width: 5.88, depth: 1.46, height: 2.35 },
+      bar: { width: 4.5, depth: 1.2, height: 1.575 },
+      'pumpkin-chair': { width: 2.25, depth: 2.25, height: 2.5 },
+      'horn-chair': { width: 7, depth: 7, height: 5 },
+      'bar-seat': { width: 1.125, depth: 1.125, height: 1.875 },
+      plants: { width: 2.34, depth: 2.34, height: 3.25 },
+      'yarrow-bouquet': { width: 1.911, depth: 1.963, height: 1.911 },
+      'flower-vase': { width: 2.028, depth: 1.95, height: 1.976 },
+      'areca-palm': { width: 2.47, depth: 2.041, height: 2.262 },
+      'braided-ficus': { width: 2.275, depth: 2.002, height: 2.548 },
+      'lush-ficus': { width: 2.145, depth: 2.106, height: 2.496 },
+    } as const;
+
+    for (const [typeKey, defaultSize] of Object.entries(expectedSizes)) {
+      expect(ITEM_CATALOG.find((item) => item.typeKey === typeKey)).toMatchObject({
+        defaultSize,
+      });
+    }
+  });
+
   it('enforces catalog chair-count bounds', () => {
     expect(validateCatalogItem(table({ chairCount: 3 }))).toContain(
       'chairCount must be between 1 and 2 for table-2',
@@ -78,5 +149,6 @@ describe('catalog item validation', () => {
     expect(children.every((child) => child.typeKey === 'bar-seat')).toBe(true);
     expect(children.every((child) => child.category === ItemCategory.SEAT)).toBe(true);
     expect(children.every((child) => child.parentId === 'bar-id')).toBe(true);
+    expect(children[1].posX - children[0].posX).toBeCloseTo(1.125);
   });
 });

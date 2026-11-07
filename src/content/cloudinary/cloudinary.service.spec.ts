@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 
 const upload_stream = vi.fn();
 const destroy = vi.fn();
@@ -74,10 +74,28 @@ describe('CloudinaryService', () => {
 
   it('turns an upload failure into a 503 without leaking details', async () => {
     configure();
+    const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     upload_stream.mockImplementation((_o, cb) => ({ end: () => cb(new Error('api_secret=leak'), undefined) }));
     const err = await new CloudinaryService().upload(Buffer.from('x'), 'chefs').catch((e) => e);
     expect(err).toBeInstanceOf(ServiceUnavailableException);
     expect(JSON.stringify(err.getResponse())).not.toContain('leak');
+    expect(errorLog).toHaveBeenCalledWith('Cloudinary image upload failed');
+    errorLog.mockRestore();
+  });
+
+  it('gives a safe credential hint when Cloudinary rejects authentication', async () => {
+    configure();
+    const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    upload_stream.mockImplementation((_o, cb) => ({
+      end: () => cb(Object.assign(new Error('Invalid API secret'), { http_code: 401 }), undefined),
+    }));
+    const err = await new CloudinaryService().upload(Buffer.from('x'), 'food').catch((e) => e);
+    expect(err).toBeInstanceOf(ServiceUnavailableException);
+    expect(err.getResponse()).toMatchObject({
+      message: 'Image storage rejected the server credentials. Verify the Cloudinary cloud name, API key, and API secret.',
+    });
+    expect(errorLog).toHaveBeenCalledWith('Cloudinary image upload failed (provider status 401)');
+    errorLog.mockRestore();
   });
 
   it('destroyByPublicId never throws', async () => {

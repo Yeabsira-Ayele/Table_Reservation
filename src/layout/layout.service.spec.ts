@@ -110,9 +110,9 @@ function publishHarness(protection: boolean, bookingHistory = false) {
         updated_at: new Date(),
       })),
     },
-    $transaction: async (callback: (client: any) => unknown) => callback(tx),
+    $transaction: vi.fn(async (callback: (client: any) => unknown) => callback(tx)),
   };
-  return { service: new LayoutService(prisma), liveItem, tx };
+  return { service: new LayoutService(prisma), liveItem, tx, prisma };
 }
 
 describe('LayoutService catalog-backed drafts', () => {
@@ -402,7 +402,7 @@ describe('LayoutService catalog-backed drafts', () => {
   });
 
   it('allows a removal with booking protection disabled', async () => {
-    const { service, tx } = publishHarness(false);
+    const { service, tx, prisma } = publishHarness(false);
     const { version } = await service.getDraft(1);
     const response = await service.publish(1, {
       base_version: version,
@@ -411,6 +411,14 @@ describe('LayoutService catalog-backed drafts', () => {
     });
     expect(response).toMatchObject({ changed: true });
     expect(tx.item.deleteMany).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({
+        isolationLevel: 'Serializable',
+        maxWait: 10_000,
+        timeout: 60_000,
+      }),
+    );
   });
 
   it('retires instead of deleting an item with booking history when protection is disabled', async () => {
