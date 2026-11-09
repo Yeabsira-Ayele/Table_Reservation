@@ -106,6 +106,7 @@ export function catalogComponentId(
     tableForTwo: 'oak-table',
     tableForFour: 'oak-table',
     groupTable: 'oak-table',
+    decorativeTable: 'oak-table',
     roundTable: 'bistro-set-table',
     videoWall: 'video-wall',
     openKitchen: 'open-kitchen',

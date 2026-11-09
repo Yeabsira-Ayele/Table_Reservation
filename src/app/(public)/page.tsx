@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
@@ -32,14 +33,13 @@ const sectionClass = "scroll-mt-20 py-14 md:py-20";
 const containerClass = "mx-auto max-w-6xl px-4";
 
 export default async function HomePage() {
-  const [profileResult, hoursResult, categoriesResult, foodResult, chefsResult, testimonialsResult] =
+  const [profileResult, hoursResult, categoriesResult, foodResult, chefsResult] =
     await Promise.all([
       loadSection(getPublicProfile()),
       loadSection(getPublicHours()),
       loadSection(getPublicCategories()),
       loadSection(getPublicFoodItems()),
       loadSection(getPublicChefs()),
-      loadSection(getPublicTestimonials()),
     ]);
 
   const profile = profileResult.data;
@@ -48,11 +48,10 @@ export default async function HomePage() {
   const categories = categoriesResult.data;
   const foodItems = foodResult.data;
   const chefs = chefsResult.data;
-  const testimonials = testimonialsResult.data;
 
   return (
     <>
-      <section id="restaurant" className="relative isolate overflow-hidden border-b border-border bg-soft">
+      <section id="restaurant" className="relative isolate overflow-hidden border-b border-border bg-background">
         {profile?.photo_url && (
           <Image
             src={profile.photo_url}
@@ -90,7 +89,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section aria-labelledby="layout-heading" className={`${sectionClass} bg-soft`}>
+      <section aria-labelledby="layout-heading" className={`${sectionClass} bg-background`}>
         <div className={containerClass}>
           <div className="mb-7 text-center">
             <h2 id="layout-heading" className="font-serif text-3xl font-semibold md:text-4xl">Explore the restaurant</h2>
@@ -104,7 +103,7 @@ export default async function HomePage() {
 
       <HoursSection hours={hours} failed={hoursResult.failed} />
 
-      <section id="menu" aria-labelledby="menu-heading" className={`${sectionClass} bg-soft`}>
+      <section id="menu" aria-labelledby="menu-heading" className={`${sectionClass} bg-background`}>
         <div className={containerClass}>
           <SectionHeading id="menu-heading" title="Menu" />
           {categoriesResult.failed || foodResult.failed
@@ -122,14 +121,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="testimonials" aria-labelledby="testimonials-heading" className={`${sectionClass} bg-soft`}>
-        <div className={containerClass}>
-          <SectionHeading id="testimonials-heading" title="Guest stories" />
-          {testimonialsResult.failed
-            ? <InlineFailure section="guest stories" />
-            : testimonials?.length ? <PeopleGrid people={testimonials} kind="testimonial" /> : <p className="text-center text-muted-foreground">Guest stories will appear here when available.</p>}
-        </div>
-      </section>
+      <Suspense fallback={<TestimonialsFallback />}>
+        <TestimonialsSection />
+      </Suspense>
 
       <section id="contact" aria-labelledby="contact-heading" className={sectionClass}>
         <div className={`${containerClass} max-w-3xl`}>
@@ -140,6 +134,33 @@ export default async function HomePage() {
         </div>
       </section>
     </>
+  );
+}
+
+async function TestimonialsSection() {
+  const result = await loadSection(getPublicTestimonials());
+  return (
+    <section id="testimonials" aria-labelledby="testimonials-heading" className={`${sectionClass} bg-background`}>
+      <div className={containerClass}>
+        <SectionHeading id="testimonials-heading" title="Guest stories" />
+        {result.failed
+          ? <InlineFailure section="guest stories" />
+          : result.data?.length
+            ? <PeopleGrid people={result.data} kind="testimonial" />
+            : <p className="text-center text-muted-foreground">Guest stories will appear here when available.</p>}
+      </div>
+    </section>
+  );
+}
+
+function TestimonialsFallback() {
+  return (
+    <section aria-labelledby="testimonials-heading" aria-busy="true" className={`${sectionClass} bg-background`}>
+      <div className={containerClass}>
+        <SectionHeading id="testimonials-heading" title="Guest stories" />
+        <p role="status" className="text-center text-muted-foreground">Loading guest stories…</p>
+      </div>
+    </section>
   );
 }
 

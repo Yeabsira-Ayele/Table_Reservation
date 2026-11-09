@@ -5,11 +5,82 @@ import { buildCatalogModel } from './models';
 import { buildRoom } from './UnifiedRoom';
 import { snapWallMountedItem } from '@/lib/threeLib/room';
 
+const AVAILABILITY_LABEL_HEIGHT = 1.15;
+const AVAILABILITY_LABEL_PIXEL_HEIGHT = 13;
+
 export interface UnifiedLayoutOptions {
   interactiveIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   stateFor?: (item: Item) => UnitState;
   renderer?: THREE.WebGLRenderer;
+}
+
+function buildAvailabilityLabel(state: UnitState, itemId: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 192;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not create an availability label.');
+
+  context.imageSmoothingEnabled = false;
+  const isAvailable = state === 'available';
+  const text = isAvailable
+    ? 'AVAILABLE'
+    : state === 'reserved' || state === 'occupied'
+      ? 'BOOKED'
+      : state === 'too_small'
+        ? 'TOO SMALL'
+        : 'UNAVAILABLE';
+  context.fillStyle = isAvailable ? '#15803d' : state === 'too_small' ? '#b45309' : '#b91c1c';
+  context.beginPath();
+  context.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 44);
+  context.fill();
+  context.fillStyle = '#ffffff';
+  context.font = 'bold 96px Arial, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    sizeAttenuation: true,
+    toneMapped: false,
+  });
+  const label = new THREE.Sprite(material);
+  label.name = `${text.toLowerCase().replaceAll(' ', '-')}-availability-label`;
+  label.scale.set(1, 1 / (canvas.width / canvas.height), 1);
+  label.position.y = 0.16;
+  label.renderOrder = 10;
+  label.userData.itemId = itemId;
+  label.userData.modelResources = [texture, material];
+  label.userData.aspectRatio = canvas.width / canvas.height;
+  return label;
+}
+
+export function updateAvailabilityLabelSizes(
+  labels: THREE.Sprite[],
+  camera: THREE.PerspectiveCamera,
+  viewportHeight: number,
+): void {
+  if (viewportHeight <= 0) return;
+  const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
+  const effectiveFov = THREE.MathUtils.degToRad(camera.getEffectiveFOV());
+  for (const label of labels) {
+    const distance = cameraPosition.distanceTo(label.getWorldPosition(new THREE.Vector3()));
+    const worldHeight =
+      (AVAILABILITY_LABEL_PIXEL_HEIGHT * 2 * distance * Math.tan(effectiveFov / 2)) /
+      viewportHeight;
+    const ratio = label.userData.aspectRatio as number;
+    label.scale.set(worldHeight * ratio, worldHeight, 1);
+  }
 }
 
 export function buildUnifiedLayout(
@@ -70,7 +141,22 @@ export function buildUnifiedLayout(
       interactive: group.userData.interactive,
       state: options.stateFor?.(item),
       selected: options.selectedIds?.has(item.id) ?? false,
+      showStateMarker: !options.interactiveIds,
     }));
+    if (
+      options.interactiveIds &&
+      BOOKABLE_CATEGORIES.some((category) => category === item.category)
+    ) {
+      const state = options.stateFor?.(item);
+      if (state) {
+        const label = buildAvailabilityLabel(state, item.id);
+        label.userData.interactive = group.userData.interactive;
+        parent.updateWorldMatrix(true, false);
+        const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
+        label.position.y = AVAILABILITY_LABEL_HEIGHT - parentWorldY - item.elevation;
+        group.add(label);
+      }
+    }
     parent.add(group);
     for (const child of itemsByParent.get(item.id) ?? []) addItem(child, group);
   };

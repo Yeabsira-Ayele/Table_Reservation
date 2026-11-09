@@ -24,6 +24,7 @@ export interface ModelBuildOptions {
   interactive?: boolean;
   state?: UnitState;
   selected?: boolean;
+  showStateMarker?: boolean;
 }
 
 export type ModelBuilder = (options: ModelBuildOptions) => THREE.Group;
@@ -152,7 +153,9 @@ function createTable(options: ModelBuildOptions): THREE.Group {
       : componentId === 'oak-bistro-table'
         ? 'oak-bistro-chair'
         : 'dining-set-chair';
-    const count = item.category === 'COMPOUND_SEATING' ? 0 : item.chairCount ?? definition.defaultChairs ?? 0;
+    const count = item.category === 'COMPOUND_SEATING' || item.category === 'DECOR'
+      ? 0
+      : item.chairCount ?? definition.defaultChairs ?? 0;
     for (const [x, z, rotation] of seatPositions({
       chairCount: count,
       shape: item.shape ?? definition.shape ?? 'rect',
@@ -217,7 +220,9 @@ function createTable(options: ModelBuildOptions): THREE.Group {
     addBox(group, width * 0.62, 0.012, Math.min(0.34, depth * 0.42), standardMaterial('#d6c9b0', 0.85), 0, height - 0.005, 0);
   }
 
-  const count = item.category === 'COMPOUND_SEATING' ? 0 : item.chairCount ?? definition.defaultChairs ?? 0;
+  const count = item.category === 'COMPOUND_SEATING' || item.category === 'DECOR'
+    ? 0
+    : item.chairCount ?? definition.defaultChairs ?? 0;
   for (const [x, z, rotation] of seatPositions({
     chairCount: count,
     shape: item.shape ?? definition.shape ?? 'rect',
@@ -496,6 +501,7 @@ function buildModel(options: ModelBuildOptions): THREE.Group {
     case 'tableForTwo':
     case 'tableForFour':
     case 'groupTable':
+    case 'decorativeTable':
     case 'roundTable':
     case 'bistroSet':
     case 'oakBistro':
@@ -528,6 +534,7 @@ const registry: Readonly<Record<string, ModelBuilder>> = {
   tableForTwo: buildModel,
   tableForFour: buildModel,
   groupTable: buildModel,
+  decorativeTable: buildModel,
   roundTable: buildModel,
   bistroSet: buildModel,
   oakBistro: buildModel,
@@ -562,6 +569,7 @@ export function buildCatalogModel(options: ModelBuildOptions): THREE.Group {
   const builder = MODEL_BUILDERS[options.definition.modelBuilder] ?? buildModel;
   const model = builder(options);
   if (
+    options.showStateMarker !== false &&
     (options.item.category === 'SEATING' || options.item.category === 'SEAT')
     && ((options.state ?? 'available') !== 'available' || options.interactive)
   ) {

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Item, ItemTypeDef, Room } from '@/types/table';
-import { buildUnifiedLayout } from './UnifiedLayout';
+import { buildUnifiedLayout, updateAvailabilityLabelSizes } from './UnifiedLayout';
 import { buildCatalogModel, MODEL_BUILDERS, type UnitState } from './models/buildCatalogModel';
 import { disposeCachedTextures } from './textureCache';
+import { disposeModelResources } from './disposeModelResources';
 import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
 
 function installCanvasStub() {
@@ -76,7 +77,8 @@ function typeFor(modelBuilder: string): ItemTypeDef {
   const seat = ['barSeat', 'hornChair', 'pumpkinChair'].includes(modelBuilder);
   const decor = [
     'openKitchen', 'kitchen', 'toilet', 'entrance', 'featureWall', 'videoWall', 'plants',
-    'yarrowBouquet', 'flowerVase', 'arecaPalm', 'braidedFicus', 'lushFicus', 'partitions', 'kitchenDoor',
+    'yarrowBouquet', 'flowerVase', 'arecaPalm', 'braidedFicus', 'lushFicus', 'partitions',
+    'kitchenDoor', 'decorativeTable',
   ].includes(modelBuilder);
   return {
     typeKey: modelBuilder,
@@ -144,6 +146,109 @@ describe('unified restaurant renderer', () => {
         }
       }
     }
+  });
+
+  it('builds the rectangular decorative table without bookable chairs', () => {
+    installCanvasStub();
+    const definition = {
+      ...typeFor('decorativeTable'),
+      category: 'DECOR' as const,
+      componentId: 'oak-table',
+      shape: 'rect' as const,
+    };
+    const item = {
+      ...itemFor(definition, 'decorative-table', 2.25, 1.35, 1.40625),
+      chairCount: null,
+    };
+    const model = buildCatalogModel({ item, definition });
+    const sprites: THREE.Sprite[] = [];
+    model.traverse((object) => {
+      if (object instanceof THREE.Sprite) sprites.push(object);
+    });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+
+    expect(sprites).toHaveLength(0);
+    expect(size.x).toBeCloseTo(item.width, 2);
+    expect(size.z).toBeCloseTo(item.depth, 2);
+  });
+
+  it('adds unlit availability labels to bookable units in interactive layouts', () => {
+    installCanvasStub();
+    const definition = typeFor('roundTable');
+    const states: Record<string, UnitState> = {
+      available: 'available',
+      reserved: 'reserved',
+      occupied: 'occupied',
+      tooSmall: 'too_small',
+      unavailable: 'unavailable',
+    };
+    const items = Object.keys(states).map((id, index) =>
+      itemFor(definition, id, 1, 0.9, 0.6 + index * 0.4),
+    );
+    items[0]!.elevation = 0.25;
+    items[1]!.parentId = items[0]!.id;
+    const layout = buildUnifiedLayout(
+      { room: createRoom('oak'), items },
+      [definition],
+      {
+        interactiveIds: new Set(['available']),
+        stateFor: (item) => states[item.id],
+      },
+    );
+    const labels: THREE.Sprite[] = [];
+    const allSprites: THREE.Sprite[] = [];
+    layout.traverse((object) => {
+      if (!(object instanceof THREE.Sprite)) return;
+      allSprites.push(object);
+      if (object.name.endsWith('-availability-label')) labels.push(object);
+    });
+    layout.updateMatrixWorld(true);
+
+    expect(allSprites).toHaveLength(5);
+    expect(labels.map((label) => label.name)).toEqual([
+      'available-availability-label',
+      'booked-availability-label',
+      'booked-availability-label',
+      'too-small-availability-label',
+      'unavailable-availability-label',
+    ]);
+    expect(labels.every((label) => {
+      const material = label.material as THREE.SpriteMaterial;
+      const texture = material.map!;
+      return material.depthTest === false &&
+        material.sizeAttenuation === true &&
+        material.toneMapped === false &&
+        texture.generateMipmaps === false &&
+        texture.minFilter === THREE.LinearFilter &&
+        texture.magFilter === THREE.LinearFilter;
+    })).toBe(true);
+    expect(new Set(labels.map((label) =>
+      Number(label.getWorldPosition(new THREE.Vector3()).y.toFixed(5)),
+    ))).toEqual(new Set([1.15]));
+    expect(labels[0]?.userData.interactive).toBe(true);
+    expect(labels[1]?.userData.interactive).toBe(false);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+    const projectedHeights: number[] = [];
+    for (const distance of [12, 6, 3]) {
+      camera.position.set(0, 0, distance);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld(true);
+      updateAvailabilityLabelSizes(labels, camera, 288);
+      const label = labels[0]!;
+      const labelDistance = camera.position.distanceTo(label.getWorldPosition(new THREE.Vector3()));
+      projectedHeights.push(
+        Number((
+          (label.scale.y * 288) /
+          (2 * labelDistance * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2))
+        ).toFixed(5)),
+      );
+    }
+    expect(projectedHeights).toEqual([13, 13, 13]);
+
+    disposeModelResources(layout);
+    disposeCachedTextures();
   });
 
   it('keeps surrounding chair size independent from table dimensions', () => {

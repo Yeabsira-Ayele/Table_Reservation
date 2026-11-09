@@ -138,4 +138,5 @@ export const getPublicHours = () => publicApi<OpeningHour[]>('/opening-hours');
 export const getPublicCategories = () => publicApi<Array<{ category_id: number; name: string }>>('/food-categories');
 export const getPublicFoodItems = () => publicApi<PublicFoodItem[]>('/food-items');
 export const getPublicChefs = () => publicApi<PublicChef[]>('/chefs');
-export const getPublicTestimonials = () => publicApi<PublicTestimonial[]>('/testimonials');
+export const getPublicTestimonials = () =>
+  api<PublicTestimonial[]>('/testimonials', { cache: 'no-store' });

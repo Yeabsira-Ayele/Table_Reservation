@@ -7,7 +7,12 @@ import { useUnitInteraction, type UnitStates } from '@/hooks/useUnitInteraction'
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
 import type { Catalog, LayoutDocument } from '@/types/table';
-import { buildUnifiedLayout, findInteractiveItem, findLayoutItem } from '@/three/UnifiedLayout';
+import {
+  buildUnifiedLayout,
+  findInteractiveItem,
+  findLayoutItem,
+  updateAvailabilityLabelSizes,
+} from '@/three/UnifiedLayout';
 import { disposeModelResources } from '@/three/disposeModelResources';
 import { applyRestaurantLighting } from '@/three/lighting';
 
@@ -67,6 +72,12 @@ export function UnifiedLayoutRenderer({
       selectedIds: new Set(selectedUnitIds),
       stateFor: interactions.stateFor,
       renderer,
+    });
+    const availabilityLabels: THREE.Sprite[] = [];
+    layoutGroup.traverse((object) => {
+      if (object instanceof THREE.Sprite && object.userData.aspectRatio) {
+        availabilityLabels.push(object);
+      }
     });
     scene.add(layoutGroup);
 
@@ -161,6 +172,7 @@ export function UnifiedLayoutRenderer({
     let frame = 0;
     const render = () => {
       controls.update();
+      updateAvailabilityLabelSizes(availabilityLabels, camera, canvas.clientHeight);
       renderer.render(scene, camera);
       frame = requestAnimationFrame(render);
     };

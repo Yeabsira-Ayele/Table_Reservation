@@ -162,6 +162,7 @@ export async function api<T>(path: string, options: ApiRequestInit = {}): Promis
   try {
     response = await fetch(`${BASE}${path}`, {
       ...options,
+      cache: options.cache ?? (typeof window === 'undefined' ? undefined : 'no-store'),
       credentials: 'include',
       headers,
     });
