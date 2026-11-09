@@ -155,4 +155,72 @@ describe('AdminService', () => {
       }),
     );
   });
+
+  it('lists customers identified by phone with their linked booking counts', async () => {
+    const customers = [{ id: 'customer-id', phone: '+15551234567', _count: { bookings: 1 } }];
+    const findMany = vi.fn(async () => customers);
+    const queryRaw = vi.fn(async () => []);
+    const service = new AdminService({
+      customer: { findMany },
+      $queryRaw: queryRaw,
+    } as never);
+
+    await expect(service.getCustomers()).resolves.toEqual(customers);
+    expect(findMany).toHaveBeenCalledWith({
+      orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { bookings: true } } },
+    });
+    expect(queryRaw).toHaveBeenCalledOnce();
+  });
+
+  it('includes legacy reservation guests by phone when they have no customer row', async () => {
+    const queryRaw = vi.fn(async () => [{
+      phone: '+15551234567',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      createdAt: new Date('2026-01-01T10:00:00Z'),
+      updatedAt: new Date('2026-03-01T10:00:00Z'),
+      bookingCount: 2,
+    }]);
+    const service = new AdminService({
+      customer: { findMany: vi.fn(async () => []) },
+      $queryRaw: queryRaw,
+    } as never);
+
+    await expect(service.getCustomers()).resolves.toEqual([{
+      id: 'legacy:+15551234567',
+      name: 'Ada Lovelace',
+      phone: '+15551234567',
+      email: 'ada@example.com',
+      createdAt: new Date('2026-01-01T10:00:00Z'),
+      updatedAt: new Date('2026-03-01T10:00:00Z'),
+      _count: { bookings: 2 },
+    }]);
+  });
+
+  it('counts unlinked legacy bookings with bookings already linked to a customer', async () => {
+    const queryRaw = vi.fn(async () => [{
+      phone: '+15551234567',
+      name: 'Ada Lovelace',
+      email: null,
+      createdAt: new Date('2026-01-01T10:00:00Z'),
+      updatedAt: new Date('2026-03-01T10:00:00Z'),
+      bookingCount: 2,
+    }]);
+    const customer = {
+      id: 'customer-id',
+      phone: '+15551234567',
+      createdAt: new Date('2026-02-01T10:00:00Z'),
+      _count: { bookings: 1 },
+    };
+    const service = new AdminService({
+      customer: { findMany: vi.fn(async () => [customer]) },
+      $queryRaw: queryRaw,
+    } as never);
+
+    await expect(service.getCustomers()).resolves.toEqual([{
+      ...customer,
+      _count: { bookings: 3 },
+    }]);
+  });
 });

@@ -78,9 +78,10 @@ export const ITEM_CATALOG: readonly ItemTypeDefinition[] = [
   seating('oak-bistro', 'Oak bistro', 'oakBistro', { width: 1.8, depth: 1.8, height: 1.40625 }, 1, 2, { shape: 'round', componentId: 'oak-bistro-table', variants: [{ key: 'oak', label: 'Oak', swatch: '#9a6b3f' }] }),
   seating('dining-set', 'Dining set', 'diningSet', { width: 2.7, depth: 1.5, height: 1.40625 }, 4, 6, { shape: 'rect', componentId: 'dining-set-table' }),
   seating('horn-chair-table', 'Horn-chair table', 'hornChairTable', { width: 2.25, depth: 1.35, height: 1.40625 }, 2, 4, { shape: 'rect', componentId: 'dining-set-table' }),
-  seating('sofa', 'Sofa', 'sofa', { width: 4, depth: 1.8, height: 1.7 }, 1, 3, { componentId: 'booth-sofa' }),
-  seating('booth-sofa', 'Booth sofa', 'boothSofa', { width: 4.4, depth: 2, height: 2.2 }, 2, 6, { componentId: 'booth-sofa', maxSize: { width: 5, depth: 5, height: 2.5 } }),
-  seating('curved-booth', 'Curved booth', 'curvedBooth', { width: 5.88, depth: 1.46, height: 2.35 }, 1, 6, { shape: 'round', componentId: 'curved-booth', maxSize: { width: 6, depth: 5, height: 3 } }),
+  seating('sofa', 'Sofa', 'sofa', { width: 4, depth: 1.8, height: 1.7 }, 1, 4, { componentId: 'booth-sofa' }),
+  seating('booth-sofa', 'Booth sofa', 'boothSofa', { width: 4.4, depth: 2, height: 2.2 }, 2, 4, { componentId: 'booth-sofa', maxSize: { width: 5, depth: 5, height: 2.5 } }),
+  seating('curved-booth', 'Curved booth', 'curvedBooth', { width: 5.88, depth: 1.46, height: 2.35 }, 1, 4, { shape: 'round', componentId: 'curved-booth', maxSize: { width: 6, depth: 5, height: 3 } }),
+  decor('decorative-table', 'Rectangular decorative table', 'decorativeTable', { width: 2.25, depth: 1.35, height: 1.40625 }, { shape: 'rect', componentId: 'oak-table' }),
   {
     typeKey: 'bar',
     label: 'Bar',
@@ -145,6 +146,13 @@ export const ITEM_CATALOG_BY_KEY: ReadonlyMap<string, ItemTypeDefinition> = new 
 
 export function getCatalogItem(typeKey: string) {
   return ITEM_CATALOG_BY_KEY.get(typeKey);
+}
+
+const SOFA_TYPE_KEYS = new Set(['sofa', 'booth-sofa', 'curved-booth']);
+
+export function bookingCapacity(typeKey: string, chairCount: number | null): number {
+  if (SOFA_TYPE_KEYS.has(typeKey)) return 4;
+  return chairCount ?? 1;
 }
 
 export type CatalogItemInstance = {

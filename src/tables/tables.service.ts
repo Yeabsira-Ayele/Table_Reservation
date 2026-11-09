@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ItemStatus, Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
+import { bookingCapacity } from '../catalog/item-catalog.js';
 import { LIVE_RESERVATION_STATUSES } from '../reservations/reservation-status.js';
 import {
   dbTimeToHHmm,
@@ -102,7 +103,7 @@ export class TablesService {
         item.parent?.status === ItemStatus.UNAVAILABLE
       ) {
         state = 'unavailable';
-      } else if (partySize !== undefined && partySize > (item.chairCount ?? 1)) {
+      } else if (partySize !== undefined && partySize > bookingCapacity(item.typeKey, item.chairCount)) {
         state = 'too_small';
       } else if (clashing.some((booking) => booking.status === ReservationStatus.seated)) {
         state = 'occupied';
@@ -114,6 +115,7 @@ export class TablesService {
       const { parent: _parent, ...publicItem } = item;
       return {
         ...publicItem,
+        chairCount: bookingCapacity(item.typeKey, item.chairCount),
         booked_ranges: itemBookings.map((booking) => booking.range),
         state,
         available: state === 'available',

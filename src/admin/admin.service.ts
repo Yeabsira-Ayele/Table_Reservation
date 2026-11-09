@@ -220,9 +220,61 @@ export class AdminService {
   }
 
   async getCustomers() {
-    return this.prisma.customer.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { bookings: true } } },
+    type LegacyCustomer = {
+      phone: string;
+      name: string;
+      email: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+      bookingCount: number;
+    };
+    const [customers, legacyCustomers] = await Promise.all([
+      this.prisma.customer.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { bookings: true } } },
+      }),
+      this.prisma.$queryRaw<LegacyCustomer[]>(Prisma.sql`
+        SELECT
+          BTRIM("guest_phone") AS "phone",
+          (ARRAY_AGG("guest_name" ORDER BY "created_at" DESC, "id" DESC))[1] AS "name",
+          (ARRAY_AGG("guest_email" ORDER BY "created_at" DESC, "id" DESC))[1] AS "email",
+          MIN("created_at") AS "createdAt",
+          MAX("created_at") AS "updatedAt",
+          COUNT(*)::int AS "bookingCount"
+        FROM "booking_groups"
+        WHERE "customer_id" IS NULL AND BTRIM("guest_phone") <> ''
+        GROUP BY BTRIM("guest_phone")
+        ORDER BY MIN("created_at") DESC
+      `),
+    ]);
+
+    const legacyByPhone = new Map(
+      legacyCustomers.map((customer) => [customer.phone, customer]),
+    );
+    const merged = customers.map((customer) => {
+      const legacy = legacyByPhone.get(customer.phone.trim());
+      if (!legacy) return customer;
+      legacyByPhone.delete(customer.phone.trim());
+      return {
+        ...customer,
+        _count: { bookings: customer._count.bookings + legacy.bookingCount },
+      };
     });
+
+    for (const customer of legacyByPhone.values()) {
+      merged.push({
+        id: `legacy:${customer.phone}`,
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email,
+        createdAt: customer.createdAt,
+        updatedAt: customer.updatedAt,
+        _count: { bookings: customer.bookingCount },
+      });
+    }
+
+    return merged.sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
   }
 }

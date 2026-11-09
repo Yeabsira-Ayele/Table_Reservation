@@ -75,6 +75,7 @@ describe('catalog item validation', () => {
       sofa: { width: 4, depth: 1.8, height: 1.7 },
       'booth-sofa': { width: 4.4, depth: 2, height: 2.2 },
       'curved-booth': { width: 5.88, depth: 1.46, height: 2.35 },
+      'decorative-table': { width: 2.25, depth: 1.35, height: 1.40625 },
       bar: { width: 4.5, depth: 1.2, height: 1.575 },
       'pumpkin-chair': { width: 2.25, depth: 2.25, height: 2.5 },
       'horn-chair': { width: 7, depth: 7, height: 5 },
@@ -113,6 +114,37 @@ describe('catalog item validation', () => {
     expect(validateCatalogItem(table({ typeKey: 'not-in-catalog' }))).toContain(
       'Unknown item typeKey "not-in-catalog"',
     );
+  });
+
+  it('publishes the rectangular table as non-bookable decor', () => {
+    const decorativeTable = ITEM_CATALOG.find((item) => item.typeKey === 'decorative-table');
+    expect(decorativeTable).toMatchObject({
+      label: 'Rectangular decorative table',
+      category: ItemCategory.DECOR,
+      shape: 'rect',
+      modelBuilder: 'decorativeTable',
+      componentId: 'oak-table',
+      defaultSize: { width: 2.25, depth: 1.35, height: 1.40625 },
+    });
+    expect(validateCatalogItem({
+      id: 'decorative-table',
+      typeKey: 'decorative-table',
+      category: ItemCategory.DECOR,
+      name: 'Rectangular decorative table',
+      parentId: null,
+      posX: 0,
+      posZ: 0,
+      elevation: 0,
+      rotation: 0,
+      variant: null,
+      color: null,
+      props: null,
+      chairCount: null,
+      shape: 'rect',
+      width: 2.25,
+      depth: 1.35,
+      height: 1.40625,
+    })).toEqual([]);
   });
 
   it('rejects duplicate bookable names and status on decor', () => {

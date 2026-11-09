@@ -56,7 +56,7 @@ function build(parentStatus: ItemStatus = ItemStatus.AVAILABLE) {
     item: { findMany: vi.fn(async () => items) },
     bookingItem: { findMany: vi.fn(async () => bookings) },
   };
-  return { service: new TablesService(prisma), prisma };
+  return { service: new TablesService(prisma), prisma, items };
 }
 
 describe('TablesService unified item availability', () => {
@@ -72,6 +72,32 @@ describe('TablesService unified item availability', () => {
     const rows = await service.availability('2027-01-01', '12:00', '13:00', 3);
     expect(rows.find((row) => row.id === 'item-1')?.state).toBe('too_small');
     expect(rows.find((row) => row.id === 'item-2')?.state).toBe('available');
+  });
+
+  it('allows parties up to four at every sofa regardless of configured chair count', async () => {
+    const { service, items } = build();
+    for (const [index, typeKey] of ['sofa', 'booth-sofa', 'curved-booth'].entries()) {
+      items.push({
+        ...items[0]!,
+        id: `sofa-${index}`,
+        typeKey,
+        name: typeKey,
+        chairCount: index === 0 ? 1 : 6,
+      });
+    }
+
+    for (const partySize of [3, 4]) {
+      const rows = await service.availability('2027-01-01', '12:00', '13:00', partySize);
+      for (const id of ['sofa-0', 'sofa-1', 'sofa-2']) {
+        expect(rows.find((row) => row.id === id)?.state).toBe('available');
+        expect(rows.find((row) => row.id === id)?.chairCount).toBe(4);
+      }
+    }
+
+    const tooLarge = await service.availability('2027-01-01', '12:00', '13:00', 5);
+    for (const id of ['sofa-0', 'sofa-1', 'sofa-2']) {
+      expect(tooLarge.find((row) => row.id === id)?.state).toBe('too_small');
+    }
   });
 
   it('marks a SEAT unavailable when its parent is unavailable', async () => {

@@ -23,12 +23,14 @@ function build({
   itemCount = 1,
   parentUnavailable = false,
   closingTime,
+  typeKey = 'table-4',
 }: {
   clash?: boolean;
   capacity?: number;
   itemCount?: number;
   parentUnavailable?: boolean;
   closingTime?: string;
+  typeKey?: string;
 } = {}) {
   const ids = [
     dto.item_ids[0],
@@ -38,6 +40,7 @@ function build({
   ];
   const items = ids.map((id) => ({
     id,
+    typeKey,
     name: `Item ${id}`,
     category: parentUnavailable ? ItemCategory.SEAT : ItemCategory.SEATING,
     status: ItemStatus.AVAILABLE,
@@ -49,10 +52,12 @@ function build({
     mode: data.mode,
     items: data.items.create,
   }));
+  const customerUpsert = vi.fn(async () => ({ id: 'customer-id' }));
   const tx = {
     bookingItem: {
       findMany: vi.fn(async () => (clash ? [{ itemId: ids[1] ?? ids[0] }] : [])),
     },
+    customer: { upsert: customerUpsert },
     bookingGroup: { create: groupCreate },
   };
   const prisma: any = {
@@ -80,6 +85,7 @@ function build({
     service: new ReservationsService(prisma, settings as never),
     tx,
     groupCreate,
+    customerUpsert,
     settings,
     prisma,
   };
@@ -87,15 +93,51 @@ function build({
 
 describe('ReservationsService booking groups', () => {
   it('creates a solo booking group with denormalized booking items', async () => {
-    const { service, groupCreate } = build();
+    const { service, groupCreate, customerUpsert } = build();
     await service.create(dto);
     const createData = groupCreate.mock.calls[0][0].data;
+    expect(customerUpsert).toHaveBeenCalledWith({
+      where: { phone: dto.phone_number },
+      create: {
+        name: 'Ada Lovelace',
+        phone: dto.phone_number,
+        email: undefined,
+      },
+      update: { name: 'Ada Lovelace' },
+      select: { id: true },
+    });
     expect(createData.mode).toBe(BookingMode.SOLO);
     expect(createData.guestName).toBe('Ada Lovelace');
+    expect(createData.guestPhone).toBe(dto.phone_number);
+    expect(createData.customer).toEqual({ connect: { id: 'customer-id' } });
     expect(createData.items.create).toHaveLength(1);
     expect(createData.items.create[0]).toMatchObject({
       itemId: dto.item_ids[0],
       date: new Date('2099-01-01T00:00:00.000Z'),
+    });
+  });
+
+  it('updates the customer with the latest name and supplied email for the same phone', async () => {
+    const { service, customerUpsert, groupCreate } = build();
+    await service.create({
+      ...dto,
+      first_name: 'Augusta',
+      email: 'ada@example.com',
+      phone_number: ` ${dto.phone_number} `,
+    });
+
+    expect(customerUpsert).toHaveBeenCalledWith({
+      where: { phone: dto.phone_number },
+      create: {
+        name: 'Augusta Lovelace',
+        phone: dto.phone_number,
+        email: 'ada@example.com',
+      },
+      update: { name: 'Augusta Lovelace', email: 'ada@example.com' },
+      select: { id: true },
+    });
+    expect(groupCreate.mock.calls[0][0].data.customer).toEqual({
+      connect: { id: 'customer-id' },
     });
   });
 
@@ -115,6 +157,20 @@ describe('ReservationsService booking groups', () => {
     await expect(service.create({ ...dto, party_size: 2 })).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it('accepts a party of four for a sofa even when its stored chair count is smaller', async () => {
+    const { service, groupCreate } = build({ capacity: 1, typeKey: 'sofa' });
+    await expect(service.create({ ...dto, party_size: 4 })).resolves.toBeDefined();
+    expect(groupCreate).toHaveBeenCalledOnce();
+  });
+
+  it('does not allow more than four guests on a sofa', async () => {
+    const { service, groupCreate } = build({ capacity: 6, typeKey: 'booth-sofa' });
+    await expect(service.create({ ...dto, party_size: 5 })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(groupCreate).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate item ids', async () => {

@@ -146,6 +146,7 @@ model BookingItem {
   date      DateTime     @db.Date
   startTime DateTime     @map("start_time") @db.Time(6)
   endTime   DateTime     @map("end_time") @db.Time(6)
+  active    Boolean      @default(true)
   group     BookingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   item      Item         @relation(fields: [itemId], references: [id], onDelete: Restrict)
 

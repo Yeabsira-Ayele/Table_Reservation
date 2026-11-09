@@ -15,6 +15,7 @@ import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { LIVE_RESERVATION_STATUSES } from './reservation-status.js';
 import { isTimeBetween } from './time-range.js';
 import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
+import { bookingCapacity } from '../catalog/item-catalog.js';
 import { SettingsService } from '../settings/settings.service.js';
 
 const RESTAURANT_UTC_OFFSET = '+03:00';
@@ -106,7 +107,7 @@ export class ReservationsService {
       throw new BadRequestException('One or more selected items are unavailable');
     }
     const capacity = items.reduce(
-      (total, item) => total + (item.chairCount ?? 1),
+      (total, item) => total + bookingCapacity(item.typeKey, item.chairCount),
       0,
     );
     if (dto.party_size > capacity) {
@@ -157,19 +158,36 @@ export class ReservationsService {
             });
           }
 
+          const guestName = `${dto.first_name.trim()} ${dto.last_name.trim()}`.trim();
+          const guestPhone = dto.phone_number.trim();
+          const customer = await tx.customer.upsert({
+            where: { phone: guestPhone },
+            create: {
+                name: guestName,
+                phone: guestPhone,
+                email: dto.email,
+            },
+            update: {
+                name: guestName,
+                ...(dto.email ? { email: dto.email } : {}),
+            },
+            select: { id: true },
+          });
+
           return tx.bookingGroup.create({
             data: {
-              mode: dto.mode ?? (dto.item_ids.length === 1 ? BookingMode.SOLO : BookingMode.GROUP),
-              guestName: `${dto.first_name.trim()} ${dto.last_name.trim()}`.trim(),
-              guestPhone: dto.phone_number,
-              guestEmail: dto.email,
-              partySize: dto.party_size,
-              date,
-              startTime: asTime(dto.start_time),
-              endTime: asTime(dto.end_time),
-              specialRequests: dto.special_requests,
-              status: ReservationStatus.confirmed,
-              items: {
+                mode: dto.mode ?? (dto.item_ids.length === 1 ? BookingMode.SOLO : BookingMode.GROUP),
+                guestName,
+                guestPhone,
+                guestEmail: dto.email,
+                partySize: dto.party_size,
+                date,
+                startTime: asTime(dto.start_time),
+                endTime: asTime(dto.end_time),
+                specialRequests: dto.special_requests,
+                status: ReservationStatus.confirmed,
+                customer: { connect: { id: customer.id } },
+                items: {
                 create: dto.item_ids.map((itemId) => ({
                   itemId,
                   date,
