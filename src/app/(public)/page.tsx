@@ -3,6 +3,8 @@ import Image from "next/image";
 import { Suspense } from "react";
 import type { ReactNode } from "react";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
+import { ChefGrid } from "@/components/home/ChefGrid";
+import { GuestStories } from "@/components/home/GuestStories";
 import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
 import {
   getPublicCategories,
@@ -11,8 +13,6 @@ import {
   getPublicHours,
   getPublicProfile,
   getPublicTestimonials,
-  type PublicChef,
-  type PublicTestimonial,
   type RestaurantProfile,
 } from "@/lib/contentApi";
 import type { OpeningHour } from "@/lib/contentApi";
@@ -103,21 +103,43 @@ export default async function HomePage() {
 
       <HoursSection hours={hours} failed={hoursResult.failed} />
 
-      <section id="menu" aria-labelledby="menu-heading" className={`${sectionClass} bg-background`}>
-        <div className={containerClass}>
-          <SectionHeading id="menu-heading" title="Menu" />
+      <section id="menu" aria-labelledby="menu-heading" className="relative isolate scroll-mt-20 overflow-hidden bg-[#0b0a08] py-14 text-[#f4efe6] md:py-20">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.13),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.28),transparent_65%)]" />
+        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+          <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+          <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
+          <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <svg aria-hidden="true" viewBox="0 0 240 220" className="pointer-events-none absolute -bottom-12 -right-8 hidden w-64 rotate-12 text-[#b58a36]/30 sm:block">
+          <path d="M248 28C170 58 128 117 44 214" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M207 58C225 92 218 123 215 145C194 129 181 109 188 78M177 85C186 126 172 152 162 170C146 146 141 123 157 97M145 116C148 154 129 179 115 195C106 169 109 147 126 123M229 45C245 73 242 95 238 111C222 94 214 77 218 57" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        <div className={`relative z-10 ${containerClass} max-w-7xl`}>
           {categoriesResult.failed || foodResult.failed
             ? <InlineFailure section="menu" />
             : <PublicMenuTabs categories={categories ?? []} items={foodItems ?? []} />}
         </div>
       </section>
 
-      <section id="chefs" aria-labelledby="chefs-heading" className={sectionClass}>
-        <div className={containerClass}>
-          <SectionHeading id="chefs-heading" title="Our chefs" />
+      <section id="chefs" aria-labelledby="chefs-heading" className="relative isolate scroll-mt-20 overflow-hidden bg-[#0b0a08] py-14 text-[#f4efe6] md:py-20">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.12),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.28),transparent_65%)]" />
+        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+          <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+          <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
+          <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <div className={`relative z-10 ${containerClass} max-w-7xl`}>
           {chefsResult.failed
-            ? <InlineFailure section="chef profiles" />
-            : chefs?.length ? <PeopleGrid people={chefs} kind="chef" /> : <p className="text-center text-muted-foreground">Chef profiles will appear here when available.</p>}
+            ? <p role="alert" className="text-center text-[#e2d6c1]">The chef profiles could not be loaded right now. Please try again later.</p>
+            : <ChefGrid chefs={chefs ?? []} />}
         </div>
       </section>
 
@@ -140,14 +162,18 @@ export default async function HomePage() {
 async function TestimonialsSection() {
   const result = await loadSection(getPublicTestimonials());
   return (
-    <section id="testimonials" aria-labelledby="testimonials-heading" className={`${sectionClass} bg-background`}>
-      <div className={containerClass}>
-        <SectionHeading id="testimonials-heading" title="Guest stories" />
-        {result.failed
-          ? <InlineFailure section="guest stories" />
-          : result.data?.length
-            ? <PeopleGrid people={result.data} kind="testimonial" />
-            : <p className="text-center text-muted-foreground">Guest stories will appear here when available.</p>}
+    <section id="testimonials" aria-labelledby="guest-stories-heading" className="relative isolate scroll-mt-20 overflow-hidden bg-[#0b0a08] py-14 text-[#f4efe6] md:py-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.12),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.3),transparent_65%)]" />
+      <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+        <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
+        <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+        <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
+        <path d="M280 0C218 30 193 82 182 151M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+      <div className={`relative z-10 ${containerClass} max-w-7xl`}>
+        <GuestStories testimonials={result.data ?? []} failed={result.failed} />
       </div>
     </section>
   );
@@ -155,10 +181,10 @@ async function TestimonialsSection() {
 
 function TestimonialsFallback() {
   return (
-    <section aria-labelledby="testimonials-heading" aria-busy="true" className={`${sectionClass} bg-background`}>
+    <section aria-labelledby="guest-stories-loading-heading" aria-busy="true" className="scroll-mt-20 bg-[#0b0a08] py-14 text-[#f4efe6] md:py-20">
       <div className={containerClass}>
-        <SectionHeading id="testimonials-heading" title="Guest stories" />
-        <p role="status" className="text-center text-muted-foreground">Loading guest stories…</p>
+        <h2 id="guest-stories-loading-heading" className="text-center font-serif text-4xl font-semibold text-[#f6f1e8]">Guest Stories</h2>
+        <p role="status" className="mt-5 text-center text-[#d7c7a6]">Loading guest stories…</p>
       </div>
     </section>
   );
@@ -191,36 +217,6 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
           </ul>}
       </div>
     </section>
-  );
-}
-
-function PeopleGrid(props: { people: PublicChef[]; kind: "chef" } | { people: PublicTestimonial[]; kind: "testimonial" }) {
-  const cards = props.kind === "chef"
-    ? props.people.map((person) => ({
-      id: person.chef_id,
-      name: person.name,
-      subtitle: person.title,
-      description: person.description,
-      photoUrl: person.photo_url,
-    }))
-    : props.people.map((person) => ({
-      id: person.testimonial_id,
-      name: person.customer_name,
-      subtitle: null,
-      description: person.description,
-      photoUrl: person.photo_url,
-    }));
-  return (
-    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {cards.map((person) => (
-        <li key={person.id} className="rounded-2xl border border-border bg-card p-5">
-          {person.photoUrl && <Image src={person.photoUrl} alt="" width={80} height={80} unoptimized className="mb-4 size-20 rounded-full object-cover" />}
-          <h3 className="font-serif text-xl font-semibold">{person.name}</h3>
-          {person.subtitle && <p className="mt-1 text-sm text-accent">{person.subtitle}</p>}
-          {person.description && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{person.description}</p>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
