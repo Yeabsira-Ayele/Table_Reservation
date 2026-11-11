@@ -546,9 +546,6 @@ export class LayoutService {
       throw new BadRequestException(`items must be a list of at most ${limit} items`);
     }
     const items = normalizedItems;
-    if (items.filter((item) => item.typeKey === 'waiter').length > 1) {
-      throw new BadRequestException('Only one active waitress is allowed');
-    }
     assertValidCatalogItems(items);
     this.assertNoParentCycles(items);
     const problems = geometryProblems(room, items);
@@ -803,20 +800,26 @@ export class LayoutService {
           room: published.room!,
           items: published.items,
         });
-        const oldWaiter = oldRows.find((item) => item.typeKey === 'waiter');
-        const nextWaiter = publishItems.find((item) => item.typeKey === 'waiter');
-        const beforeWaiter = oldWaiter ? waiterAuditSnapshot(oldWaiter) : null;
-        const afterWaiter = nextWaiter ? waiterAuditSnapshot(nextWaiter) : null;
-        const waitressChanges =
-          oldWaiter?.id !== nextWaiter?.id ||
-          JSON.stringify(beforeWaiter) !== JSON.stringify(afterWaiter)
-            ? [{
-                action: !oldWaiter ? 'added' : !nextWaiter ? 'removed' : 'updated',
-                itemId: nextWaiter?.id ?? oldWaiter!.id,
-                before: beforeWaiter,
-                after: afterWaiter,
-              }]
-            : [];
+        const oldWaitresses = new Map(
+          oldRows.filter((item) => item.typeKey === 'waiter').map((item) => [item.id, item]),
+        );
+        const nextWaitresses = new Map(
+          publishItems.filter((item) => item.typeKey === 'waiter').map((item) => [item.id, item]),
+        );
+        const waitressChanges = [...new Set([...oldWaitresses.keys(), ...nextWaitresses.keys()])]
+          .flatMap((id) => {
+            const oldWaitress = oldWaitresses.get(id);
+            const nextWaitress = nextWaitresses.get(id);
+            const before = oldWaitress ? waiterAuditSnapshot(oldWaitress) : null;
+            const after = nextWaitress ? waiterAuditSnapshot(nextWaitress) : null;
+            if (JSON.stringify(before) === JSON.stringify(after)) return [];
+            return [{
+              action: !oldWaitress ? 'added' : !nextWaitress ? 'removed' : 'updated',
+              itemId: id,
+              before,
+              after,
+            }];
+          });
         await tx.auditLog.create({
           data: {
             admin_id: adminId,

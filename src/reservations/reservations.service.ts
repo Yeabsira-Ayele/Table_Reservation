@@ -219,6 +219,35 @@ export class ReservationsService {
     }
   }
 
+  async seatedGuests(date: string): Promise<Record<string, number>> {
+    const bookings = await this.prisma.bookingGroup.findMany({
+      where: {
+        date: new Date(`${date}T00:00:00.000Z`),
+        status: ReservationStatus.seated,
+      },
+      select: {
+        partySize: true,
+        items: {
+          select: {
+            item: { select: { id: true, typeKey: true, chairCount: true } },
+          },
+        },
+      },
+    });
+    const counts = new Map<string, number>();
+    for (const booking of bookings) {
+      let remaining = booking.partySize;
+      for (const { item } of booking.items) {
+        if (remaining <= 0) break;
+        const capacity = bookingCapacity(item.typeKey, item.chairCount);
+        const seated = Math.min(remaining, capacity);
+        counts.set(item.id, Math.min(capacity, (counts.get(item.id) ?? 0) + seated));
+        remaining -= seated;
+      }
+    }
+    return Object.fromEntries(counts);
+  }
+
   private isExclusionConstraintError(error: unknown): boolean {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
     const detail = [

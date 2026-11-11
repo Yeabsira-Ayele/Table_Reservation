@@ -92,6 +92,46 @@ function build({
 }
 
 describe('ReservationsService booking groups', () => {
+  it('returns anonymous seated guest counts by unit for the requested date', async () => {
+    const bookings = [
+      {
+        partySize: 4,
+        items: [
+          { item: { id: 'table-one', typeKey: 'table-2', chairCount: 2 } },
+          { item: { id: 'table-two', typeKey: 'table-4', chairCount: 4 } },
+        ],
+      },
+      {
+        partySize: 3,
+        items: [{ item: { id: 'sofa', typeKey: 'booth-sofa', chairCount: 2 } }],
+      },
+    ];
+    const prisma = {
+      bookingGroup: { findMany: vi.fn(async () => bookings) },
+    };
+    const service = new ReservationsService(prisma as never, {} as never);
+
+    await expect(service.seatedGuests('2099-01-01')).resolves.toEqual({
+      'table-one': 2,
+      'table-two': 2,
+      sofa: 3,
+    });
+    expect(prisma.bookingGroup.findMany).toHaveBeenCalledWith({
+      where: {
+        date: new Date('2099-01-01T00:00:00.000Z'),
+        status: 'seated',
+      },
+      select: {
+        partySize: true,
+        items: {
+          select: {
+            item: { select: { id: true, typeKey: true, chairCount: true } },
+          },
+        },
+      },
+    });
+  });
+
   it('creates a solo booking group with denormalized booking items', async () => {
     const { service, groupCreate, customerUpsert } = build();
     await service.create(dto);

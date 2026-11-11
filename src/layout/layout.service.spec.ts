@@ -144,7 +144,7 @@ describe('LayoutService catalog-backed drafts', () => {
     expect(saved).toHaveBeenCalledOnce();
   });
 
-  it('fills waitress defaults and rejects a second waitress in saved layouts', async () => {
+  it('fills waitress defaults and accepts multiple waitresses in saved layouts', async () => {
     const { service } = build();
     const waiter = {
       id: '10000000-0000-4000-8000-000000000101',
@@ -170,14 +170,16 @@ describe('LayoutService catalog-backed drafts', () => {
       props: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
     });
 
-    await expect(service.saveDraft(1, {
+    const savedWithTwo = await service.saveDraft(1, {
       base_version: '0',
       room,
       items: [
         waiter,
         { ...waiter, id: '10000000-0000-4000-8000-000000000102', posX: 2 },
       ],
-    })).rejects.toThrow('Only one active waitress is allowed');
+    });
+    expect((savedWithTwo.data as { items: Array<Record<string, unknown>> }).items)
+      .toHaveLength(2);
   });
 
   it('rejects items outside their catalog chair-count limits', async () => {
