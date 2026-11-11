@@ -340,7 +340,6 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
     [types],
   );
   const addableTypes = types.filter((type) => type.category !== 'SEAT' && !childTypeKeys.has(type.typeKey));
-  const waitressAlreadyAdded = editor.items.some((item) => item.typeKey === 'waiter');
   const groupedTypes = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const groups = new Map<string, ItemTypeDef[]>();
@@ -398,22 +397,15 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
                 <li key={type.typeKey}>
                   <button
                     type="button"
-                    draggable={type.typeKey !== 'waiter' || !waitressAlreadyAdded}
-                    disabled={type.typeKey === 'waiter' && waitressAlreadyAdded}
                     onDragStart={(event) => {
-                      if (type.typeKey === 'waiter' && waitressAlreadyAdded) {
-                        event.preventDefault();
-                        return;
-                      }
                       event.dataTransfer.setData('text/plain', type.typeKey);
                     }}
                     onClick={() => {
-                      if (type.typeKey === 'waiter' && waitressAlreadyAdded) return;
                       addType(type);
                       setAddPanelOpen(false);
                     }}
                     className="min-h-11 w-full rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
-                  >+ {type.label}{type.typeKey === 'waiter' && waitressAlreadyAdded ? ' (already added)' : ''}</button>
+                  >+ {type.label}</button>
                 </li>
               ))}
             </ul>
@@ -491,7 +483,6 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
   };
   const dropType = (typeKey: string, event: DragEvent<SVGSVGElement>) => {
     event.preventDefault();
-    if (typeKey === 'waiter' && waitressAlreadyAdded) return;
     const type = addableTypes.find((candidate) => candidate.typeKey === typeKey);
     const point = toRoomPoint(event.clientX, event.clientY);
     if (type && point) addType(type, { posX: Math.round(point.x), posZ: Math.round(point.z) });

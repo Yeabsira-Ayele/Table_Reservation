@@ -23,6 +23,7 @@ interface UnifiedLayoutRendererProps {
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
   selectedUnitIds?: string[];
+  seatedGuestCounts?: Readonly<Record<string, number>>;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
@@ -36,6 +37,7 @@ export function UnifiedLayoutRenderer({
   interactiveUnits = false,
   unitStates,
   selectedUnitIds = [],
+  seatedGuestCounts,
   emptyStateText = 'No published floor plan.',
   onUnitClick,
   onItemClick,
@@ -71,6 +73,7 @@ export function UnifiedLayoutRenderer({
       interactiveIds: interactiveUnits ? interactions.interactiveIds : undefined,
       selectedIds: new Set(selectedUnitIds),
       stateFor: interactions.stateFor,
+      seatedGuestCounts,
       renderer,
     });
     const availabilityLabels: THREE.Sprite[] = [];
@@ -200,7 +203,7 @@ export function UnifiedLayoutRenderer({
       cleanupLighting();
       renderer.dispose();
     };
-  }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onItemClick, onItemPositionChange, onUnitClick, selectedUnitIds]);
+  }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onItemClick, onItemPositionChange, onUnitClick, seatedGuestCounts, selectedUnitIds]);
 
   return (
     <div className={`relative h-full w-full ${className ?? ''}`}>
@@ -216,6 +219,7 @@ interface UnifiedLayoutViewerProps {
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
   selectedUnitIds?: string[];
+  seatedGuestCounts?: Readonly<Record<string, number>>;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
@@ -237,6 +241,7 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           interactiveUnits={props.interactiveUnits}
           unitStates={props.unitStates}
           selectedUnitIds={props.selectedUnitIds}
+          seatedGuestCounts={props.seatedGuestCounts}
           emptyStateText={props.emptyStateText}
           onUnitClick={props.onUnitClick}
         />

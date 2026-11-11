@@ -189,9 +189,6 @@ export function useRoomEditor(
 
   const addItem = useCallback((definition: ItemTypeDef, position?: { posX: number; posZ: number }) => {
     if (busyRef.current) return null;
-    if (definition.typeKey === 'waiter' && currentRef.current.items.some((item) => item.typeKey === 'waiter')) {
-      return null;
-    }
     let next = addCatalogItem(currentRef.current, definition, newItemId());
     const added = next.items[next.items.length - 1]!;
     if (position) {

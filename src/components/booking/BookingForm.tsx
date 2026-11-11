@@ -14,6 +14,7 @@ import { resolveBookingConflicts } from "@/lib/bookingConflicts";
 import { saveBookingConfirmation } from "@/lib/bookingConfirmation";
 import { MAX_GUESTS, MAX_ITEMS, validateBooking, type BookingErrors, type BookingFields, type BookingMode } from "@/lib/bookingValidation";
 import { createBooking } from "@/lib/reservationsApi";
+import { useSeatedGuestCounts } from "@/hooks/useSeatedGuestCounts";
 import { addDays, fmtDate, mins, rangeLabel, todayInRestaurant, validateBookingTime } from "@/lib/bookingTime";
 import type { UnitStates } from "@/hooks/useUnitInteraction";
 import { TableGrid } from "./TableGrid";
@@ -87,6 +88,7 @@ export function BookingForm() {
   const [bookingCreated, setBookingCreated] = useState(false);
   const submitLock = useRef(false);
   const partySize = Number(fields.guests);
+  const seatedGuests = useSeatedGuestCounts(range.date);
   const partyOk = Number.isInteger(partySize) && partySize >= 1 && partySize <= MAX_GUESTS;
   const queryPartySize = mode === "SOLO" ? partySize : 0;
   const query = useMemo(() => bookingAvailabilityQuery({
@@ -363,10 +365,17 @@ export function BookingForm() {
             interactiveUnits
             unitStates={availableStates}
             selectedUnitIds={selectedIds}
+            seatedGuestCounts={seatedGuests.counts}
             emptyStateText="Booking isn't set up yet."
             onUnitClick={chooseUnit}
           />
         </div>
+        {seatedGuests.error && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-danger">
+            <span>Couldn&apos;t refresh seated guest positions. {seatedGuests.error}</span>
+            <Button type="button" variant="outline" size="sm" onClick={seatedGuests.retry}>Try again</Button>
+          </div>
+        )}
         <p className="my-3 text-sm text-muted-foreground">Select an available table or individual seat in the floor plan or list. Decor and bar/kitchen counters are not bookable.</p>
         {!rangeValid ? (
           <p className="py-4 text-center text-sm text-muted-foreground">Choose a date and time during opening hours to see availability.</p>

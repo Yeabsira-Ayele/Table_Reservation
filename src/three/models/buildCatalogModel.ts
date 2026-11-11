@@ -4,6 +4,7 @@ import { seatPositions } from '@/lib/threeLib/seats';
 import { buildChair } from './buildChair';
 import { createStateMarker } from './marker';
 import { buildDetailedComponent, itemComponentId } from '../componentRegistry';
+import { buildSeatedPerson } from '../components/seatedPerson';
 import {
   addBeam,
   addBox,
@@ -25,6 +26,7 @@ export interface ModelBuildOptions {
   state?: UnitState;
   selected?: boolean;
   showStateMarker?: boolean;
+  seatedGuestCount?: number;
 }
 
 export type ModelBuilder = (options: ModelBuildOptions) => THREE.Group;
@@ -94,8 +96,7 @@ function createSeat(options: ModelBuildOptions): THREE.Group {
     variant: item.variant,
     paint: validPaintColor(item.color) ? item.color : null,
   });
-  if (detailed) return detailed;
-  return buildChair({
+  const chair = detailed ?? buildChair({
     width: item.width,
     depth: item.depth,
     height: item.height,
@@ -103,6 +104,12 @@ function createSeat(options: ModelBuildOptions): THREE.Group {
     color: validPaintColor(item.color) ? item.color : null,
     modelBuilder: options.definition.modelBuilder,
   });
+  const group = new THREE.Group();
+  group.add(chair);
+  if ((options.seatedGuestCount ?? 0) > 0) {
+    addSeatedPerson(group, item.height * (options.definition.modelBuilder === 'barSeat' ? 0.62 : detailed ? 0.49 : 0.52));
+  }
+  return group;
 }
 
 type TableStyle = 'classic' | 'bistro' | 'oak' | 'dining' | 'horn';
@@ -156,21 +163,27 @@ function createTable(options: ModelBuildOptions): THREE.Group {
     const count = item.category === 'COMPOUND_SEATING' || item.category === 'DECOR'
       ? 0
       : item.chairCount ?? definition.defaultChairs ?? 0;
-    for (const [x, z, rotation] of seatPositions({
+    for (const [seatIndex, [x, z, rotation]] of seatPositions({
       chairCount: count,
       shape: item.shape ?? definition.shape ?? 'rect',
       width,
       depth,
-    })) {
+    }).entries()) {
       const chair = buildDetailedComponent(chairComponentId, {
         ...TABLE_CHAIR_SIZE,
         variant: item.variant,
         paint: validPaintColor(item.color) ? item.color : null,
       });
       if (!chair) continue;
-      chair.position.set(x, 0, z);
-      chair.rotation.y = rotation;
-      group.add(chair);
+      const seatGroup = new THREE.Group();
+      seatGroup.position.set(x, 0, z);
+      seatGroup.rotation.y = rotation;
+      seatGroup.userData.seatIndex = seatIndex;
+      seatGroup.add(chair);
+      if (seatIndex < (options.seatedGuestCount ?? 0)) {
+        addSeatedPerson(seatGroup, TABLE_CHAIR_SIZE.height * 0.49);
+      }
+      group.add(seatGroup);
     }
     return group;
   }
@@ -223,21 +236,27 @@ function createTable(options: ModelBuildOptions): THREE.Group {
   const count = item.category === 'COMPOUND_SEATING' || item.category === 'DECOR'
     ? 0
     : item.chairCount ?? definition.defaultChairs ?? 0;
-  for (const [x, z, rotation] of seatPositions({
+  for (const [seatIndex, [x, z, rotation]] of seatPositions({
     chairCount: count,
     shape: item.shape ?? definition.shape ?? 'rect',
     width,
     depth,
-  })) {
+  }).entries()) {
     const chair = buildChair({
       ...TABLE_CHAIR_SIZE,
       variant: item.variant,
       color: validPaintColor(item.color) ? item.color : null,
       modelBuilder: definition.modelBuilder,
     });
-    chair.position.set(x, 0, z);
-    chair.rotation.y = rotation;
-    group.add(chair);
+    const seatGroup = new THREE.Group();
+    seatGroup.position.set(x, 0, z);
+    seatGroup.rotation.y = rotation;
+    seatGroup.userData.seatIndex = seatIndex;
+    seatGroup.add(chair);
+    if (seatIndex < (options.seatedGuestCount ?? 0)) {
+      addSeatedPerson(seatGroup, TABLE_CHAIR_SIZE.height * 0.52);
+    }
+    group.add(seatGroup);
   }
 
   return group;
@@ -252,7 +271,12 @@ function createSofa(options: ModelBuildOptions, booth: boolean): THREE.Group {
     variant: item.variant,
     paint: validPaintColor(item.color) ? item.color : null,
   });
-  if (detailed) return detailed;
+  if (detailed) {
+    const group = new THREE.Group();
+    group.add(detailed);
+    addSofaGuests(group, item, options.seatedGuestCount ?? 0);
+    return group;
+  }
   const group = new THREE.Group();
   const width = item.width;
   const depth = item.depth;
@@ -282,7 +306,30 @@ function createSofa(options: ModelBuildOptions, booth: boolean): THREE.Group {
       addBox(group, cushionWidth * 0.95, height * 0.035, depth * 0.035, frame, x, height * 0.57, -depth * 0.29);
     }
   }
+  addSofaGuests(group, item, options.seatedGuestCount ?? 0);
   return group;
+}
+
+function addSeatedPerson(chair: THREE.Group, seatHeight: number): void {
+  const person = buildSeatedPerson({ seatHeight });
+  person.group.userData.seatedPerson = true;
+  person.group.userData.updateAnimation = person.update;
+  chair.add(person.group);
+}
+
+function addSofaGuests(group: THREE.Group, item: Item, count: number): void {
+  const guestCount = Math.max(0, Math.min(4, Math.floor(count)));
+  if (!guestCount) return;
+  const seatHeight = item.height * 0.46;
+  const spacing = guestCount > 1 ? Math.min(0.85, (item.width * 0.72) / (guestCount - 1)) : 0;
+  for (let index = 0; index < guestCount; index += 1) {
+    const person = buildSeatedPerson({ seatHeight });
+    person.group.position.x = (index - (guestCount - 1) / 2) * spacing;
+    person.group.position.z = item.depth * 0.08;
+    person.group.userData.seatedPerson = true;
+    person.group.userData.updateAnimation = person.update;
+    group.add(person.group);
+  }
 }
 
 function createBar(item: Item): THREE.Group {

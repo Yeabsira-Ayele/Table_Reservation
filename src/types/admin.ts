@@ -26,7 +26,7 @@ export interface AdminBookingItem {
   date: string;
   startTime: string;
   endTime: string;
-  item: { id: string; name: string; chairCount: number | null };
+  item: { id: string; name: string; typeKey: string; chairCount: number | null };
 }
 
 export interface AdminBooking {

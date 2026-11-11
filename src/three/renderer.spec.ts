@@ -6,6 +6,7 @@ import { buildCatalogModel, MODEL_BUILDERS, type UnitState } from './models/buil
 import { disposeCachedTextures } from './textureCache';
 import { disposeModelResources } from './disposeModelResources';
 import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
+import { seatPositions } from '@/lib/threeLib/seats';
 
 function installCanvasStub() {
   const context = new Proxy({
@@ -146,6 +147,59 @@ describe('unified restaurant renderer', () => {
         }
       }
     }
+  });
+
+  it('places seated people on the requested table chairs in the chair coordinate frame', () => {
+    installCanvasStub();
+    const definition = typeFor('tableForFour');
+    const item = itemFor(definition, 'occupied-table', 2.25, 1.35, 1.40625);
+    item.chairCount = 4;
+    const layout = buildUnifiedLayout(
+      { room: createRoom('oak'), items: [item] },
+      [definition],
+      { seatedGuestCounts: { [item.id]: 2 } },
+    );
+    const people: THREE.Object3D[] = [];
+    layout.traverse((object) => {
+      if (object.userData.seatedPerson) people.push(object);
+    });
+    const expectedSeats = seatPositions({
+      chairCount: item.chairCount,
+      shape: item.shape,
+      width: item.width,
+      depth: item.depth,
+    });
+
+    expect(people).toHaveLength(2);
+    for (const [index, person] of people.entries()) {
+      const chair = person.parent!;
+      expect(chair.userData.seatIndex).toBe(index);
+      expect(chair.position.x).toBeCloseTo(expectedSeats[index]![0]);
+      expect(chair.position.z).toBeCloseTo(expectedSeats[index]![1]);
+      expect(chair.rotation.y).toBeCloseTo(expectedSeats[index]![2]);
+      person.updateMatrixWorld(true);
+      const feet: THREE.Mesh[] = [];
+      person.traverse((object) => {
+        if (object instanceof THREE.Mesh && object.name === 'seated-person-foot') feet.push(object);
+      });
+      expect(feet).toHaveLength(2);
+      for (const foot of feet) {
+        expect(new THREE.Box3().setFromObject(foot).min.y).toBeCloseTo(0, 2);
+      }
+    }
+    expect(typeof layout.userData.updateAnimations).toBe('function');
+    layout.userData.updateAnimations(1 / 60);
+
+    const fullLayout = buildUnifiedLayout(
+      { room: createRoom('oak'), items: [item] },
+      [definition],
+      { seatedGuestCounts: { [item.id]: 4 } },
+    );
+    let fullCount = 0;
+    fullLayout.traverse((object) => {
+      if (object.userData.seatedPerson) fullCount += 1;
+    });
+    expect(fullCount).toBe(4);
   });
 
   it('builds the rectangular decorative table without bookable chairs', () => {

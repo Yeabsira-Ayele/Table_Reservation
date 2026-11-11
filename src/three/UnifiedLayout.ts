@@ -20,6 +20,7 @@ export interface UnifiedLayoutOptions {
   interactiveIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   stateFor?: (item: Item) => UnitState;
+  seatedGuestCounts?: Readonly<Record<string, number>>;
   renderer?: THREE.WebGLRenderer;
 }
 
@@ -199,6 +200,7 @@ export function buildUnifiedLayout(
       interactive: group.userData.interactive,
       state: options.stateFor?.(item),
       selected: options.selectedIds?.has(item.id) ?? false,
+      seatedGuestCount: options.seatedGuestCounts?.[item.id] ?? 0,
       showStateMarker: !options.interactiveIds,
     }));
     if (
@@ -220,13 +222,21 @@ export function buildUnifiedLayout(
   };
 
   for (const item of itemsByParent.get(null) ?? []) addItem(item, root);
-  if (waiterMaterials) {
-    root.userData.modelResources = [waiterMaterials];
+  if (waiterMaterials) root.userData.modelResources = [waiterMaterials];
+  const seatedPersonUpdates: Array<(timeSeconds: number) => void> = [];
+  root.traverse((object) => {
+    const update: unknown = object.userData.updateAnimation;
+    if (typeof update === 'function') seatedPersonUpdates.push(update as (timeSeconds: number) => void);
+  });
+  if (waiterMaterials || seatedPersonUpdates.length > 0) {
+    let elapsedSeconds = 0;
     root.userData.updateAnimations = (deltaSeconds: number) => {
+      elapsedSeconds += deltaSeconds;
       for (const { rig, agent } of waiterActors) {
         if (agent) agent.update(deltaSeconds);
         else rig.update(deltaSeconds, 0);
       }
+      for (const update of seatedPersonUpdates) update(elapsedSeconds);
     };
   }
   return root;

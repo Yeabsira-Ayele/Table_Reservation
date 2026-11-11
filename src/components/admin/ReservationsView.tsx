@@ -6,8 +6,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { getAdminBookings } from '@/lib/reservationsApi';
 import { ReservationsTable } from './ReservationsTable';
+import { SeatedGuestsSimulation } from './SeatedGuestsSimulation';
 import type { AdminBooking, ReservationStatus } from '@/types/admin';
 import { humanizeApiError } from '@/lib/api';
+import { todayInRestaurant } from '@/lib/bookingTime';
 
 const TAKE = 50;
 type StatusFilter = '' | ReservationStatus;
@@ -67,6 +69,7 @@ export function ReservationsView() {
         </label>
         <Button variant="outline" onClick={reload}>Refresh</Button>
       </div>
+      <SeatedGuestsSimulation date={date || todayInRestaurant()} refreshKey={refresh} />
       {error && <p role="alert" className="rounded-lg bg-danger/10 p-2 text-sm text-danger">{error}</p>}
       {loading && <p role="status" className="text-sm text-muted-foreground">Loading reservations…</p>}
       {reservations && (
