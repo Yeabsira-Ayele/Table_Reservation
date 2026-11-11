@@ -40,7 +40,7 @@ The backend must allow the frontend origin through CORS and accept its session c
 - Admin routes live in `src/app/admin/(dashboard)`. The responsive navigation links to all admin features; the server decides whether an account is permitted to perform a write.
 - The `RoomEditorProvider` mounts one `useRoomEditor` store for the floor plan. `LayoutEditor` switches between plan and 3D views of the same `{ room, items }` draft. Catalog types, dimensions, variants, and child templates come from `GET /catalog`.
 - Availability is not part of the layout draft. It changes immediately through `PATCH /admin/items/:id/availability`.
-- `src/three/models` renders catalog `modelBuilder` values; room surfaces are generated from the room document.
+- `src/three/models` renders catalog `modelBuilder` values; the published-layout renderer handles the procedural waiter directly, so waiter rendering does not depend on the catalog response. Room surfaces are generated from the room document.
 - Guest booking uses the shared `CatalogProvider`, `UnifiedLayoutViewer`, `useLiveLayout`, API client, and item/time normalizers. The renderer uses the published room and flat item list; child positions remain local to their parent. A null room means booking has not been set up.
 - Guest time strings are displayed as the backend returned them. Do not convert them between time zones. Restaurant-local “today” uses UTC+3. API date/time normalization is in `src/lib/apiDateTime.ts`.
 
@@ -96,3 +96,5 @@ Vitest covers API date/time normalization, editor operations and history, bookin
 1. Add the type definition to the backend catalog, including its `typeKey`, category, dimensions, chair limits, variants, child template, and `modelBuilder` key as applicable. The catalog is the source of truth; do not duplicate presets or dimensions in the frontend.
 2. Add one model builder for that `modelBuilder` key to the frontend registry in `src/three/models/index.ts` (or reuse the shared catalog builder when its shape/category is already supported).
 3. Verify that the published scene item and its generated children render through the shared renderer and that only `SEATING`/`SEAT` categories are selectable for guest booking.
+
+The `waiter` is a procedural `DECOR` item rendered by the shared layout scene. Its `props` configure stand, wander, or ordered patrol behavior; it is deliberately excluded from booking categories, and the API allows only one active waitress.

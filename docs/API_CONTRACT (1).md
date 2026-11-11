@@ -94,6 +94,7 @@ Array of item type definitions used to render the floor plan and validate items.
   variants?: { key: string; label: string; swatch?: string }[];
   childTemplate?: { typeKey: string; count?: number; countFrom?: 'chairCount';
                     placement: 'line-front' | 'fixed-offset'; offset?: { posX: number; posZ: number } }[];
+  defaultProps?: Record<string, unknown>;
   modelBuilder: string;       // key for the 3D model registry
 }
 ```
@@ -109,7 +110,7 @@ The published floor plan: the room plus every non-retired item (flat list; child
   "items": [ /* Item, see below */ ]
 }
 ```
-`room` can be `null` before the first publish. `status` is present only on bookable items (`SEATING`, `SEAT`).
+`room` can be `null` before the first publish. `status` is present on bookable items (`SEATING`, `SEAT`) and the `waiter` decor item so the scene can hide an unavailable waitress.
 
 **Item**
 ```ts
@@ -264,7 +265,7 @@ Flow: load the published layout and any draft, edit locally, save the draft, the
   "published": { "room": { }, "items": [ ] }
 }
 ```
-`draft` is `null` when nothing is saved. `version` is the hash of the published layout (`"0"` before the first publish). Send it back as `base_version`. `published.items` omits `status` for non-bookable items.
+`draft` is `null` when nothing is saved. `version` is the hash of the published layout (`"0"` before the first publish). Send it back as `base_version`. `published.items` omits `status` for non-bookable items except the `waiter`, whose status controls whether it is rendered.
 
 ### PUT `/admin/layout/draft`
 Saves the admin's own draft. It never changes the live layout.
@@ -279,7 +280,7 @@ Request:
 ```
 Response `200`: `{ base_version, data: { room, items }, updated_at }`. The server generates children (bar seats, kitchen door) when a parent has none, so the returned `items` can be longer than the request.
 
-Rules: at most 400 items; ids must be UUIDs (omit `id` to have the server generate one); every `typeKey` must exist in the catalog; size, chair count and variant must respect the catalog limits; bookable items need a unique, non-empty `name`; `status` is allowed only on `SEATING` and `SEAT`; `SEAT` items must have a parent bar or open kitchen. Failures return `400` with `problems[]`.
+Rules: at most 400 items; ids must be UUIDs (omit `id` to have the server generate one); every `typeKey` must exist in the catalog; size, chair count and variant must respect the catalog limits; bookable items need a unique, non-empty `name`; `status` is allowed only on `SEATING` and `SEAT`; `SEAT` items must have a parent bar or open kitchen. At most one active `waiter` item is allowed. A waitress uses `category: "DECOR"`, `typeKey: "waiter"`, and `props: { behavior: "stand" | "wander" | "patrol", speed, wanderRadius, route: [{ x, z, pause }] }`; patrol route coordinates are absolute room coordinates and pauses are in seconds. Failures return `400` with `problems[]`.
 
 ### DELETE `/admin/layout/draft`
 `200 { "deleted": true }`.

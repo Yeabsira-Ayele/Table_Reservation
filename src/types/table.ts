@@ -10,6 +10,20 @@ export type BookableCategory = (typeof BOOKABLE_CATEGORIES)[number];
 
 export type ItemStatus = 'AVAILABLE' | 'UNAVAILABLE';
 export type ItemShape = 'rect' | 'round';
+export type WaiterBehavior = 'stand' | 'wander' | 'patrol';
+
+export interface WaiterRoutePoint {
+  x: number;
+  z: number;
+  pause: number;
+}
+
+export interface WaiterProps {
+  behavior: WaiterBehavior;
+  speed: number;
+  wanderRadius: number;
+  route: WaiterRoutePoint[];
+}
 
 export interface Item {
   id: string;
@@ -82,6 +96,7 @@ export interface ItemTypeDef {
   wallMounted?: boolean;
   variants?: CatalogVariant[];
   childTemplate?: ChildTemplate[];
+  defaultProps?: Record<string, unknown>;
   modelBuilder: string;
   componentId?: string;
 }

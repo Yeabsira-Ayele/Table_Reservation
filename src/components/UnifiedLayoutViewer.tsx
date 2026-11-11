@@ -170,7 +170,14 @@ export function UnifiedLayoutRenderer({
     canvas.addEventListener('pointercancel', onPointerCancel);
 
     let frame = 0;
+    let previousFrameTime = performance.now();
     const render = () => {
+      const currentFrameTime = performance.now();
+      const deltaSeconds = Math.min((currentFrameTime - previousFrameTime) / 1000, 0.1);
+      previousFrameTime = currentFrameTime;
+      if (typeof layoutGroup.userData.updateAnimations === 'function') {
+        layoutGroup.userData.updateAnimations(deltaSeconds);
+      }
       controls.update();
       updateAvailabilityLabelSizes(availabilityLabels, camera, canvas.clientHeight);
       renderer.render(scene, camera);

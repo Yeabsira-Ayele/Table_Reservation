@@ -112,10 +112,14 @@ export function addCatalogItem(
     ...definition.defaultSize,
     variant: definition.variants?.[0]?.key ?? null,
     color: null,
-    props: definition.componentId ? { componentId: definition.componentId } : null,
+    props: definition.componentId || definition.defaultProps
+      ? { ...definition.defaultProps, ...(definition.componentId ? { componentId: definition.componentId } : {}) }
+      : null,
     chairCount: definition.defaultChairs ?? null,
     shape: definition.shape ?? null,
-    status: definition.category === 'SEATING' ? 'AVAILABLE' : undefined,
+    status: definition.category === 'SEATING' || definition.typeKey === 'waiter'
+      ? 'AVAILABLE'
+      : undefined,
     zoneId: null,
     retiredAt: null,
     createdAt: '',

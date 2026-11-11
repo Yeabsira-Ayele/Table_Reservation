@@ -9,12 +9,13 @@ import { humanizeApiError } from '@/lib/api';
 import { setItemAvailability } from '@/lib/itemsApi';
 import { readableLayoutProblem } from '@/lib/layoutMessages';
 import { descendantsOf } from '@/lib/roomEditor';
+import { readWaiterProps, waitressPatrolRouteAtZ } from '@/lib/waiterProps';
 import { worldPosition } from '@/lib/threeLib/room';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useRoomEditorContext, type RoomEditorState } from '@/providers/RoomEditorProvider';
 import { FLOOR_FINISHES } from '@/three/floors/finishes';
 import type { LayoutProblem } from '@/types/layout';
-import { BOOKABLE_CATEGORIES, type Item, type ItemStatus, type ItemTypeDef } from '@/types/table';
+import { BOOKABLE_CATEGORIES, type Item, type ItemStatus, type ItemTypeDef, type WaiterProps, type WaiterRoutePoint } from '@/types/table';
 
 type Props = {
   view?: 'plan' | '3d';
@@ -142,6 +143,21 @@ function Inspector({
     ['depth', item.depth],
     ['height', item.height],
   ] as const;
+  const waiterProps = item.typeKey === 'waiter' ? readWaiterProps(item.props) : null;
+  const patchWaiterProps = (patch: Partial<WaiterProps>) => {
+    const current = item.props && typeof item.props === 'object' && !Array.isArray(item.props)
+      ? item.props as Record<string, unknown>
+      : {};
+    onPatch({ props: { ...current, ...patch } });
+  };
+  const patchRoutePoint = (index: number, patch: Partial<WaiterRoutePoint>) => {
+    if (!waiterProps) return;
+    patchWaiterProps({
+      route: waiterProps.route.map((point, pointIndex) =>
+        pointIndex === index ? { ...point, ...patch } : point,
+      ),
+    });
+  };
   return (
     <div className="space-y-3">
       <h3 className="font-medium">{definition?.label ?? item.typeKey}</h3>
@@ -208,6 +224,70 @@ function Inspector({
         <span className="mb-1 block text-muted-foreground">Colour</span>
         <Input aria-label="Item colour" value={item.color ?? ''} placeholder="#9a6b3f" onChange={(event) => onPatch({ color: event.target.value || null })} />
       </label>
+      {waiterProps && (
+        <fieldset className="space-y-3 rounded-lg border border-border p-3">
+          <legend className="px-1 text-sm font-medium">Waitress behavior</legend>
+          <label className="block text-sm">
+            <span className="mb-1 block text-muted-foreground">Behavior</span>
+            <select
+              className={fieldClass}
+              value={waiterProps.behavior}
+              onChange={(event) => patchWaiterProps({ behavior: event.target.value as WaiterProps['behavior'] })}
+            >
+              <option value="stand">Stand</option>
+              <option value="wander">Wander</option>
+              <option value="patrol">Patrol</option>
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberField label="Speed (m/s)" min={0} value={waiterProps.speed} onChange={(speed) => patchWaiterProps({ speed })} />
+            <NumberField label="Wander radius (m)" min={0} value={waiterProps.wanderRadius} onChange={(wanderRadius) => patchWaiterProps({ wanderRadius })} />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm">Patrol route (room coordinates)</span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => patchWaiterProps({
+                    route: waitressPatrolRouteAtZ(item.posZ),
+                    behavior: 'patrol',
+                  })}
+                >X 0.56 to 4</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => patchWaiterProps({
+                    route: [...waiterProps.route, { x: item.posX, z: item.posZ, pause: 0 }],
+                  })}
+                >Add point</Button>
+              </div>
+            </div>
+            {waiterProps.route.map((point, index) => (
+              <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-1">
+                <NumberField label={`Point ${index + 1} X`} value={point.x} onChange={(x) => patchRoutePoint(index, { x })} />
+                <NumberField label={`Point ${index + 1} Z`} value={point.z} onChange={(z) => patchRoutePoint(index, { z })} />
+                <NumberField label="Pause (s)" min={0} value={point.pause} step={0.5} onChange={(pause) => patchRoutePoint(index, { pause })} />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Remove route point ${index + 1}`}
+                  onClick={() => patchWaiterProps({
+                    route: waiterProps.route.filter((_, pointIndex) => pointIndex !== index),
+                  })}
+                >Remove</Button>
+              </div>
+            ))}
+            {waiterProps.behavior === 'patrol' && waiterProps.route.length === 0 && (
+              <p className="text-xs text-muted-foreground">Add at least one route point to start patrolling.</p>
+            )}
+          </div>
+        </fieldset>
+      )}
       {isBookable(item) && (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
           <div>
@@ -260,6 +340,7 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
     [types],
   );
   const addableTypes = types.filter((type) => type.category !== 'SEAT' && !childTypeKeys.has(type.typeKey));
+  const waitressAlreadyAdded = editor.items.some((item) => item.typeKey === 'waiter');
   const groupedTypes = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const groups = new Map<string, ItemTypeDef[]>();
@@ -317,11 +398,22 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
                 <li key={type.typeKey}>
                   <button
                     type="button"
-                    draggable
-                    onDragStart={(event) => event.dataTransfer.setData('text/plain', type.typeKey)}
-                    onClick={() => { addType(type); setAddPanelOpen(false); }}
-                    className="min-h-11 w-full rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-soft"
-                  >+ {type.label}</button>
+                    draggable={type.typeKey !== 'waiter' || !waitressAlreadyAdded}
+                    disabled={type.typeKey === 'waiter' && waitressAlreadyAdded}
+                    onDragStart={(event) => {
+                      if (type.typeKey === 'waiter' && waitressAlreadyAdded) {
+                        event.preventDefault();
+                        return;
+                      }
+                      event.dataTransfer.setData('text/plain', type.typeKey);
+                    }}
+                    onClick={() => {
+                      if (type.typeKey === 'waiter' && waitressAlreadyAdded) return;
+                      addType(type);
+                      setAddPanelOpen(false);
+                    }}
+                    className="min-h-11 w-full rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+                  >+ {type.label}{type.typeKey === 'waiter' && waitressAlreadyAdded ? ' (already added)' : ''}</button>
                 </li>
               ))}
             </ul>
@@ -399,6 +491,7 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
   };
   const dropType = (typeKey: string, event: DragEvent<SVGSVGElement>) => {
     event.preventDefault();
+    if (typeKey === 'waiter' && waitressAlreadyAdded) return;
     const type = addableTypes.find((candidate) => candidate.typeKey === typeKey);
     const point = toRoomPoint(event.clientX, event.clientY);
     if (type && point) addType(type, { posX: Math.round(point.x), posZ: Math.round(point.z) });

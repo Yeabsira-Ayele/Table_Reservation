@@ -4,6 +4,14 @@ import type { UnitState } from './models/buildCatalogModel';
 import { buildCatalogModel } from './models';
 import { buildRoom } from './UnifiedRoom';
 import { snapWallMountedItem } from '@/lib/threeLib/room';
+import { readWaiterProps } from '@/lib/waiterProps';
+import {
+  buildWaiter,
+  createWaiterMaterials,
+  WaiterAgent,
+  type WaiterMaterials,
+  type WaiterRig,
+} from './components/Waiter';
 
 const AVAILABILITY_LABEL_HEIGHT = 1.15;
 const AVAILABILITY_LABEL_PIXEL_HEIGHT = 13;
@@ -15,7 +23,7 @@ export interface UnifiedLayoutOptions {
   renderer?: THREE.WebGLRenderer;
 }
 
-function buildAvailabilityLabel(state: UnitState, itemId: string): THREE.Sprite {
+function buildAvailabilityLabel(state: UnitState, itemId: string, selected: boolean): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 640;
   canvas.height = 192;
@@ -24,14 +32,17 @@ function buildAvailabilityLabel(state: UnitState, itemId: string): THREE.Sprite 
 
   context.imageSmoothingEnabled = false;
   const isAvailable = state === 'available';
-  const text = isAvailable
-    ? 'AVAILABLE'
+  const isSelected = isAvailable && selected;
+  const text = isSelected
+    ? 'SELECTED'
+    : isAvailable
+      ? 'AVAILABLE'
     : state === 'reserved' || state === 'occupied'
       ? 'BOOKED'
       : state === 'too_small'
         ? 'TOO SMALL'
         : 'UNAVAILABLE';
-  context.fillStyle = isAvailable ? '#15803d' : state === 'too_small' ? '#b45309' : '#b91c1c';
+  context.fillStyle = isSelected ? '#b45309' : isAvailable ? '#15803d' : state === 'too_small' ? '#b45309' : '#b91c1c';
   context.beginPath();
   context.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 44);
   context.fill();
@@ -111,11 +122,17 @@ export function buildUnifiedLayout(
   for (const item of layout.items) validateParentChain(item);
 
   const items = layout.items.map((item) => {
+    if (
+      item.typeKey === 'waiter' &&
+      (item.status === 'UNAVAILABLE' || Boolean(item.retiredAt))
+    ) {
+      return null;
+    }
     const definition = catalog.find((type) => type.typeKey === item.typeKey);
     return definition?.wallMounted
       ? snapWallMountedItem(item, layout.room, true, sourceById)
       : item;
-  });
+  }).filter((item): item is Item => item !== null);
   const itemsByParent = new Map<string | null, Item[]>();
   for (const item of items) {
     const siblings = itemsByParent.get(item.parentId) ?? [];
@@ -123,10 +140,51 @@ export function buildUnifiedLayout(
     itemsByParent.set(item.parentId, siblings);
   }
   const types = new Map(catalog.map((definition) => [definition.typeKey, definition]));
+  const waiterActors: Array<{ rig: WaiterRig; agent: WaiterAgent | null }> = [];
+  let waiterMaterials: WaiterMaterials | null = null;
 
   const addItem = (item: Item, parent: THREE.Object3D) => {
     const definition = types.get(item.typeKey);
+    if (item.typeKey === 'waiter') {
+      waiterMaterials ??= createWaiterMaterials();
+      const rig = buildWaiter(waiterMaterials);
+      rig.group.name = item.name;
+      rig.group.position.set(item.posX, item.elevation, item.posZ);
+      rig.group.rotation.y = THREE.MathUtils.degToRad(item.rotation);
+      rig.group.scale.set(item.width / 0.5, item.height / 1.7, item.depth / 0.5);
+      rig.group.userData.itemId = item.id;
+      rig.group.userData.interactive = false;
+      parent.add(rig.group);
+
+      const props = readWaiterProps(item.props);
+      let agent: WaiterAgent | null = null;
+      if (props.behavior === 'wander') {
+        const waypoints = Array.from({ length: 16 }, () => {
+          const angle = Math.random() * Math.PI * 2;
+          const radius = Math.sqrt(Math.random()) * props.wanderRadius;
+          return new THREE.Vector3(
+            item.posX + Math.cos(angle) * radius,
+            item.elevation,
+            item.posZ + Math.sin(angle) * radius,
+          );
+        });
+        agent = new WaiterAgent(rig, waypoints, props.speed);
+      } else if (props.behavior === 'patrol' && props.route.length > 0) {
+        const waypoints = props.route.map(({ x, z }) => new THREE.Vector3(x, item.elevation, z));
+        agent = new WaiterAgent(
+          rig,
+          waypoints,
+          props.speed,
+          'patrol',
+          props.route.map(({ pause }) => pause),
+        );
+      }
+      waiterActors.push({ rig, agent });
+      for (const child of itemsByParent.get(item.id) ?? []) addItem(child, rig.group);
+      return;
+    }
     if (!definition) throw new Error(`Missing catalog type "${item.typeKey}" for item "${item.name}".`);
+
     const group = new THREE.Group();
     group.name = item.name;
     group.position.set(item.posX, item.elevation, item.posZ);
@@ -149,7 +207,7 @@ export function buildUnifiedLayout(
     ) {
       const state = options.stateFor?.(item);
       if (state) {
-        const label = buildAvailabilityLabel(state, item.id);
+        const label = buildAvailabilityLabel(state, item.id, options.selectedIds?.has(item.id) ?? false);
         label.userData.interactive = group.userData.interactive;
         parent.updateWorldMatrix(true, false);
         const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
@@ -162,6 +220,15 @@ export function buildUnifiedLayout(
   };
 
   for (const item of itemsByParent.get(null) ?? []) addItem(item, root);
+  if (waiterMaterials) {
+    root.userData.modelResources = [waiterMaterials];
+    root.userData.updateAnimations = (deltaSeconds: number) => {
+      for (const { rig, agent } of waiterActors) {
+        if (agent) agent.update(deltaSeconds);
+        else rig.update(deltaSeconds, 0);
+      }
+    };
+  }
   return root;
 }
 

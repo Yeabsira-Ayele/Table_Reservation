@@ -78,7 +78,7 @@ function typeFor(modelBuilder: string): ItemTypeDef {
   const decor = [
     'openKitchen', 'kitchen', 'toilet', 'entrance', 'featureWall', 'videoWall', 'plants',
     'yarrowBouquet', 'flowerVase', 'arecaPalm', 'braidedFicus', 'lushFicus', 'partitions',
-    'kitchenDoor', 'decorativeTable',
+    'kitchenDoor', 'decorativeTable', 'waiter',
   ].includes(modelBuilder);
   return {
     typeKey: modelBuilder,
@@ -173,6 +173,43 @@ describe('unified restaurant renderer', () => {
     expect(size.z).toBeCloseTo(item.depth, 2);
   });
 
+  it('renders only available, active waitresses and disposes their shared scene resources', () => {
+    installCanvasStub();
+    const definition = typeFor('waiter');
+    const active = {
+      ...itemFor(definition, 'waitress-active', 0.5, 0.5, 1.7),
+      name: 'Waitress',
+      rotation: 90,
+      status: 'AVAILABLE' as const,
+    };
+    const unavailable = {
+      ...itemFor(definition, 'waitress-unavailable', 0.5, 0.5, 1.7),
+      status: 'UNAVAILABLE' as const,
+    };
+    const retired = {
+      ...itemFor(definition, 'waitress-retired', 0.5, 0.5, 1.7),
+      retiredAt: '2026-01-01T00:00:00.000Z',
+    };
+    const layout = buildUnifiedLayout(
+      { room: createRoom('oak'), items: [active, unavailable, retired] },
+      [],
+    );
+    const waiterGroups: THREE.Group[] = [];
+    layout.traverse((object) => {
+      if (object.userData.itemId?.startsWith('waitress-')) waiterGroups.push(object as THREE.Group);
+    });
+
+    expect(waiterGroups).toHaveLength(1);
+    expect(waiterGroups[0]?.userData.itemId).toBe('waitress-active');
+    expect(waiterGroups[0]?.rotation.y).toBeCloseTo(Math.PI / 2);
+    expect(typeof layout.userData.updateAnimations).toBe('function');
+    layout.userData.updateAnimations(1 / 60);
+    expect(layout.userData.modelResources).toHaveLength(1);
+
+    disposeModelResources(layout);
+    disposeCachedTextures();
+  });
+
   it('adds unlit availability labels to bookable units in interactive layouts', () => {
     installCanvasStub();
     const definition = typeFor('roundTable');
@@ -182,6 +219,7 @@ describe('unified restaurant renderer', () => {
       occupied: 'occupied',
       tooSmall: 'too_small',
       unavailable: 'unavailable',
+      selected: 'available',
     };
     const items = Object.keys(states).map((id, index) =>
       itemFor(definition, id, 1, 0.9, 0.6 + index * 0.4),
@@ -192,7 +230,8 @@ describe('unified restaurant renderer', () => {
       { room: createRoom('oak'), items },
       [definition],
       {
-        interactiveIds: new Set(['available']),
+        interactiveIds: new Set(['available', 'selected']),
+        selectedIds: new Set(['selected']),
         stateFor: (item) => states[item.id],
       },
     );
@@ -205,13 +244,14 @@ describe('unified restaurant renderer', () => {
     });
     layout.updateMatrixWorld(true);
 
-    expect(allSprites).toHaveLength(5);
+    expect(allSprites).toHaveLength(6);
     expect(labels.map((label) => label.name)).toEqual([
       'available-availability-label',
       'booked-availability-label',
       'booked-availability-label',
       'too-small-availability-label',
       'unavailable-availability-label',
+      'selected-availability-label',
     ]);
     expect(labels.every((label) => {
       const material = label.material as THREE.SpriteMaterial;

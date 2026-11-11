@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, ItemTypeDef, Room } from '@/types/table';
+import { waitressPatrolRouteAtZ } from './waiterProps';
 import {
   addCatalogItem,
   commitHistory,
@@ -69,6 +70,13 @@ function item(overrides: Partial<Item> = {}): Item {
 const document = (items: Item[], roomOverride = room): RoomEditorDocument => ({ room: roomOverride, items });
 
 describe('room editor history and catalog bounds', () => {
+  it('creates a repeating X patrol at the waitress current Z with no endpoint pauses', () => {
+    expect(waitressPatrolRouteAtZ(-1.25)).toEqual([
+      { x: 0.56, z: -1.25, pause: 0 },
+      { x: 4, z: -1.25, pause: 0 },
+    ]);
+  });
+
   it('undoes and redoes deletion of an item and all descendants as one step', () => {
     const root = item({ id: 'root', name: 'Kitchen', category: 'DECOR' });
     const child = item({ id: 'child', name: 'Kitchen door', parentId: 'root', category: 'DECOR' });
@@ -128,6 +136,32 @@ describe('room editor history and catalog bounds', () => {
     const type = { ...catalog[0]!, componentId: 'oak-table' };
     const added = addCatalogItem(document([]), type, 'detailed-table');
     expect(added.items[0]?.props).toEqual({ componentId: 'oak-table' });
+  });
+
+  it('creates waitress items with their catalog dimensions and behavior defaults', () => {
+    const waiterType: ItemTypeDef = {
+      ...catalog[0]!,
+      typeKey: 'waiter',
+      label: 'Waitress',
+      category: 'DECOR',
+      defaultSize: { width: 0.5, depth: 0.5, height: 1.7 },
+      defaultProps: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+    };
+    const added = addCatalogItem(document([]), waiterType, 'waitress');
+
+    expect(added.items[0]).toMatchObject({
+      typeKey: 'waiter',
+      category: 'DECOR',
+      posX: 0,
+      posZ: 0,
+      elevation: 0,
+      rotation: 0,
+      status: 'AVAILABLE',
+      width: 0.5,
+      depth: 0.5,
+      height: 1.7,
+      props: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+    });
   });
 
   it('lists item problems caused by shrinking the floor', () => {
