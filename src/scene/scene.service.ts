@@ -20,7 +20,7 @@ export class SceneService {
         ...item,
         ...(!BOOKABLE_CATEGORIES.includes(
           item.category as (typeof BOOKABLE_CATEGORIES)[number],
-        )
+        ) && item.typeKey !== 'waiter'
           ? { status: undefined }
           : {}),
       })),

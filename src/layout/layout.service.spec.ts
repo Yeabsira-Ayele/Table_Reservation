@@ -144,6 +144,42 @@ describe('LayoutService catalog-backed drafts', () => {
     expect(saved).toHaveBeenCalledOnce();
   });
 
+  it('fills waitress defaults and rejects a second waitress in saved layouts', async () => {
+    const { service } = build();
+    const waiter = {
+      id: '10000000-0000-4000-8000-000000000101',
+      typeKey: 'waiter',
+      category: ItemCategory.DECOR,
+      name: 'Waitress',
+      posX: 0,
+      posZ: 0,
+    };
+    const saved = await service.saveDraft(1, {
+      base_version: '0',
+      room,
+      items: [waiter],
+    });
+    const items = (saved.data as { items: Array<Record<string, unknown>> }).items;
+    expect(items[0]).toMatchObject({
+      category: ItemCategory.DECOR,
+      width: 0.5,
+      depth: 0.5,
+      height: 1.7,
+      elevation: 0,
+      rotation: 0,
+      props: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+    });
+
+    await expect(service.saveDraft(1, {
+      base_version: '0',
+      room,
+      items: [
+        waiter,
+        { ...waiter, id: '10000000-0000-4000-8000-000000000102', posX: 2 },
+      ],
+    })).rejects.toThrow('Only one active waitress is allowed');
+  });
+
   it('rejects items outside their catalog chair-count limits', async () => {
     const { service } = build();
     await expect(
@@ -457,5 +493,42 @@ describe('LayoutService catalog-backed drafts', () => {
       changed: false,
       items: [{ id: liveItem.id, status: ItemStatus.UNAVAILABLE }],
     });
+  });
+
+  it('records waitress layout changes in the layout publish audit log', async () => {
+    const { service, liveItem, tx } = publishHarness(false);
+    Object.assign(liveItem, {
+      typeKey: 'waiter',
+      category: ItemCategory.DECOR,
+      name: 'Waitress',
+      width: 0.5,
+      depth: 0.5,
+      height: 1.7,
+      chairCount: null,
+      shape: null,
+      props: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+    });
+    const { version } = await service.getDraft(1);
+    await service.publish(1, {
+      base_version: version,
+      room,
+      items: [{ ...liveItem, posX: 2 }],
+    });
+
+    expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        action: 'layout.publish',
+        diff: expect.objectContaining({
+          waitressChanges: [
+            expect.objectContaining({
+              action: 'updated',
+              itemId: liveItem.id,
+              before: expect.objectContaining({ posX: 0 }),
+              after: expect.objectContaining({ posX: 2 }),
+            }),
+          ],
+        }),
+      }),
+    }));
   });
 });

@@ -26,6 +26,7 @@ export type ItemTypeDefinition = {
   wallMounted?: boolean;
   variants?: CatalogVariant[];
   childTemplate?: CatalogChildTemplate[];
+  defaultProps?: Record<string, unknown>;
   modelBuilder: string;
   componentId?: string;
 };
@@ -57,7 +58,7 @@ const decor = (
   label: string,
   modelBuilder: string,
   defaultSize: ItemSize,
-  options: Pick<ItemTypeDefinition, 'shape' | 'wallMounted' | 'variants' | 'childTemplate' | 'componentId'> = {},
+  options: Pick<ItemTypeDefinition, 'shape' | 'wallMounted' | 'variants' | 'childTemplate' | 'componentId' | 'defaultProps'> = {},
 ): ItemTypeDefinition => ({
   typeKey,
   label,
@@ -119,6 +120,9 @@ export const ITEM_CATALOG: readonly ItemTypeDefinition[] = [
   decor('feature-wall', 'Feature wall', 'featureWall', { width: 5, depth: 0.2, height: 3 }, { wallMounted: true }),
   decor('video-wall', 'Video wall', 'videoWall', { width: 2.52, depth: 0.58, height: 2.24 }, { wallMounted: true, componentId: 'video-wall' }),
   decor('plants', 'Plants', 'plants', { width: 2.34, depth: 2.34, height: 3.25 }),
+  decor('waiter', 'Waitress', 'waiter', { width: 0.5, depth: 0.5, height: 1.7 }, {
+    defaultProps: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+  }),
   decor('yarrow-bouquet', 'Yarrow bouquet', 'yarrowBouquet', { width: 1.911, depth: 1.963, height: 1.911 }, { componentId: 'yarrow-bouquet' }),
   decor('flower-vase', 'Flower vase', 'flowerVase', { width: 2.028, depth: 1.95, height: 1.976 }, { componentId: 'flower-vase' }),
   decor('areca-palm', 'Areca palm', 'arecaPalm', { width: 2.47, depth: 2.041, height: 2.262 }, { componentId: 'areca-palm' }),

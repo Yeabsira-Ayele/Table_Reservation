@@ -8,6 +8,48 @@ type ItemCandidate = Partial<CatalogItemInstance> & Record<string, unknown>;
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function validateWaiterProps(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (!isRecord(value)) return ['props must be an object for waiter'];
+
+  const problems: string[] = [];
+  if (
+    value.behavior !== undefined &&
+    value.behavior !== 'stand' &&
+    value.behavior !== 'wander' &&
+    value.behavior !== 'patrol'
+  ) {
+    problems.push('waiter.props.behavior must be stand, wander, or patrol');
+  }
+  for (const [field, label] of [['speed', 'speed'], ['wanderRadius', 'wanderRadius']] as const) {
+    const number = value[field];
+    if (number !== undefined && (!isFiniteNumber(number) || number < 0)) {
+      problems.push(`waiter.props.${label} must be a non-negative number`);
+    }
+  }
+  if (value.route !== undefined) {
+    if (!Array.isArray(value.route)) {
+      problems.push('waiter.props.route must be a list');
+    } else {
+      value.route.forEach((point, index) => {
+        if (
+          !isRecord(point) ||
+          !isFiniteNumber(point.x) ||
+          !isFiniteNumber(point.z) ||
+          !isFiniteNumber(point.pause) ||
+          point.pause < 0
+        ) {
+          problems.push(`waiter.props.route[${index}] must have finite x, z, and non-negative pause values`);
+        }
+      });
+    }
+  }
+  return problems;
+}
+
 export function validateCatalogItem(raw: ItemCandidate): string[] {
   const problems: string[] = [];
   if (!raw || typeof raw !== 'object') return ['Item must be an object'];
@@ -84,6 +126,10 @@ export function validateCatalogItem(raw: ItemCandidate): string[] {
     !definition.variants.some((variant) => variant.key === raw.variant)
   ) {
     problems.push(`Unknown variant for ${definition.typeKey}`);
+  }
+
+  if (definition.typeKey === 'waiter') {
+    problems.push(...validateWaiterProps(raw.props));
   }
 
   return problems;

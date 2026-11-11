@@ -91,6 +91,12 @@ function normalizeItem(raw: ItemRecord): CatalogItemInstance {
   }
 
   const size = definition.defaultSize;
+  const props =
+    raw.props === undefined || raw.props === null
+      ? definition.defaultProps
+      : definition.defaultProps && isRecord(raw.props)
+        ? { ...definition.defaultProps, ...raw.props }
+        : raw.props;
   const id = typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : randomUUID();
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -114,7 +120,7 @@ function normalizeItem(raw: ItemRecord): CatalogItemInstance {
     height: typeof raw.height === 'number' ? raw.height : size.height,
     variant: typeof raw.variant === 'string' ? raw.variant : null,
     color: typeof raw.color === 'string' ? raw.color : null,
-    ...(raw.props !== undefined && raw.props !== null ? { props: raw.props } : {}),
+    ...(props !== undefined && props !== null ? { props } : {}),
     chairCount:
       typeof raw.chairCount === 'number'
         ? raw.chairCount
@@ -133,6 +139,22 @@ function cleanForDraft(item: CatalogItemInstance): CatalogItemInstance {
   }
   const { status: _status, ...withoutStatus } = item;
   return withoutStatus;
+}
+
+function waiterAuditSnapshot(item: CatalogItemInstance | Item) {
+  return {
+    name: item.name,
+    category: item.category,
+    posX: item.posX,
+    posZ: item.posZ,
+    elevation: item.elevation,
+    rotation: item.rotation,
+    width: item.width,
+    depth: item.depth,
+    height: item.height,
+    props: item.props ?? null,
+    status: item.status ?? ItemStatus.AVAILABLE,
+  };
 }
 
 function maxObjects(): number {
@@ -524,6 +546,9 @@ export class LayoutService {
       throw new BadRequestException(`items must be a list of at most ${limit} items`);
     }
     const items = normalizedItems;
+    if (items.filter((item) => item.typeKey === 'waiter').length > 1) {
+      throw new BadRequestException('Only one active waitress is allowed');
+    }
     assertValidCatalogItems(items);
     this.assertNoParentCycles(items);
     const problems = geometryProblems(room, items);
@@ -778,6 +803,20 @@ export class LayoutService {
           room: published.room!,
           items: published.items,
         });
+        const oldWaiter = oldRows.find((item) => item.typeKey === 'waiter');
+        const nextWaiter = publishItems.find((item) => item.typeKey === 'waiter');
+        const beforeWaiter = oldWaiter ? waiterAuditSnapshot(oldWaiter) : null;
+        const afterWaiter = nextWaiter ? waiterAuditSnapshot(nextWaiter) : null;
+        const waitressChanges =
+          oldWaiter?.id !== nextWaiter?.id ||
+          JSON.stringify(beforeWaiter) !== JSON.stringify(afterWaiter)
+            ? [{
+                action: !oldWaiter ? 'added' : !nextWaiter ? 'removed' : 'updated',
+                itemId: nextWaiter?.id ?? oldWaiter!.id,
+                before: beforeWaiter,
+                after: afterWaiter,
+              }]
+            : [];
         await tx.auditLog.create({
           data: {
             admin_id: adminId,
@@ -789,6 +828,7 @@ export class LayoutService {
               added: next.items.filter((item) => !oldIds.has(item.id)).map((item) => item.id),
               removed: removedIds,
               retired: retireIds,
+              ...(waitressChanges.length ? { waitressChanges } : {}),
             }),
           },
         });

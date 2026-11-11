@@ -62,6 +62,42 @@ describe('catalog item validation', () => {
     }
   });
 
+  it('registers the waitress as decor with valid behavior properties', () => {
+    const waiter = ITEM_CATALOG.find((item) => item.typeKey === 'waiter');
+    expect(waiter).toMatchObject({
+      label: 'Waitress',
+      category: ItemCategory.DECOR,
+      defaultSize: { width: 0.5, depth: 0.5, height: 1.7 },
+      defaultProps: { behavior: 'stand', speed: 0.9, wanderRadius: 3, route: [] },
+    });
+
+    const { status: _status, ...baseItem } = table();
+    const item = {
+      ...baseItem,
+      typeKey: 'waiter',
+      category: ItemCategory.DECOR,
+      name: 'Waitress',
+      width: 0.5,
+      depth: 0.5,
+      height: 1.7,
+      chairCount: null,
+      shape: null,
+      props: {
+        behavior: 'patrol',
+        speed: 0.9,
+        wanderRadius: 3,
+        route: [{ x: 1, z: -2, pause: 1 }],
+      },
+    };
+    expect(validateCatalogItem(item)).toEqual([]);
+    expect(validateCatalogItem({ ...item, props: { behavior: 'run' } })).toContain(
+      'waiter.props.behavior must be stand, wander, or patrol',
+    );
+    expect(validateCatalogItem({ ...item, props: { speed: -1 } })).toContain(
+      'waiter.props.speed must be a non-negative number',
+    );
+  });
+
   it('uses independent default scales for tables, chairs, sofas, and plants', () => {
     const expectedSizes = {
       'table-2': { width: 1.35, depth: 1.35, height: 1.40625 },
