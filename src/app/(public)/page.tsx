@@ -51,7 +51,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <section id="restaurant" className="relative isolate overflow-hidden border-b border-border bg-background">
+      <section id="restaurant" className="relative isolate overflow-hidden border-b border-[#d7ad58]/60 bg-[#050606]">
         {profile?.photo_url && (
           <Image
             src={profile.photo_url}
@@ -60,31 +60,46 @@ export default async function HomePage() {
             priority
             unoptimized
             sizes="100vw"
-            className="absolute inset-0 -z-20 size-full object-cover"
+            className="absolute inset-0 -z-20 size-full object-cover opacity-75"
           />
         )}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background/95 via-background/80 to-background/35" />
-        <div className={`${containerClass} flex min-h-[440px] items-center py-16 md:min-h-[560px]`}>
-          <div className="max-w-2xl">
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">Reservations</p>
-            <h1 className="mt-4 font-serif text-5xl font-semibold leading-tight md:text-7xl">{restaurantName}</h1>
-            {profile?.description && <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">{profile.description}</p>}
-            {profileResult.failed && <p role="status" className="mt-4 text-sm text-muted-foreground">Restaurant details are temporarily unavailable.</p>}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/book" className="inline-flex min-h-11 items-center rounded-md bg-primary px-6 font-medium text-primary-foreground hover:bg-primary/90">Book a table</Link>
-              <Link href="/#menu" className="inline-flex min-h-11 items-center rounded-md border border-border bg-background/80 px-6 font-medium hover:bg-background">View menu</Link>
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,rgba(18,14,9,0.15),rgba(5,6,6,0.88)_58%,rgba(5,6,6,0.96))]" />
+        <div className="absolute inset-x-4 top-6 mx-auto h-px max-w-6xl bg-gradient-to-r from-transparent via-[#d7ad58] to-transparent md:top-8" />
+        <div className="absolute inset-x-4 bottom-6 mx-auto h-px max-w-6xl bg-gradient-to-r from-transparent via-[#d7ad58] to-transparent md:bottom-8" />
+
+        <div className={`${containerClass} flex min-h-[440px] items-center py-16 md:min-h-[580px]`}>
+          <div className="relative w-full max-w-4xl rounded-[2rem] border border-[#d7ad58]/70 bg-[#0a0a0a]/70 p-6 shadow-[0_0_0_1px_rgba(215,173,88,0.18),0_30px_60px_rgba(0,0,0,0.35)] backdrop-blur-[2px] md:p-8 lg:p-10">
+            <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#f3cf79] to-transparent" />
+            <div className="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[#f3cf79] to-transparent" />
+
+            <div className="max-w-2xl">
+              <p className="text-sm font-medium uppercase tracking-[0.28em] text-[#d7ad58]">Reservations</p>
+              <h1 className="mt-4 font-serif text-5xl font-semibold leading-[0.96] tracking-[-0.04em] text-[#f7f1e8] md:text-7xl">
+                {restaurantName}
+              </h1>
+              {profile?.description && <p className="mt-5 max-w-xl text-base leading-relaxed text-[#e7dcc8] md:text-lg">{profile.description}</p>}
+              {profileResult.failed && <p role="status" className="mt-4 text-sm text-[#d7d0c4]">Restaurant details are temporarily unavailable.</p>}
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/book" className="inline-flex min-h-11 items-center rounded-full border border-[#d7ad58] bg-[#d7ad58] px-6 font-medium text-[#1a140d] shadow-[0_0_24px_rgba(215,173,88,0.25)] transition hover:bg-[#e9bf6a]">Book a table</Link>
+                <Link href="/#menu" className="inline-flex min-h-11 items-center rounded-full border border-[#d7ad58]/80 bg-[#0e0d0b]/80 px-6 font-medium text-[#f5ebdd] transition hover:border-[#f3cf79] hover:text-[#f5ebdd]">View menu</Link>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {(profile?.description || profileResult.failed) && (
-        <section aria-labelledby="restaurant-heading" className={sectionClass}>
+        <section aria-labelledby="restaurant-heading" className="scroll-mt-20 bg-[#0b0908] py-14 text-[#f3efe8] md:py-20">
           <div className={`${containerClass} max-w-3xl text-center`}>
-            <h2 id="restaurant-heading" className="font-serif text-3xl font-semibold md:text-4xl">About {restaurantName}</h2>
+            <div className="mb-4 flex items-center justify-center gap-4 text-[#d7ad58]">
+              <span className="h-px w-16 bg-gradient-to-r from-transparent to-[#d7ad58]" />
+              <span className="text-xs font-medium uppercase tracking-[0.32em]">About</span>
+              <span className="h-px w-16 bg-gradient-to-l from-transparent to-[#d7ad58]" />
+            </div>
+            <h2 id="restaurant-heading" className="font-serif text-3xl font-semibold tracking-tight md:text-5xl">About {restaurantName}</h2>
             {profile?.description
-              ? <p className="mt-5 whitespace-pre-line leading-relaxed text-muted-foreground">{profile.description}</p>
-              : <p role="alert" className="mt-4 text-muted-foreground">Restaurant information is temporarily unavailable.</p>}
+              ? <p className="mt-5 whitespace-pre-line leading-relaxed text-[#dcd2c3]">{profile.description}</p>
+              : <p role="alert" className="mt-4 text-[#dcd2c3]">Restaurant information is temporarily unavailable.</p>}
           </div>
         </section>
       )}
