@@ -1,10 +1,11 @@
 import Link from "next/link";
 import Image from "next/image";
+import { CalendarDays, Clock3 } from "lucide-react";
 import { Suspense } from "react";
-import type { ReactNode } from "react";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import { ChefGrid } from "@/components/home/ChefGrid";
 import { GuestStories } from "@/components/home/GuestStories";
+import { ContactSection } from "@/components/home/ContactSection";
 import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
 import {
   getPublicCategories,
@@ -13,7 +14,6 @@ import {
   getPublicHours,
   getPublicProfile,
   getPublicTestimonials,
-  type RestaurantProfile,
 } from "@/lib/contentApi";
 import type { OpeningHour } from "@/lib/contentApi";
 
@@ -147,14 +147,12 @@ export default async function HomePage() {
         <TestimonialsSection />
       </Suspense>
 
-      <section id="contact" aria-labelledby="contact-heading" className={sectionClass}>
-        <div className={`${containerClass} max-w-3xl`}>
-          <SectionHeading id="contact-heading" title="Contact" />
-          {profileResult.failed
-            ? <InlineFailure section="contact details" />
-            : <ContactDetails profile={profile} hours={hours} hoursFailed={hoursResult.failed} />}
-        </div>
-      </section>
+      <ContactSection
+        profile={profile}
+        profileFailed={profileResult.failed}
+        hours={hours}
+        hoursFailed={hoursResult.failed}
+      />
     </>
   );
 }
@@ -190,60 +188,67 @@ function TestimonialsFallback() {
   );
 }
 
-function SectionHeading({ id, title }: { id: string; title: string }) {
-  return <h2 id={id} className="mb-7 text-center font-serif text-3xl font-semibold md:text-4xl">{title}</h2>;
-}
-
 function InlineFailure({ section }: { section: string }) {
   return <p role="alert" className="text-center text-muted-foreground">The {section} could not be loaded right now. Please try again later.</p>;
 }
 
 function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: boolean }) {
   const orderedHours = [...(hours ?? [])].sort((a, b) => a.day_of_week - b.day_of_week);
+
   return (
-    <section id="hours" aria-labelledby="hours-heading" className={sectionClass}>
-      <div className={`${containerClass} max-w-2xl`}>
-        <SectionHeading id="hours-heading" title="Opening hours" />
-        {failed
-          ? <InlineFailure section="opening hours" />
-          : <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-5">
-            {orderedHours.map((day) => (
-              <li key={day.day_of_week} className="flex items-center justify-between gap-4 py-4">
-                <span>{DAYS[day.day_of_week] ?? `Day ${day.day_of_week}`}</span>
-                <span className="text-right text-muted-foreground">{day.is_closed ? "Closed" : `${day.open_time} – ${day.close_time}`}</span>
-              </li>
-            ))}
-            {!orderedHours.length && <li className="py-4 text-center text-muted-foreground">Opening hours have not been posted.</li>}
-          </ul>}
+    <section id="hours" aria-labelledby="hours-heading" className="relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 bg-[#050606] py-14 text-[#f6f1eb] md:py-20">
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(212,168,81,0.12),transparent_40%),linear-gradient(180deg,rgba(0,0,0,0.85),rgba(0,0,0,0.95))]" />
+      <div className="absolute inset-x-0 top-8 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
+      <div className="absolute inset-x-0 bottom-10 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-4">
+        <div className="mb-10 flex flex-col items-center justify-center">
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#d2a64c] bg-[#0b0b0c] shadow-[0_0_0_2px_rgba(210,166,76,0.15)]">
+            <Clock3 className="h-9 w-9 text-[#d2a64c]" strokeWidth={2.2} />
+          </div>
+          <h2 id="hours-heading" className="font-serif text-5xl font-semibold tracking-tight text-[#f6f1eb] md:text-7xl">
+            Opening <span className="italic text-[#f6f1eb]">Hours</span>
+          </h2>
+          <p className="mt-5 text-lg italic text-[#d2a64c] md:text-2xl">Always here to serve you</p>
+        </div>
+
+        {failed ? (
+          <InlineFailure section="opening hours" />
+        ) : (
+          <div className="mx-auto max-w-5xl rounded-[28px] border border-[#d2a64c] bg-[#090909]/90 p-4 shadow-[0_0_0_1px_rgba(210,166,76,0.22),0_0_30px_rgba(210,166,76,0.08)] md:p-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {orderedHours.map((day) => {
+                const dayName = DAYS[day.day_of_week] ?? `Day ${day.day_of_week}`;
+                const timeText = day.is_closed ? "Closed" : `${day.open_time} – ${day.close_time}`;
+
+                return (
+                  <div
+                    key={day.day_of_week}
+                    className="flex items-center justify-between gap-3 rounded-[20px] border border-[#d2a64c] bg-[#0a0a0a] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d2a64c] bg-[#0f0f10] text-[#d2a64c] shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
+                        <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
+                      </div>
+                      <span className="truncate text-xl font-medium text-[#f5f0ea] md:text-2xl">{dayName}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 rounded-full border border-[#d2a64c] bg-[#d7ad58] px-4 py-2 text-sm font-semibold text-[#100e0e] shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base">
+                      <Clock3 className="h-4 w-4 md:h-5 md:w-5" strokeWidth={2.2} />
+                      <span>{timeText}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {!orderedHours.length && (
+              <div className="py-6 text-center text-[#d6d1c8]">Opening hours have not been posted.</div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function ContactDetails({ profile, hours, hoursFailed }: { profile: RestaurantProfile | null; hours: OpeningHour[] | null; hoursFailed: boolean }) {
-  if (!profile) return <p className="text-center text-muted-foreground">Contact details have not been added yet.</p>;
-  const mapQuery = profile.latitude != null && profile.longitude != null
-    ? `${profile.latitude},${profile.longitude}`
-    : profile.address;
-  const mapHref = mapQuery ? `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}` : null;
-
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {profile.address && <ContactValue label="Address">{mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="underline underline-offset-4">{profile.address}</a> : profile.address}</ContactValue>}
-      {profile.phone && <ContactValue label="Phone"><a href={`tel:${profile.phone}`} className="underline underline-offset-4">{profile.phone}</a></ContactValue>}
-      {profile.email && <ContactValue label="Email"><a href={`mailto:${profile.email}`} className="underline underline-offset-4">{profile.email}</a></ContactValue>}
-      <ContactValue label="Opening hours">
-        {hoursFailed ? "Temporarily unavailable" : hours?.length ? "See opening hours above" : "Not posted"}
-      </ContactValue>
-    </dl>
-  );
-}
-
-function ContactValue({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <dt className="font-medium">{label}</dt>
-      <dd className="mt-1 break-words text-sm text-muted-foreground">{children}</dd>
-    </div>
-  );
-}
