@@ -51,38 +51,28 @@ export default async function HomePage() {
 
   return (
     <>
-      <section id="restaurant" className="premium-section relative isolate overflow-hidden border-b border-[#d7ad58]/60">
-        {profile?.photo_url && (
-          <Image
-            src={profile.photo_url}
-            alt=""
-            fill
-            priority
-            unoptimized
-            sizes="100vw"
-            className="absolute inset-0 -z-20 size-full object-cover opacity-75"
-          />
-        )}
+      <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] overflow-hidden border-b border-[#d7ad58]/60">
+        <Image
+          src="/images/restaurant-hero.png"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
+        />
         <div className="public-hero-overlay absolute inset-0 -z-10" />
-        <div className="absolute inset-x-4 top-6 mx-auto h-px max-w-6xl bg-gradient-to-r from-transparent via-[#d7ad58] to-transparent md:top-8" />
-        <div className="absolute inset-x-4 bottom-6 mx-auto h-px max-w-6xl bg-gradient-to-r from-transparent via-[#d7ad58] to-transparent md:bottom-8" />
 
-        <div className={`${containerClass} flex min-h-[440px] items-center py-16 md:min-h-[580px]`}>
-          <div className="premium-card relative w-full max-w-4xl rounded-[2rem] border border-[#d7ad58]/70 p-6 shadow-[0_0_0_1px_rgba(215,173,88,0.18),0_30px_60px_rgba(0,0,0,0.35)] backdrop-blur-[2px] md:p-8 lg:p-10">
-            <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#f3cf79] to-transparent" />
-            <div className="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[#f3cf79] to-transparent" />
-
-            <div className="max-w-2xl">
-              <p className="text-sm font-medium uppercase tracking-[0.28em] text-[#d7ad58]">Reservations</p>
-              <h1 className="mt-4 font-serif text-5xl font-semibold leading-[0.96] tracking-[-0.04em] text-[var(--premium-foreground)] md:text-7xl">
-                {restaurantName}
-              </h1>
-              {profile?.description && <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--premium-muted)] md:text-lg">{profile.description}</p>}
-              {profileResult.failed && <p role="status" className="mt-4 text-sm text-[var(--premium-muted)]">Restaurant details are temporarily unavailable.</p>}
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/book" className="inline-flex min-h-11 items-center rounded-full border border-[#d7ad58] bg-[#d7ad58] px-6 font-medium text-[#1a140d] shadow-[0_0_24px_rgba(215,173,88,0.25)] transition hover:bg-[#e9bf6a]">Book a table</Link>
-                <Link href="/#menu" className="inline-flex min-h-11 items-center rounded-full border border-[#d7ad58]/80 bg-[#0e0d0b]/80 px-6 font-medium text-[#f5ebdd] transition hover:border-[#f3cf79] hover:text-[#f5ebdd]">View menu</Link>
-              </div>
+        <div className={`${containerClass} flex min-h-[calc(100svh-4rem)] items-center py-16 md:py-20`}>
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-[var(--premium-accent)]">Reservations</p>
+            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-[var(--premium-foreground)] sm:text-6xl md:text-7xl lg:text-8xl">
+              {restaurantName}
+            </h1>
+            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--premium-muted)] md:text-lg">{profile.description}</p>}
+            {profileResult.failed && <p role="status" className="mt-4 text-sm text-[var(--premium-muted)]">Restaurant details are temporarily unavailable.</p>}
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/book" className="inline-flex min-h-12 items-center rounded-full border border-[#d7ad58] bg-[#d7ad58] px-7 font-semibold text-[#1a140d] shadow-[0_0_24px_rgba(215,173,88,0.25)] transition hover:bg-[#e9bf6a]">Book a table</Link>
+              <Link href="/#menu" className="inline-flex min-h-12 items-center rounded-full border border-[#d7ad58]/80 bg-background/80 px-7 font-semibold text-foreground backdrop-blur-sm transition hover:bg-background">View menu</Link>
             </div>
           </div>
         </div>
@@ -204,9 +194,6 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
 
   return (
     <section id="hours" aria-labelledby="hours-heading" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 py-14 md:py-20">
-      <div className="absolute inset-x-0 top-8 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
-      <div className="absolute inset-x-0 bottom-10 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
-
       <div className="relative z-10 mx-auto max-w-6xl px-4">
         <div className="mb-10 flex flex-col items-center justify-center">
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#d2a64c] bg-card shadow-[0_0_0_2px_rgba(210,166,76,0.15)]">

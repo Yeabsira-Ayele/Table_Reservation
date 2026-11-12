@@ -22,7 +22,7 @@
   --premium-card: #fffdf8;
   --premium-border: #b89043;
   --premium-tab: #fffdf8;
-  --premium-hero-overlay: linear-gradient(90deg, rgba(248,243,233,0.94), rgba(248,243,233,0.76), rgba(248,243,233,0.18));
+  --premium-hero-overlay: linear-gradient(90deg, rgba(248,243,233,0.48), rgba(248,243,233,0.28), rgba(248,243,233,0.08));
   color-scheme: light;
 }
 

@@ -50,32 +50,41 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
     window.dispatchEvent(new Event("restaurant-theme-change"));
   };
 
-  // Scroll-spy (home page only)
   useEffect(() => {
     if (pathname !== "/") return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) setActiveHash(e.target.id);
-        });
-      },
-      { rootMargin: "-40% 0px -55% 0px" }
-    );
+    let frameId: number | null = null;
+    const updateActiveSection = () => {
+      frameId = null;
+      if (window.scrollY < 80) {
+        setActiveHash("");
+        return;
+      }
 
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
+      const activationPoint = window.innerHeight * 0.4;
+      let currentSection = "";
+      sectionIds.forEach((id) => {
+        const section = document.getElementById(id);
+        if (section && section.getBoundingClientRect().top <= activationPoint) {
+          currentSection = id;
+        }
+      });
+      setActiveHash(currentSection);
+    };
 
     const onScroll = () => {
-      if (window.scrollY < 80) setActiveHash("");
+      if (frameId !== null) return;
+      frameId = window.requestAnimationFrame(updateActiveSection);
     };
+
+    updateActiveSection();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
 
     return () => {
-      observer.disconnect();
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
     };
   }, [pathname]);
 
