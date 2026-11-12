@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { CalendarDays, Clock3 } from "lucide-react";
+import { CalendarDays, Clock3, MapPinned } from "lucide-react";
 import { Suspense } from "react";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import { ChefGrid } from "@/components/home/ChefGrid";
@@ -88,28 +88,23 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {(profile?.description || profileResult.failed) && (
-        <section aria-labelledby="restaurant-heading" className="premium-section scroll-mt-20 py-14 md:py-20">
-          <div className={`${containerClass} max-w-3xl text-center`}>
-            <div className="mb-4 flex items-center justify-center gap-4 text-[#d7ad58]">
-              <span className="h-px w-16 bg-gradient-to-r from-transparent to-[#d7ad58]" />
-              <span className="text-xs font-medium uppercase tracking-[0.32em]">About</span>
-              <span className="h-px w-16 bg-gradient-to-l from-transparent to-[#d7ad58]" />
+      <section aria-labelledby="layout-heading" className={`premium-section relative isolate overflow-hidden ${sectionClass}`}>
+        <div className={`relative z-10 ${containerClass}`}>
+          <header className="mb-9 text-center md:mb-10">
+            <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-[#d9a83b]">
+              <span className="h-px w-20 bg-gradient-to-r from-transparent to-current sm:w-36" />
+              <MapPinned className="size-10 stroke-[1.7]" />
+              <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
             </div>
-            <h2 id="restaurant-heading" className="font-serif text-3xl font-semibold tracking-tight md:text-5xl">About {restaurantName}</h2>
-            {profile?.description
-              ? <p className="mt-5 whitespace-pre-line leading-relaxed">{profile.description}</p>
-              : <p role="alert" className="mt-4">Restaurant information is temporarily unavailable.</p>}
-          </div>
-        </section>
-      )}
-
-      <section aria-labelledby="layout-heading" className={`${sectionClass} bg-background`}>
-        <div className={containerClass}>
-          <div className="mb-7 text-center">
-            <h2 id="layout-heading" className="font-serif text-3xl font-semibold md:text-4xl">Explore the restaurant</h2>
-            <p className="mt-2 text-muted-foreground">View the published dining room layout.</p>
-          </div>
+            <h2 id="layout-heading" className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+              Explore <span className="font-serif italic font-medium text-[#e2b64f]">the restaurant</span>
+            </h2>
+            <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
+              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
+              <p className="premium-accent font-serif text-lg italic">View our dining room</p>
+              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
+            </div>
+          </header>
           <div className="h-[420px] overflow-hidden rounded-2xl border border-border bg-card md:h-[560px]">
             <UnifiedLayoutViewer />
           </div>
@@ -119,7 +114,6 @@ export default async function HomePage() {
       <HoursSection hours={hours} failed={hoursResult.failed} />
 
       <section id="menu" aria-labelledby="menu-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.13),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.28),transparent_65%)]" />
         <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
           <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -141,7 +135,6 @@ export default async function HomePage() {
       </section>
 
       <section id="chefs" aria-labelledby="chefs-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.12),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.28),transparent_65%)]" />
         <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
           <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -176,7 +169,6 @@ async function TestimonialsSection() {
   const result = await loadSection(getPublicTestimonials());
   return (
     <section id="testimonials" aria-labelledby="guest-stories-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.12),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.3),transparent_65%)]" />
       <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
         <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -212,13 +204,12 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
 
   return (
     <section id="hours" aria-labelledby="hours-heading" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 py-14 md:py-20">
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(212,168,81,0.12),transparent_40%),linear-gradient(180deg,rgba(0,0,0,0.85),rgba(0,0,0,0.95))]" />
       <div className="absolute inset-x-0 top-8 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
       <div className="absolute inset-x-0 bottom-10 mx-auto h-px w-[85%] max-w-5xl bg-[#d2a64c]/70" />
 
       <div className="relative z-10 mx-auto max-w-6xl px-4">
         <div className="mb-10 flex flex-col items-center justify-center">
-          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#d2a64c] bg-[#0b0b0c] shadow-[0_0_0_2px_rgba(210,166,76,0.15)]">
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#d2a64c] bg-card shadow-[0_0_0_2px_rgba(210,166,76,0.15)]">
             <Clock3 className="h-9 w-9 text-[#d2a64c]" strokeWidth={2.2} />
           </div>
           <h2 id="hours-heading" className="font-serif text-5xl font-semibold tracking-tight text-[#f6f1eb] md:text-7xl">
@@ -242,7 +233,7 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
                     className="premium-card flex items-center justify-between gap-3 rounded-[20px] border border-[#d2a64c] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d2a64c] bg-[#0f0f10] text-[#d2a64c] shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d2a64c] bg-card text-[#d2a64c] shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
                         <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
                       </div>
                       <span className="truncate text-xl font-medium text-[var(--premium-foreground)] md:text-2xl">{dayName}</span>

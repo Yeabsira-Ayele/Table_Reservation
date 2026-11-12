@@ -17,10 +17,9 @@ const themeScript = `
   (function () {
     try {
       const savedTheme = localStorage.getItem('restaurant-theme');
-      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const nextTheme = savedTheme === 'dark' || savedTheme === 'light'
         ? savedTheme
-        : systemDark ? 'dark' : 'light';
+        : 'light';
       document.documentElement.setAttribute('data-theme', nextTheme);
       document.documentElement.style.colorScheme = nextTheme;
     } catch (error) {
