@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { CalendarDays, Clock3, MapPinned } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock3, MapPinned, Utensils } from "lucide-react";
 import { Suspense } from "react";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import { ChefGrid } from "@/components/home/ChefGrid";
@@ -72,9 +72,21 @@ export default async function HomePage() {
             </h1>
             {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--premium-muted)] md:text-lg">{profile.description}</p>}
             {profileResult.failed && <p role="status" className="mt-4 text-sm text-[var(--premium-muted)]">Restaurant details are temporarily unavailable.</p>}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/book" className="inline-flex min-h-12 items-center rounded-full border border-[#d7ad58] bg-[#d7ad58] px-7 font-semibold text-[#1a140d] shadow-[0_0_24px_rgba(215,173,88,0.25)] transition hover:bg-[#e9bf6a]">Book a table</Link>
-              <Link href="/#menu" className="inline-flex min-h-12 items-center rounded-full border border-[#d7ad58]/80 bg-background/80 px-7 font-semibold text-foreground backdrop-blur-sm transition hover:bg-background">View menu</Link>
+            <div className="hero-cta-row mt-8 flex flex-wrap gap-3">
+              <Link href="/book" className="hero-cta hero-cta-primary">
+                <CalendarDays aria-hidden="true" className="hero-cta-icon" />
+                <span aria-hidden="true" className="hero-cta-divider" />
+                <span className="hero-cta-label">Book a table</span>
+                <span aria-hidden="true" className="hero-cta-arrow-badge">
+                  <ArrowRight className="hero-cta-arrow" />
+                </span>
+              </Link>
+              <Link href="/#menu" className="hero-cta hero-cta-secondary">
+                <Utensils aria-hidden="true" className="hero-cta-icon" />
+                <span aria-hidden="true" className="hero-cta-divider" />
+                <span className="hero-cta-label">View menu</span>
+                <ArrowRight aria-hidden="true" className="hero-cta-arrow" />
+              </Link>
             </div>
           </div>
         </div>
