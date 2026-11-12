@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { AsyncButton } from '@/components/ui/async-button';
 import { Card } from '@/components/ui/card';
 import { Field, Input, Select } from '@/components/ui/input';
+import { LoadingStatus } from '@/components/ui/loading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -35,9 +37,10 @@ export function MenuView() {
   const [dish, setDish] = useState<DishForm>(EMPTY_DISH);
   const [savedDish, setSavedDish] = useState<DishForm>(EMPTY_DISH);
   const [editingDish, setEditingDish] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'category' | 'dish' | 'item' | null>(null);
   const [uploading, setUploading] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const busy = busyAction !== null;
 
   async function load() {
     const [categoryRows, itemRows] = await Promise.all([getFoodCategories(), getFoodItems()]);
@@ -74,7 +77,7 @@ export function MenuView() {
     if (!name || busy) return;
     setError(null);
     setNotice(null);
-    setBusy(true);
+    setBusyAction('category');
     try {
       if (editingCategory === null) await createFoodCategory(name);
       else await updateFoodCategory(editingCategory, name);
@@ -85,12 +88,14 @@ export function MenuView() {
     } catch (cause) {
       setError(humanizeApiError(cause));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function removeCategory(category: FoodCategory) {
     if (!window.confirm(`Delete category "${category.name}"?`)) return;
+    if (busy) return;
+    setBusyAction('item');
     setError(null);
     try {
       await deleteFoodCategory(category.category_id);
@@ -98,6 +103,8 @@ export function MenuView() {
       setNotice('Category deleted.');
     } catch (cause) {
       setError(humanizeApiError(cause));
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -125,7 +132,7 @@ export function MenuView() {
     }
     setError(null);
     setNotice(null);
-    setBusy(true);
+    setBusyAction('dish');
     const value = {
       category_id: dish.category_id,
       name: dish.name.trim(),
@@ -143,11 +150,13 @@ export function MenuView() {
     } catch (cause) {
       setError(humanizeApiError(cause));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function toggleAvailability(item: FoodItem) {
+    if (busy) return;
+    setBusyAction('item');
     setError(null);
     try {
       await setFoodItemAvailability(item.food_id, !item.is_available);
@@ -155,11 +164,15 @@ export function MenuView() {
       setNotice(`${item.name} is now ${item.is_available ? 'unavailable' : 'available'}.`);
     } catch (cause) {
       setError(humanizeApiError(cause));
+    } finally {
+      setBusyAction(null);
     }
   }
 
   async function removeDish(item: FoodItem) {
     if (!window.confirm(`Delete "${item.name}"?`)) return;
+    if (busy) return;
+    setBusyAction('item');
     setError(null);
     try {
       await deleteFoodItem(item.food_id);
@@ -168,6 +181,8 @@ export function MenuView() {
       setNotice('Dish deleted.');
     } catch (cause) {
       setError(humanizeApiError(cause));
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -208,7 +223,7 @@ export function MenuView() {
         <form className="mb-4 flex flex-wrap gap-2" onSubmit={(event) => void saveCategory(event)}>
           <label className="sr-only" htmlFor="category-name">Category name</label>
           <Input id="category-name" className="min-w-52 flex-1" required maxLength={50} value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Category name" />
-          <Button type="submit" disabled={busy}>{editingCategory === null ? 'Add category' : 'Rename category'}</Button>
+          <Button type="submit" loading={busyAction === 'category'} disabled={busy || uploading}>{editingCategory === null ? 'Add category' : 'Rename category'}</Button>
           {editingCategory !== null && <Button type="button" variant="outline" onClick={() => { setEditingCategory(null); setCategoryName(''); }}>Cancel</Button>}
         </form>
         {categories.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No categories yet.</p> : (
@@ -217,8 +232,8 @@ export function MenuView() {
               <li key={category.category_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>{category.name} <span className="text-sm text-muted-foreground">({category._count?.items ?? 0} dishes)</span></span>
                 <span className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => { setCategoryName(category.name); setEditingCategory(category.category_id); }}>Rename</Button>
-                  <Button size="sm" variant="outline" onClick={() => void removeCategory(category)}>Delete</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => { setCategoryName(category.name); setEditingCategory(category.category_id); }}>Rename</Button>
+                  <AsyncButton size="sm" variant="outline" disabled={busy} onAction={() => removeCategory(category)}>Delete</AsyncButton>
                 </span>
               </li>
             ))}
@@ -235,9 +250,9 @@ export function MenuView() {
                 {item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => void toggleAvailability(item)}>{item.is_available ? 'Mark unavailable' : 'Mark available'}</Button>
-                <Button size="sm" variant="outline" onClick={() => editDish(item)}>Edit</Button>
-                <Button size="sm" variant="outline" onClick={() => void removeDish(item)}>Delete</Button>
+                <AsyncButton size="sm" variant="outline" disabled={busy} onAction={() => toggleAvailability(item)}>{item.is_available ? 'Mark unavailable' : 'Mark available'}</AsyncButton>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => editDish(item)}>Edit</Button>
+                <AsyncButton size="sm" variant="outline" disabled={busy} onAction={() => removeDish(item)}>Delete</AsyncButton>
               </div>
             </Card>
           ))}
@@ -262,10 +277,10 @@ export function MenuView() {
               <span className="mb-1 block font-medium">Photo (JPEG, PNG or WebP; up to 5 MB)</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0])} />
             </label>
-            {uploading && <progress aria-label="Uploading image" className="w-full" />}
+            {uploading && <LoadingStatus label="Uploading image" />}
             {dish.photo_url && <img src={dish.photo_url} alt="Dish photo preview" className="max-h-40 rounded-lg object-cover" />}
             <div className="flex gap-2">
-              <Button type="submit" disabled={busy || uploading || categories.length === 0}>{busy ? 'Saving…' : 'Save dish'}</Button>
+              <Button type="submit" loading={busyAction === 'dish'} disabled={busy || uploading || categories.length === 0}>{busyAction === 'dish' ? 'Saving…' : 'Save dish'}</Button>
               {editingDish !== null && <Button type="button" variant="outline" onClick={resetDish}>Cancel edit</Button>}
             </div>
           </form>

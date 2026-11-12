@@ -29,7 +29,7 @@ export function SignOutButton() {
   return (
     <div className="flex items-center gap-2">
       {error && <span role="alert" className="text-xs text-danger">{error}</span>}
-      <Button variant="outline" size="sm" onClick={signOut} disabled={busy}>Sign out</Button>
+      <Button variant="outline" size="sm" onClick={signOut} loading={busy}>Sign out</Button>
     </div>
   );
 }

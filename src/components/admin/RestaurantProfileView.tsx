@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
+import { LoadingStatus } from '@/components/ui/loading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -161,8 +162,8 @@ export function RestaurantProfileView() {
             {form[field] && <img src={form[field]} alt={`${field === 'logo_url' ? 'Logo' : 'Restaurant'} preview`} className="mt-2 max-h-40 rounded-lg object-cover" />}
           </label>
         ))}
-        {uploading && <progress aria-label="Uploading image" className="w-full" />}
-        <Button type="submit" disabled={busy || uploading !== null || !dirty}>{busy ? 'Saving…' : 'Save profile'}</Button>
+        {uploading && <LoadingStatus label="Uploading image" />}
+        <Button type="submit" loading={busy} disabled={uploading !== null || !dirty}>{busy ? 'Saving…' : 'Save profile'}</Button>
       </form>
     </Card>
   );

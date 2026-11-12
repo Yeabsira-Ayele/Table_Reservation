@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { LoadingStatus } from '@/components/ui/loading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { getAdminBookings } from '@/lib/reservationsApi';
@@ -67,11 +68,11 @@ export function ReservationsView() {
             {['pending', 'confirmed', 'seated', 'completed', 'cancelled', 'no_show'].map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}
           </select>
         </label>
-        <Button variant="outline" onClick={reload}>Refresh</Button>
+        <Button variant="outline" loading={loading} onClick={reload}>Refresh</Button>
       </div>
       <SeatedGuestsSimulation date={date || todayInRestaurant()} refreshKey={refresh} />
       {error && <p role="alert" className="rounded-lg bg-danger/10 p-2 text-sm text-danger">{error}</p>}
-      {loading && <p role="status" className="text-sm text-muted-foreground">Loading reservations…</p>}
+      {loading && <LoadingStatus label="Loading reservations" />}
       {reservations && (
         <>
           <ReservationsTable reservations={reservations} onChanged={reload} />

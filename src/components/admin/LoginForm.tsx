@@ -65,7 +65,7 @@ export function LoginForm() {
         <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <Button type="submit" size="lg" full disabled={busy || secondsLeft > 0}>
+      <Button type="submit" size="lg" full loading={busy} disabled={secondsLeft > 0}>
         {busy ? "Signing in…" : secondsLeft > 0 ? `Try again in ${clock}` : "Sign in"}
       </Button>
     </form>

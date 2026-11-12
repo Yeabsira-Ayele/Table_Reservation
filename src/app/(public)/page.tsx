@@ -6,6 +6,8 @@ import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import { ChefGrid } from "@/components/home/ChefGrid";
 import { GuestStories } from "@/components/home/GuestStories";
 import { ContactSection } from "@/components/home/ContactSection";
+import { LoadingStatus } from "@/components/ui/loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
 import {
   getPublicCategories,
@@ -178,8 +180,11 @@ function TestimonialsFallback() {
   return (
     <section aria-labelledby="guest-stories-loading-heading" aria-busy="true" className="premium-section scroll-mt-20 py-14 md:py-20">
       <div className={containerClass}>
-        <h2 id="guest-stories-loading-heading" className="text-center font-serif text-4xl font-semibold">Guest Stories</h2>
-        <p role="status" className="mt-5 text-center">Loading guest stories…</p>
+        <h2 id="guest-stories-loading-heading" className="mb-6 text-center font-serif text-4xl font-semibold">Guest Stories</h2>
+        <div className="mb-6 flex justify-center"><LoadingStatus label="Loading guest stories" /></div>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-2xl" />)}
+        </div>
       </div>
     </section>
   );
@@ -195,15 +200,21 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
   return (
     <section id="hours" aria-labelledby="hours-heading" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 py-14 md:py-20">
       <div className="relative z-10 mx-auto max-w-6xl px-4">
-        <div className="mb-10 flex flex-col items-center justify-center">
-          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#d2a64c] bg-card shadow-[0_0_0_2px_rgba(210,166,76,0.15)]">
-            <Clock3 className="h-9 w-9 text-[#d2a64c]" strokeWidth={2.2} />
+        <header className="mb-10 text-center md:mb-10">
+          <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-[#d9a83b]">
+            <span className="h-px w-20 bg-gradient-to-r from-transparent to-current sm:w-36" />
+            <Clock3 className="size-10 stroke-[1.7]" />
+            <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
           </div>
-          <h2 id="hours-heading" className="font-serif text-5xl font-semibold tracking-tight text-[#f6f1eb] md:text-7xl">
-            Opening <span className="italic text-[#d7ad58]">Hours</span>
+          <h2 id="hours-heading" className="font-serif text-4xl font-semibold tracking-tight text-[#f6f1e8] sm:text-5xl">
+            Opening <span className="font-serif italic font-medium text-[#e2b64f]">Hours</span>
           </h2>
-          <p className="premium-accent mt-5 text-lg italic md:text-2xl">Always here to serve you</p>
-        </div>
+          <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
+            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
+            <p className="premium-accent font-serif text-lg italic">Always here to serve you</p>
+            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
+          </div>
+        </header>
 
         {failed ? (
           <InlineFailure section="opening hours" />

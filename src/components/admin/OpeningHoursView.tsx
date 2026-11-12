@@ -108,7 +108,7 @@ export function OpeningHoursView() {
           );
         })}
       </div>
-      <Button disabled={busy || !dirty || Boolean(validation)} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish opening hours'}</Button>
+      <Button loading={busy} disabled={!dirty || Boolean(validation)} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish opening hours'}</Button>
     </div>
   );
 }

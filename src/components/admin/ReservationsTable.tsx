@@ -21,10 +21,12 @@ export function ReservationsTable({
 }) {
   const [updates, setUpdates] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyStatus, setBusyStatus] = useState<ReservationStatus | null>(null);
 
   async function changeStatus(reservation: AdminReservation, status: ReservationStatus) {
     setUpdates((current) => ({ ...current, [reservation.id]: '' }));
     setBusyId(reservation.id);
+    setBusyStatus(status);
     try {
       await updateBookingStatus(reservation.id, status);
       onChanged();
@@ -35,6 +37,7 @@ export function ReservationsTable({
       }));
     } finally {
       setBusyId(null);
+      setBusyStatus(null);
     }
   }
 
@@ -73,6 +76,7 @@ export function ReservationsTable({
                     key={next}
                     size="sm"
                     variant={next === 'cancelled' || next === 'no_show' ? 'outline' : undefined}
+                    loading={busyId === reservation.id && busyStatus === next}
                     disabled={busyId === reservation.id}
                     onClick={() => void changeStatus(reservation, next)}
                   >{next === 'no_show' ? 'Mark no-show' : next === 'completed' ? 'Complete' : next[0]!.toUpperCase() + next.slice(1)}</Button>

@@ -1,6 +1,6 @@
-import Image from "next/image";
 import { ChefHat } from "lucide-react";
 import type { PublicChef } from "@/lib/contentApi";
+import { LoadingImage } from "@/components/ui/loading-image";
 
 export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
   return (
@@ -37,7 +37,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
 
               <div className="relative mx-auto mt-1 aspect-square w-[min(68%,12rem)] overflow-hidden rounded-full border-[4px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)] sm:w-[min(72%,13rem)]">
                 {chef.photo_url ? (
-                  <Image
+                  <LoadingImage
                     src={chef.photo_url}
                     alt={`${chef.name}, ${chef.title ?? "chef"}`}
                     fill

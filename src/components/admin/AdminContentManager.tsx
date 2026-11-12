@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { AsyncButton } from '@/components/ui/async-button';
 import { Card } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
+import { LoadingStatus } from '@/components/ui/loading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -52,9 +54,10 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
   const [form, setForm] = useState<Form>(INITIAL);
   const [baseline, setBaseline] = useState<Form>(INITIAL);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'save' | 'row-action' | null>(null);
   const [uploading, setUploading] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const busy = busyAction !== null;
 
   async function load() {
     const result = kind === 'chefs' ? await getChefs() : await getTestimonials();
@@ -100,7 +103,7 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
       setError('Name and description are required.');
       return;
     }
-    setBusy(true);
+    setBusyAction('save');
     setError(null);
     setNotice(null);
     try {
@@ -130,11 +133,13 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
     } catch (cause) {
       setError(humanizeApiError(cause));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function toggle(row: Entry) {
+    if (busy) return;
+    setBusyAction('row-action');
     setError(null);
     setNotice(null);
     try {
@@ -144,11 +149,15 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
       setNotice(`${row.name} ${row.active ? 'hidden' : kind === 'chefs' ? 'activated' : 'published'}.`);
     } catch (cause) {
       setError(humanizeApiError(cause));
+    } finally {
+      setBusyAction(null);
     }
   }
 
   async function remove(row: Entry) {
     if (!window.confirm(`Delete ${row.name}? This cannot be undone.`)) return;
+    if (busy) return;
+    setBusyAction('row-action');
     setError(null);
     setNotice(null);
     try {
@@ -159,6 +168,8 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
       setNotice(`${row.name} deleted.`);
     } catch (cause) {
       setError(humanizeApiError(cause));
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -202,9 +213,9 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
               <p className="text-xs text-muted-foreground">Order {row.sort_order} · {row.active ? kind === 'chefs' ? 'Active' : 'Published' : kind === 'chefs' ? 'Inactive' : 'Unpublished'}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => edit(row)}>Edit</Button>
-              <Button variant="outline" size="sm" onClick={() => void toggle(row)}>{row.active ? kind === 'chefs' ? 'Deactivate' : 'Unpublish' : kind === 'chefs' ? 'Activate' : 'Publish'}</Button>
-              <Button variant="outline" size="sm" onClick={() => void remove(row)}>Delete</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => edit(row)}>Edit</Button>
+              <AsyncButton variant="outline" size="sm" disabled={busy} onAction={() => toggle(row)}>{row.active ? kind === 'chefs' ? 'Deactivate' : 'Unpublish' : kind === 'chefs' ? 'Activate' : 'Publish'}</AsyncButton>
+              <AsyncButton variant="outline" size="sm" disabled={busy} onAction={() => remove(row)}>Delete</AsyncButton>
             </div>
           </Card>
         ))}
@@ -227,12 +238,12 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
             <span className="mb-1 block font-medium">Photo (JPEG, PNG or WebP; up to 5 MB)</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0])} />
           </label>
-          {uploading && <progress aria-label="Uploading image" className="w-full" />}
+          {uploading && <LoadingStatus label="Uploading image" />}
           {form.photo_url && <img src={form.photo_url} alt="Uploaded photo preview" className="max-h-40 rounded-lg object-cover" />}
           {error && <p role="alert" className="rounded-lg bg-danger/10 p-2 text-sm text-danger">{error}</p>}
           {notice && <p role="status" className="rounded-lg bg-success/10 p-2 text-sm">{notice}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || uploading}>{busy ? 'Saving…' : 'Save'}</Button>
+            <Button type="submit" loading={busyAction === 'save'} disabled={busy || uploading}>{busyAction === 'save' ? 'Saving…' : 'Save'}</Button>
             {editingId !== null && <Button type="button" variant="outline" disabled={busy} onClick={reset}>Cancel edit</Button>}
           </div>
         </form>

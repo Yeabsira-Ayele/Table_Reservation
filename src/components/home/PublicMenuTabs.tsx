@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import { ChefHat, Coffee, Leaf, Star, Utensils } from "lucide-react";
 import type { PublicFoodItem } from "@/lib/contentApi";
+import { LoadingImage } from "@/components/ui/loading-image";
 
 export default function PublicMenuTabs({
   categories,
@@ -53,7 +53,7 @@ export default function PublicMenuTabs({
         ))}
       </div>
       {categories.map((category) => category.category_id === categoryId && (
-        <ul key={category.category_id} id={`menu-panel-${category.category_id}`} role="tabpanel" aria-labelledby={`menu-tab-${category.category_id}`} className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul key={category.category_id} id={`menu-panel-${category.category_id}`} role="tabpanel" aria-labelledby={`menu-tab-${category.category_id}`} className="content-transition grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (
             <li key={item.food_id} className="premium-card group relative isolate overflow-hidden rounded-[2rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 100 180" className="pointer-events-none absolute left-1 top-2 -z-10 h-40 w-20 text-[#d3a33c]/20">
@@ -61,7 +61,7 @@ export default function PublicMenuTabs({
               </svg>
               <div className="relative mx-auto mt-1 aspect-square w-[min(76%,15.5rem)] overflow-hidden rounded-full border-[5px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)]">
                 {item.photo_url ? (
-                  <Image src={item.photo_url} alt={item.name} fill sizes="(max-width: 640px) 72vw, (max-width: 1280px) 38vw, 260px" unoptimized className="rounded-full object-cover transition duration-500 group-hover:scale-105" />
+                  <LoadingImage src={item.photo_url} alt={item.name} fill sizes="(max-width: 640px) 72vw, (max-width: 1280px) 38vw, 260px" unoptimized className="rounded-full object-cover transition duration-500 group-hover:scale-105" />
                 ) : (
                   <div className="grid h-full w-full place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#503719,#1d170e_68%)] text-[#d6a53a]">
                     <Utensils aria-hidden="true" className="size-12 stroke-[1.25]" />

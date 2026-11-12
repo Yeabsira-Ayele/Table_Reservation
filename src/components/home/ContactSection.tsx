@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { LoadingStatus } from "@/components/ui/loading";
 import type { OpeningHour, RestaurantProfile } from "@/lib/contentApi";
 
 type ContactSectionProps = {
@@ -22,6 +23,7 @@ type ContactSectionProps = {
 
 export function ContactSection({ profile, profileFailed, hours, hoursFailed }: ContactSectionProps) {
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [loadedMapUrl, setLoadedMapUrl] = useState<string | null>(null);
   const mapQuery = profile?.latitude != null && profile.longitude != null
     ? `${profile.latitude},${profile.longitude}`
     : profile?.address;
@@ -105,10 +107,16 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                 <div className="relative min-h-40 overflow-hidden rounded-xl border border-[#92702b] bg-[radial-gradient(circle_at_20%_30%,rgba(214,165,58,0.2),transparent_30%),linear-gradient(135deg,#242118,#100f0c)] sm:min-h-44">
                   {mapEmbedHref ? (
                     <>
+                      {loadedMapUrl !== mapEmbedHref && (
+                        <div className="absolute inset-0 grid place-items-center">
+                          <LoadingStatus label="Loading map" />
+                        </div>
+                      )}
                       <iframe
                         title="Map showing the restaurant location"
                         src={mapEmbedHref}
                         loading="lazy"
+                        onLoad={() => setLoadedMapUrl(mapEmbedHref)}
                         referrerPolicy="no-referrer-when-downgrade"
                         className="absolute inset-0 size-full border-0"
                       />

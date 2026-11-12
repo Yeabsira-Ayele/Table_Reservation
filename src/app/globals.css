@@ -125,6 +125,42 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--premium-hero-overlay);
 }
 
+.route-transition {
+  animation: route-enter 180ms ease-out;
+}
+
+.content-transition {
+  animation: content-enter 160ms ease-out;
+}
+
+dialog[open] {
+  animation: dialog-enter 160ms ease-out;
+}
+
+dialog[open]::backdrop {
+  animation: backdrop-enter 160ms ease-out both;
+}
+
+@keyframes route-enter {
+  from { opacity: 0.75; transform: translateY(0.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes content-enter {
+  from { opacity: 0; transform: translateY(0.25rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dialog-enter {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .premium-input {
   border-color: var(--border) !important;
   background: var(--card) !important;
@@ -135,5 +171,12 @@ h1, h2, h3, h4, h5, h6 {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .route-transition,
+  .content-transition,
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: none;
   }
 }

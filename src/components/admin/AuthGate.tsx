@@ -38,7 +38,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div role="status" aria-label="Loading">
+    <div role="status" aria-label="Loading admin session" aria-busy="true">
       <Skeleton className="mb-6 h-8 w-40" />
       <Skeleton className="h-64" />
     </div>

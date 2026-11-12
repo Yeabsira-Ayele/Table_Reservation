@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { LoadingStatus } from '@/components/ui/loading';
 import { UnifiedLayoutRenderer } from '@/components/UnifiedLayoutViewer';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
@@ -66,7 +67,7 @@ export function SeatedGuestsSimulation({
           Guests appear at their seats after a reservation is marked seated. Showing {date}.
         </p>
       </div>
-      {loading && <p role="status" className="text-sm text-muted-foreground">Loading seating simulation…</p>}
+      {loading && <LoadingStatus label="Loading seating simulation" />}
       {resourceError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger/10 p-2 text-sm text-danger">
           <span>{resourceError}</span>

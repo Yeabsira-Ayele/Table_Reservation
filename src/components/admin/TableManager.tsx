@@ -81,6 +81,7 @@ export function TableManager({ items, onItemChanged }: {
                       <Button
                         size="sm"
                         variant="outline"
+                        loading={busyId === item.id}
                         disabled={busyId === item.id}
                         aria-pressed={available}
                         onClick={() => void toggle(item)}

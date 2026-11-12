@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { ApiError, humanizeApiError } from "@/lib/api";
@@ -299,7 +300,14 @@ export function BookingForm() {
     }
   }
 
-  if (!today || (hoursRequest.loading && !hours)) return <Skeleton className="h-80" />;
+  if (!today || (hoursRequest.loading && !hours)) {
+    return (
+      <div aria-busy="true">
+        <LoadingStatus label="Loading booking options" className="mb-3" />
+        <Skeleton className="h-80" />
+      </div>
+    );
+  }
   if (hoursError || !hours) return (
     <div role="alert" className="space-y-3 rounded-xl border border-border p-4">
       <p className="text-sm text-danger">Couldn&apos;t load opening hours. {hoursError}</p>
@@ -380,7 +388,10 @@ export function BookingForm() {
         {!rangeValid ? (
           <p className="py-4 text-center text-sm text-muted-foreground">Choose a date and time during opening hours to see availability.</p>
         ) : availabilityLoading ? (
-          <Skeleton className="h-40" />
+          <div aria-busy="true">
+            <LoadingStatus label="Checking table availability" className="mb-3" />
+            <Skeleton className="h-40" />
+          </div>
         ) : availabilityError ? (
           <div role="alert" className="space-y-3">
             <p className="text-sm text-danger">Couldn&apos;t load availability. {availabilityError}</p>
@@ -427,7 +438,7 @@ export function BookingForm() {
           : "Choose an available table or seat to continue"}
       </p>
       {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}
-      <Button size="lg" full disabled={!selectedIds.length || !availability || submitting || bookingCreated || !rangeValid || Boolean(capacityError)} onClick={() => void confirm()}>
+      <Button size="lg" full loading={submitting} disabled={!selectedIds.length || !availability || bookingCreated || !rangeValid || Boolean(capacityError)} onClick={() => void confirm()}>
         {submitting ? "Booking…" : bookingCreated ? "Booking created" : "Confirm reservation"}
       </Button>
     </div>

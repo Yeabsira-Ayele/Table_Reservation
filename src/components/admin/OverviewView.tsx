@@ -19,7 +19,7 @@ export function OverviewView() {
 
   if (stats.loading || list.loading) {
     return (
-      <div role="status" aria-label="Loading">
+      <div role="status" aria-label="Loading dashboard data" aria-busy="true">
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}
         </div>

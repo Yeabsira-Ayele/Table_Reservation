@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { LoadingStatus } from '@/components/ui/loading';
 import { useUnitInteraction, type UnitStates } from '@/hooks/useUnitInteraction';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
@@ -247,7 +248,7 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           onUnitClick={props.onUnitClick}
         />
       )}
-      {loading && <div className="absolute inset-0 grid place-items-center bg-transparent">Loading restaurant layout…</div>}
+      {loading && <div className="absolute inset-0 grid place-items-center bg-transparent"><LoadingStatus label="Loading restaurant layout" /></div>}
       {error && (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-transparent p-6 text-center">
           <div>

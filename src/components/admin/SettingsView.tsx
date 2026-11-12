@@ -88,7 +88,7 @@ export function SettingsView() {
           <p role="note" className="mt-3 rounded-md bg-warning/15 p-2 text-sm">Turning booking protection on blocks risky publishes that would affect booked units.</p>
         )}
       </div>
-      <Button disabled={saving || !dirty} onClick={() => void save()}>{saving ? 'Saving…' : 'Save settings'}</Button>
+      <Button loading={saving} disabled={!dirty} onClick={() => void save()}>{saving ? 'Saving…' : 'Save settings'}</Button>
     </section>
   );
 }

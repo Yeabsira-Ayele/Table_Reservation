@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import { UnifiedLayoutRenderer } from '@/components/UnifiedLayoutViewer';
 import { Button } from '@/components/ui/button';
+import { LoadingStatus } from '@/components/ui/loading';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { humanizeApiError } from '@/lib/api';
@@ -309,7 +310,7 @@ export function LayoutEditor({ view = 'plan', onAvailabilityChanged }: Props) {
   const { editor, loading, error: editorError, reload } = useRoomEditorContext();
   if (!editor) {
     return loading
-      ? <p role="status" className="rounded-lg bg-soft p-4 text-sm">Loading room editor…</p>
+      ? <div className="rounded-lg bg-soft p-4"><LoadingStatus label="Loading room editor" /></div>
       : <div role="alert" className="rounded-lg bg-danger/10 p-4 text-sm text-danger">{editorError ?? catalogError ?? 'Room editor is unavailable.'} <button type="button" className="ml-2 underline" onClick={reload}>Reload</button></div>;
   }
   return <ReadyLayoutEditor view={view} editor={editor} catalog={catalog ?? []} catalogError={catalogError} retryCatalog={retry} onAvailabilityChanged={onAvailabilityChanged} />;
@@ -737,9 +738,9 @@ function ReadyLayoutEditor({ view, editor, catalog, catalogError, retryCatalog, 
           <p aria-live="polite" className={`mr-auto text-sm ${editor.unsaved ? 'font-medium' : 'text-muted-foreground'}`}>
             {editor.unsaved ? 'Unsaved changes' : editor.dirty ? 'Draft saved' : 'No unpublished changes'}
           </p>
-          <Button size="sm" variant="outline" disabled={!editor.unsaved || editor.busy !== null} onClick={() => void editor.save()}>Save draft</Button>
-          <Button size="sm" variant="outline" disabled={editor.busy !== null || (!editor.dirty && !editor.hasServerDraft)} onClick={() => void editor.discard()}>Discard</Button>
-          <Button size="sm" disabled={!editor.dirty || editor.busy !== null} onClick={() => void editor.publish()}>
+          <Button size="sm" variant="outline" loading={editor.busy === 'save'} disabled={!editor.unsaved || editor.busy !== null} onClick={() => void editor.save()}>Save draft</Button>
+          <Button size="sm" variant="outline" loading={editor.busy === 'discard'} disabled={editor.busy !== null || (!editor.dirty && !editor.hasServerDraft)} onClick={() => void editor.discard()}>Discard</Button>
+          <Button size="sm" loading={editor.busy === 'publish'} disabled={!editor.dirty || editor.busy !== null} onClick={() => void editor.publish()}>
             {editor.busy === 'publish' ? 'Publishing…' : 'Publish'}
           </Button>
         </div>

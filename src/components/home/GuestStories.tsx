@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { ChevronLeft, ChevronRight, Quote, UsersRound, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { PublicTestimonial } from "@/lib/contentApi";
+import { LoadingImage } from "@/components/ui/loading-image";
 
 type GuestStoriesProps = {
   testimonials: PublicTestimonial[];
@@ -50,7 +50,7 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
       ) : testimonials.length ? (
         <>
           <div className="relative px-7 sm:px-10">
-            <ul className="grid items-stretch gap-x-6 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+            <ul key={currentIndex} className="content-transition grid items-stretch gap-x-6 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
               {visibleStories.map((person, slot) => (
                 <li
                   key={person.testimonial_id}
@@ -58,7 +58,7 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
                 >
                   <div className="absolute left-1/2 top-0 z-10 size-28 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-[4px] border-[#e0ae42] bg-[#241b0e] p-1 shadow-[0_0_0_3px_rgba(224,174,66,0.16),0_8px_24px_rgba(0,0,0,0.5)]">
                     {person.photo_url ? (
-                      <Image
+                      <LoadingImage
                         src={person.photo_url}
                         alt={`${person.customer_name}'s portrait`}
                         fill
