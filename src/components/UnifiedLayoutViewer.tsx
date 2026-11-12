@@ -58,7 +58,8 @@ export function UnifiedLayoutRenderer({
     camera.position.set(maxDimension * 0.9, maxDimension * 0.85, maxDimension * 1.15);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const cleanupLighting = applyRestaurantLighting(scene, renderer, room);
@@ -246,9 +247,9 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           onUnitClick={props.onUnitClick}
         />
       )}
-      {loading && <div className="absolute inset-0 grid place-items-center bg-background/80">Loading restaurant layout…</div>}
+      {loading && <div className="absolute inset-0 grid place-items-center bg-transparent">Loading restaurant layout…</div>}
       {error && (
-        <div role="alert" className="absolute inset-0 grid place-items-center bg-background/90 p-6 text-center">
+        <div role="alert" className="absolute inset-0 grid place-items-center bg-transparent p-6 text-center">
           <div>
             <p>{error}</p>
             <button
