@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { MoonStar, SunMedium } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -22,10 +23,32 @@ const sectionIds = links
 const bookClass =
   "inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90";
 
+function subscribeToTheme(callback: () => void) {
+  window.addEventListener("restaurant-theme-change", callback);
+  return () => window.removeEventListener("restaurant-theme-change", callback);
+}
+
+function getTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
 export default function Navbar({ restaurantName, logoUrl }: { restaurantName: string; logoUrl: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [activeHash, setActiveHash] = useState("");
+  const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => "light");
+
+  const toggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", nextTheme);
+    document.documentElement.style.colorScheme = nextTheme;
+    try {
+      localStorage.setItem("restaurant-theme", nextTheme);
+    } catch {
+      // Theme changes still apply for this page when storage is unavailable.
+    }
+    window.dispatchEvent(new Event("restaurant-theme-change"));
+  };
 
   // Scroll-spy (home page only)
   useEffect(() => {
@@ -56,8 +79,6 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
     };
   }, [pathname]);
 
-  useEffect(() => setOpen(false), [pathname]);
-
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/" && activeHash === "";
     if (href.startsWith("/#"))
@@ -79,7 +100,6 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
           <span className="max-w-[35vw] truncate">{restaurantName}</span>
         </Link>
 
-        {/* Desktop */}
         <div className="hidden items-center gap-6 md:flex">
           {links.map((l) => {
             const active = isActive(l.href);
@@ -103,38 +123,56 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
             );
           })}
 
+          <button
+            type="button"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={toggleTheme}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/80 text-foreground transition hover:bg-accent/10"
+          >
+            {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+          </button>
+
           <Link href="/book" className={bookClass}>
             Book a table
           </Link>
         </div>
 
-        {/* Mobile toggle */}
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-black/5 md:hidden"
-          onClick={() => setOpen((o) => !o)}
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-        >
-          <svg
-            className="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={toggleTheme}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/80 text-foreground transition hover:bg-accent/10"
           >
-            {open ? (
-              <path d="M6 6l12 12M18 6L6 18" />
-            ) : (
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            )}
-          </svg>
-        </button>
+            {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-black/5 md:hidden"
+            onClick={() => setOpen((o) => !o)}
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+          >
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              {open ? (
+                <path d="M6 6l12 12M18 6L6 18" />
+              ) : (
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile menu */}
       <div
         id="mobile-menu"
         className={`grid transition-all duration-300 md:hidden ${
@@ -152,9 +190,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
                   onClick={() => handleClick(l.href)}
                   aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-black/5 ${
-                    active
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground"
+                    active ? "font-medium text-foreground" : "text-muted-foreground"
                   }`}
                 >
                   <span
@@ -167,11 +203,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
               );
             })}
 
-            <Link
-              href="/book"
-              onClick={() => setOpen(false)}
-              className={`${bookClass} mt-2`}
-            >
+            <Link href="/book" onClick={() => setOpen(false)} className={`${bookClass} mt-2`}>
               Book a table
             </Link>
           </div>

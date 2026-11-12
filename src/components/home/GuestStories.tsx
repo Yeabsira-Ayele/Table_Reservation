@@ -38,13 +38,13 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
         </h2>
         <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
-          <p className="font-serif text-lg italic">Real experiences. Genuine words.</p>
+          <p className="premium-accent font-serif text-lg italic">Real experiences. Genuine words.</p>
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
         </div>
       </header>
 
       {failed ? (
-        <p role="alert" className="rounded-2xl border border-[#9e762b] bg-[#17140f]/90 p-5 text-center text-[#e2d6c1]">
+        <p role="alert" className="premium-card rounded-2xl border p-5 text-center">
           Guest stories could not be loaded right now. Please try again later.
         </p>
       ) : testimonials.length ? (
@@ -54,7 +54,7 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
               {visibleStories.map((person, slot) => (
                 <li
                   key={person.testimonial_id}
-                  className={`group relative mt-14 flex min-h-[21rem] flex-col items-center rounded-[1.7rem] border border-[#bd8e32] bg-[linear-gradient(145deg,rgba(34,28,19,0.96),rgba(12,11,9,0.98)_72%)] px-5 pb-5 pt-[4.25rem] text-center shadow-[0_16px_38px_rgba(0,0,0,0.4)] transition duration-300 hover:-translate-y-1 hover:border-[#edbd55] hover:shadow-[0_20px_44px_rgba(0,0,0,0.55)] ${slot > 0 ? "hidden sm:flex" : ""} ${slot > 1 ? "hidden lg:flex" : ""} ${visibleStories.length === 1 ? "mx-auto w-full max-w-md" : ""}`}
+                  className={`premium-card group relative mt-14 flex min-h-[21rem] flex-col items-center rounded-[1.7rem] border px-5 pb-5 pt-[4.25rem] text-center shadow-[0_16px_38px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-1 hover:border-[#edbd55] hover:shadow-[0_20px_44px_rgba(0,0,0,0.35)] ${slot > 0 ? "hidden sm:flex" : ""} ${slot > 1 ? "hidden lg:flex" : ""} ${visibleStories.length === 1 ? "mx-auto w-full max-w-md" : ""}`}
                 >
                   <div className="absolute left-1/2 top-0 z-10 size-28 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-[4px] border-[#e0ae42] bg-[#241b0e] p-1 shadow-[0_0_0_3px_rgba(224,174,66,0.16),0_8px_24px_rgba(0,0,0,0.5)]">
                     {person.photo_url ? (
@@ -74,13 +74,13 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
                   </div>
 
                   <Quote aria-hidden="true" className="absolute left-6 top-8 size-8 fill-[#dca638]/25 text-[#e5ad3e]" />
-                  <p className="flex-1 whitespace-pre-line pt-3 font-serif text-base italic leading-relaxed text-[#eee7da] sm:text-lg">
+                  <p className="flex-1 whitespace-pre-line pt-3 font-serif text-base italic leading-relaxed sm:text-lg">
                     {person.description}
                   </p>
                   <div aria-hidden="true" className="relative mt-5 h-px w-full max-w-52 bg-gradient-to-r from-transparent via-[#d6a53a] to-transparent">
                     <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-[#e5b54b] bg-[#21190d]" />
                   </div>
-                  <h3 className="mt-3 font-serif text-xl font-semibold text-[#f6f1e8]">{person.customer_name}</h3>
+                  <h3 className="mt-3 font-serif text-xl font-semibold">{person.customer_name}</h3>
                   <svg aria-hidden="true" viewBox="0 0 120 12" className="mt-2 h-3 w-32 text-[#d6a53a]">
                     <path d="M0 6h44m32 0h44M48 6l4-3 4 3-4 3zM72 6l-4-3-4 3 4 3zM60 1l4 5-4 5-4-5z" fill="none" stroke="currentColor" strokeWidth="1.2" />
                   </svg>
@@ -126,7 +126,7 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
           )}
         </>
       ) : (
-        <p className="rounded-2xl border border-[#9e762b] bg-[#17140f]/90 p-5 text-center text-[#d7c7a6]">
+        <p className="premium-card rounded-2xl border p-5 text-center">
           Guest stories will appear here when available.
         </p>
       )}

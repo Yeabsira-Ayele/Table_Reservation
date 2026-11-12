@@ -55,7 +55,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative isolate scroll-mt-20 overflow-hidden bg-[#0b0a08] py-14 text-[#f4efe6] md:py-20"
+      className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20"
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(197,151,54,0.12),transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(0,0,0,0.3),transparent_65%)]" />
       <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
@@ -77,7 +77,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
           <h2 id="contact-heading" className="font-serif text-4xl font-semibold tracking-tight text-[#f6f1e8] sm:text-5xl">
             <span className="italic font-medium text-[#e2b64f]">Contact</span>
           </h2>
-          <p className="mt-1 font-serif text-lg italic text-[#dbcaa7]">We&apos;d love to hear from you</p>
+          <p className="premium-accent mt-1 font-serif text-lg italic">We&apos;d love to hear from you</p>
           <p className="mx-auto mt-3 max-w-3xl text-sm leading-relaxed text-[#d0c8bb] sm:text-base">
             Visit us, call us, or send us a message. We&apos;re here to make your dining experience special.
           </p>
@@ -85,7 +85,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
 
         <div className="grid items-stretch gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="grid content-start gap-4 sm:grid-cols-2">
-            <article className="group relative isolate col-span-full overflow-hidden rounded-[1.7rem] border border-[#bd8e32] bg-[linear-gradient(145deg,rgba(34,28,19,0.96),rgba(12,11,9,0.98)_72%)] p-4 shadow-[0_16px_38px_rgba(0,0,0,0.4)] transition hover:border-[#edbd55] sm:p-5">
+            <article className="premium-card group relative isolate col-span-full overflow-hidden rounded-[1.7rem] border p-4 shadow-[0_16px_38px_rgba(0,0,0,0.2)] transition hover:border-[#edbd55] sm:p-5">
               <span aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#f2bf4e] to-transparent shadow-[0_0_12px_#f2bf4e]" />
               <div className="grid gap-4 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-center">
                 <div className="flex items-start gap-4">
@@ -93,7 +93,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                     <MapPin aria-hidden="true" className="size-7" />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="font-serif text-xl font-semibold text-[#f6f1e8]">Our Location</h3>
+                    <h3 className="font-serif text-xl font-semibold">Our Location</h3>
                     {profileFailed ? (
                       <p role="alert" className="mt-1 text-sm text-[#d0c8bb]">Location details could not be loaded.</p>
                     ) : profile?.address ? (
@@ -137,13 +137,13 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
             {profile?.phone && (
               <a
                 href={`tel:${profile.phone}`}
-                className="group flex min-h-24 items-center gap-4 rounded-[1.4rem] border border-[#bd8e32] bg-[linear-gradient(145deg,rgba(34,28,19,0.96),rgba(12,11,9,0.98)_72%)] p-4 shadow-[0_12px_28px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#edbd55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0bd4b]"
+                className="premium-card group flex min-h-24 items-center gap-4 rounded-[1.4rem] border p-4 shadow-[0_12px_28px_rgba(0,0,0,0.2)] transition hover:-translate-y-0.5 hover:border-[#edbd55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0bd4b]"
               >
                 <span className="grid size-12 shrink-0 place-items-center rounded-full border border-[#d7a63b] bg-[#17130b] text-[#edbd55]">
                   <Phone aria-hidden="true" className="size-6" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-serif text-lg font-semibold text-[#f6f1e8]">Call Us</span>
+                  <span className="premium-title block font-serif text-lg font-semibold">Call Us</span>
                   <span className="block break-words text-sm text-[#d0c8bb]">{profile.phone}</span>
                 </span>
               </a>
@@ -152,19 +152,19 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
             {profile?.email && (
               <a
                 href={`mailto:${profile.email}`}
-                className="group flex min-h-24 items-center gap-4 rounded-[1.4rem] border border-[#bd8e32] bg-[linear-gradient(145deg,rgba(34,28,19,0.96),rgba(12,11,9,0.98)_72%)] p-4 shadow-[0_12px_28px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#edbd55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0bd4b]"
+                className="premium-card group flex min-h-24 items-center gap-4 rounded-[1.4rem] border p-4 shadow-[0_12px_28px_rgba(0,0,0,0.2)] transition hover:-translate-y-0.5 hover:border-[#edbd55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0bd4b]"
               >
                 <span className="grid size-12 shrink-0 place-items-center rounded-full border border-[#d7a63b] bg-[#17130b] text-[#edbd55]">
                   <Mail aria-hidden="true" className="size-6" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-serif text-lg font-semibold text-[#f6f1e8]">Email Us</span>
+                  <span className="premium-title block font-serif text-lg font-semibold">Email Us</span>
                   <span className="block break-all text-sm text-[#d0c8bb]">{profile.email}</span>
                 </span>
               </a>
             )}
 
-            <div className="col-span-full flex items-center gap-3 rounded-xl border border-[#8e6e2d]/70 bg-[#17140f]/80 px-4 py-3 text-sm text-[#d0c8bb]">
+            <div className="premium-card col-span-full flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
               <Clock3 aria-hidden="true" className="size-5 shrink-0 text-[#e2b64f]" />
               <span>
                 {hoursFailed
@@ -183,7 +183,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
 
           <form
             onSubmit={handleSubmit}
-            className="relative overflow-hidden rounded-[1.7rem] border border-[#bd8e32] bg-[linear-gradient(145deg,rgba(34,28,19,0.97),rgba(12,11,9,0.99)_72%)] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.45)] sm:p-7"
+            className="premium-card relative overflow-hidden rounded-[1.7rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.22)] sm:p-7"
           >
             <span aria-hidden="true" className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#f2bf4e] to-transparent shadow-[0_0_14px_#f2bf4e]" />
             <div className="mb-5 flex items-start gap-4">
@@ -191,7 +191,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                 <MessageCircle aria-hidden="true" className="size-6" />
               </span>
               <div>
-                <h3 className="font-serif text-2xl font-semibold text-[#f6f1e8]">Send Us a Message</h3>
+                <h3 className="font-serif text-2xl font-semibold">Send Us a Message</h3>
                 <p className="mt-1 text-sm leading-relaxed text-[#d0c8bb]">Your feedback and inquiries are important to us.</p>
               </div>
             </div>
@@ -207,7 +207,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                   maxLength={100}
                   required
                   placeholder="Your Name"
-                  className="h-12 w-full rounded-xl border border-[#a9802e] bg-[#211b12] pl-12 pr-4 text-sm text-[#f6f1e8] outline-none transition placeholder:text-[#b9b0a2] focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
+                  className="premium-input h-12 w-full rounded-xl border pl-12 pr-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
                 />
               </label>
               <label className="relative block">
@@ -220,7 +220,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                   maxLength={254}
                   required
                   placeholder="Your Email"
-                  className="h-12 w-full rounded-xl border border-[#a9802e] bg-[#211b12] pl-12 pr-4 text-sm text-[#f6f1e8] outline-none transition placeholder:text-[#b9b0a2] focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
+                  className="premium-input h-12 w-full rounded-xl border pl-12 pr-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
                 />
               </label>
               <label className="relative block">
@@ -232,7 +232,7 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
                   maxLength={2000}
                   required
                   placeholder="Your Message..."
-                  className="w-full resize-y rounded-xl border border-[#a9802e] bg-[#211b12] py-3 pl-12 pr-4 text-sm text-[#f6f1e8] outline-none transition placeholder:text-[#b9b0a2] focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
+                  className="premium-input w-full resize-y rounded-xl border py-3 pl-12 pr-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-[#edbd55] focus:ring-2 focus:ring-[#d7a63b]/25"
                 />
               </label>
             </div>

@@ -13,26 +13,43 @@
   --success: #2f7d4f;
   --danger: #b3261e;
   --soft: #f8f2e6;
+  --app-font-sans: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  --app-font-serif: Georgia, "Times New Roman", serif;
+  --premium-background: #f8f3e9;
+  --premium-foreground: #2a2115;
+  --premium-muted: #66573e;
+  --premium-accent: #8f5e12;
+  --premium-card: #fffdf8;
+  --premium-border: #b89043;
+  --premium-tab: #fffdf8;
+  --premium-hero-overlay: linear-gradient(90deg, rgba(248,243,233,0.94), rgba(248,243,233,0.76), rgba(248,243,233,0.18));
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #17110b;
-    --card: #231a12;
-    --foreground: #fff8ec;
-    --muted-foreground: #cdbb9e;
-    --border: #4a3b26;
-    --primary: #e7b454;
-    --primary-foreground: #322111;
-    --accent: #e7b454;
-    --on-status: #17110b;
-    --success: #78c995;
-    --danger: #ff8a80;
-    --soft: #2e2316;
-    color-scheme: dark;
-  }
+html[data-theme="dark"] {
+  --background: #17110b;
+  --card: #231a12;
+  --foreground: #fff8ec;
+  --muted-foreground: #cdbb9e;
+  --border: #4a3b26;
+  --primary: #e7b454;
+  --primary-foreground: #322111;
+  --accent: #e7b454;
+  --on-status: #17110b;
+  --success: #78c995;
+  --danger: #ff8a80;
+  --soft: #2e2316;
+  --premium-background: #0b0a08;
+  --premium-foreground: #f6f1e8;
+  --premium-muted: #d0c8bb;
+  --premium-accent: #e2b64f;
+  --premium-card: linear-gradient(145deg, #221c13, #0c0b09 72%);
+  --premium-border: #bd8e32;
+  --premium-tab: #11100d;
+  --premium-hero-overlay: linear-gradient(90deg, rgba(5,6,6,0.93), rgba(5,6,6,0.72), rgba(5,6,6,0.3));
+  color-scheme: dark;
 }
+
 @theme inline {
   --color-background: var(--background);
   --color-card: var(--card);
@@ -46,14 +63,72 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-soft: var(--soft);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: var(--app-font-sans);
+  --font-serif: var(--app-font-serif);
+}
+
+html {
+  background: var(--background);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-serif);
+}
+
+.premium-section {
+  background-color: var(--premium-background);
+  color: var(--premium-foreground);
+}
+
+.premium-section h2 {
+  color: var(--premium-foreground) !important;
+}
+
+.premium-section p {
+  color: var(--premium-muted) !important;
+}
+
+.premium-section .premium-accent {
+  color: var(--premium-accent) !important;
+}
+
+.premium-card {
+  border-color: var(--premium-border) !important;
+  background: var(--premium-card) !important;
+  color: var(--premium-foreground) !important;
+}
+
+.premium-card :is(h3, h4) {
+  color: var(--premium-foreground) !important;
+}
+
+.premium-card p {
+  color: var(--premium-muted) !important;
+}
+
+.premium-card .premium-title {
+  color: var(--premium-foreground) !important;
+}
+
+.premium-tab {
+  background: var(--premium-tab) !important;
+  color: var(--premium-foreground) !important;
+}
+
+.public-hero-overlay {
+  background: var(--premium-hero-overlay);
+}
+
+.premium-input {
+  border-color: var(--border) !important;
+  background: var(--card) !important;
+  color: var(--foreground) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

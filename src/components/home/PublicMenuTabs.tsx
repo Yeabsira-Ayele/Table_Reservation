@@ -21,7 +21,7 @@ export default function PublicMenuTabs({
     [categoryId, items],
   );
   if (!categories.length || !items.length) {
-    return <p className="rounded-2xl border border-[#9e762b] bg-[#17140f] p-5 text-sm text-[#d7c7a6]">Our menu is being updated.</p>;
+    return <p className="premium-card rounded-2xl border p-5 text-sm">Our menu is being updated.</p>;
   }
 
   return (
@@ -37,7 +37,7 @@ export default function PublicMenuTabs({
         </h2>
         <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
-          <p className="font-serif text-lg italic">Taste the best, crafted with love</p>
+          <p className="premium-accent font-serif text-lg italic">Taste the best, crafted with love</p>
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
         </div>
       </header>
@@ -55,7 +55,7 @@ export default function PublicMenuTabs({
       {categories.map((category) => category.category_id === categoryId && (
         <ul key={category.category_id} id={`menu-panel-${category.category_id}`} role="tabpanel" aria-labelledby={`menu-tab-${category.category_id}`} className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (
-            <li key={item.food_id} className="group relative isolate overflow-hidden rounded-[2rem] border border-[#a77b2d] bg-[linear-gradient(145deg,rgba(43,35,22,0.94),rgba(17,15,12,0.98)_68%)] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.38)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.5)] sm:p-6">
+            <li key={item.food_id} className="premium-card group relative isolate overflow-hidden rounded-[2rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 100 180" className="pointer-events-none absolute left-1 top-2 -z-10 h-40 w-20 text-[#d3a33c]/20">
                 <path d="M8 172C35 128 43 76 81 10M23 139C8 123 7 107 7 93C22 101 31 114 28 130M39 106C28 88 31 71 35 58C49 70 54 84 47 100M56 74C48 58 54 42 61 29C72 44 74 58 65 70" fill="none" stroke="currentColor" strokeWidth="3" />
               </svg>
@@ -70,17 +70,17 @@ export default function PublicMenuTabs({
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-serif text-2xl font-semibold text-[#f4efe6] sm:text-[1.7rem]">{item.name}</h3>
+                  <h3 className="font-serif text-2xl font-semibold sm:text-[1.7rem]">{item.name}</h3>
                   <span className="shrink-0 text-sm font-bold text-[#e5b54b] sm:text-base">{formatPrice(item.price)}</span>
                 </div>
                 <div aria-hidden="true" className="relative my-3 h-px bg-gradient-to-r from-[#9d7224] via-[#d8a83e] to-[#5c451f]">
                   <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-[#e5b54b] bg-[#21190d]" />
                 </div>
-                {item.description && <p className="min-h-24 text-sm leading-relaxed text-[#d0c8bb]">{item.description}</p>}
+                {item.description && <p className="min-h-24 text-sm leading-relaxed">{item.description}</p>}
               </div>
             </li>
           ))}
-          {filtered.length === 0 && <li className="rounded-xl border border-[#9e762b] bg-[#17140f] p-5 text-sm text-[#d7c7a6]">No dishes in this category yet.</li>}
+          {filtered.length === 0 && <li className="premium-card rounded-xl border p-5 text-sm">No dishes in this category yet.</li>}
         </ul>
       ))}
     </div>
@@ -108,7 +108,7 @@ function MenuCategoryTab({
       className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0c75e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0a08] ${
         selected
           ? "border-[#efc75e] bg-gradient-to-b from-[#f8d36e] to-[#d99a22] text-[#17120a] shadow-[0_4px_18px_rgba(222,170,53,0.28)]"
-          : "border-[#9e762b] bg-[#11100d]/70 text-[#f1e8d5] hover:border-[#d5a644] hover:bg-[#292116]"
+          : "premium-tab border-[#9e762b] hover:border-[#d5a644] hover:bg-[#292116]"
       }`}
       onClick={onSelect}
     >

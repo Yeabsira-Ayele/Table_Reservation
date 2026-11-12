@@ -16,7 +16,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
         </h2>
         <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
-          <p className="font-serif text-lg italic">Passion in every dish</p>
+          <p className="premium-accent font-serif text-lg italic">Passion in every dish</p>
           <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
         </div>
       </header>
@@ -26,7 +26,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
           {chefs.map((chef) => (
             <li
               key={chef.chef_id}
-              className="group relative isolate flex h-full flex-col overflow-hidden rounded-[2rem] border border-[#ad7f2c] bg-[linear-gradient(145deg,rgba(42,34,22,0.94),rgba(17,15,12,0.98)_70%)] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.38)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.5)] sm:p-6"
+              className="premium-card group relative isolate flex h-full flex-col overflow-hidden rounded-[2rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-6"
             >
               <svg aria-hidden="true" viewBox="0 0 100 180" className="pointer-events-none absolute left-2 top-12 -z-10 h-32 w-16 text-[#d3a33c]/35 sm:h-40 sm:w-20">
                 <path d="M8 172C35 128 43 76 81 10M23 139C8 123 7 107 7 93C22 101 31 114 28 130M39 106C28 88 31 71 35 58C49 70 54 84 47 100M56 74C48 58 54 42 61 29C72 44 74 58 65 70" fill="none" stroke="currentColor" strokeWidth="3" />
@@ -52,7 +52,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
                 )}
               </div>
 
-              <h3 className="mt-4 text-center font-serif text-2xl font-semibold text-[#f4efe6] sm:text-[1.7rem]">
+              <h3 className="mt-4 text-center font-serif text-2xl font-semibold sm:text-[1.7rem]">
                 {chef.name}
               </h3>
               <div aria-hidden="true" className="relative mx-auto mt-2 h-px w-full max-w-56 bg-gradient-to-r from-transparent via-[#d6a53a] to-transparent">
@@ -62,7 +62,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
                 <p className="mt-2 text-center font-serif text-lg italic text-[#e2b64f]">{chef.title}</p>
               )}
               {chef.description && (
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-[#d0c8bb]">{chef.description}</p>
+                <p className="mt-3 flex-1 text-sm leading-relaxed">{chef.description}</p>
               )}
               <svg aria-hidden="true" viewBox="0 0 180 20" className="mx-auto mt-4 h-5 w-44 text-[#d6a53a]">
                 <path d="M0 10H69M111 10H180M72 10l5-4 5 4-5 4zM102 10l-5-4-5 4 5 4z" fill="none" stroke="currentColor" strokeWidth="1.2" />
@@ -72,7 +72,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl border border-[#9e762b] bg-[#17140f] p-5 text-center text-sm text-[#d7c7a6]">
+        <p className="premium-card rounded-2xl border p-5 text-center text-sm">
           Chef profiles will appear here when available.
         </p>
       )}

@@ -13,10 +13,28 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const themeScript = `
+  (function () {
+    try {
+      const savedTheme = localStorage.getItem('restaurant-theme');
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const nextTheme = savedTheme === 'dark' || savedTheme === 'light'
+        ? savedTheme
+        : systemDark ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', nextTheme);
+      document.documentElement.style.colorScheme = nextTheme;
+    } catch (error) {
+      document.documentElement.setAttribute('data-theme', 'light');
+      document.documentElement.style.colorScheme = 'light';
+    }
+  })();
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <CatalogProvider>{children}</CatalogProvider>
       </body>
     </html>
