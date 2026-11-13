@@ -17,73 +17,94 @@ import {
 } from '@/three/UnifiedLayout';
 import { disposeModelResources } from '@/three/disposeModelResources';
 import { applyRestaurantLighting } from '@/three/lighting';
+import type { BookingPeopleLayer } from '@/three/BookingPeopleLayer';
 
 interface UnifiedLayoutRendererProps {
   layout: LayoutDocument;
   catalog: Catalog;
   className?: string;
+  canvasHost?: HTMLElement | null;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
+  availabilityPending?: boolean;
   selectedUnitIds?: string[];
   seatedGuestCounts?: Readonly<Record<string, number>>;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
   onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
+  onBookingPeopleError?: (error: string | null) => void;
 }
 
 export function UnifiedLayoutRenderer({
   layout,
   catalog,
   className,
+  canvasHost,
   interactiveUnits = false,
   unitStates,
+  availabilityPending = false,
   selectedUnitIds = [],
   seatedGuestCounts,
   emptyStateText = 'No published floor plan.',
   onUnitClick,
   onItemClick,
   onItemPositionChange,
+  onBookingPeopleError,
 }: UnifiedLayoutRendererProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const interactions = useUnitInteraction(layout.items, unitStates);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const interactions = useUnitInteraction(layout.items, unitStates, availabilityPending);
   const itemById = useMemo(() => new Map(layout.items.map((item) => [item.id, item])), [layout.items]);
   const latestPropsRef = useRef({
     layout,
     catalog,
+    canvasHost,
     interactiveUnits,
+    availabilityPending,
     selectedUnitIds,
     seatedGuestCounts,
     onUnitClick,
     onItemClick,
     onItemPositionChange,
+    onBookingPeopleError,
     stateFor: interactions.stateFor,
     interactiveIds: interactions.interactiveIds,
   });
   const layoutGroupRef = useRef<THREE.Group | null>(null);
   const labelsRef = useRef<THREE.Sprite[]>([]);
   const scheduleRenderRef = useRef<() => void>(() => {});
+  const syncBookingLayerRef = useRef<(counts: Readonly<Record<string, number>> | undefined) => void>(() => {});
 
   useEffect(() => {
     latestPropsRef.current = {
       layout,
       catalog,
+      canvasHost,
       interactiveUnits,
+      availabilityPending,
       selectedUnitIds,
       seatedGuestCounts,
       onUnitClick,
       onItemClick,
       onItemPositionChange,
+      onBookingPeopleError,
       stateFor: interactions.stateFor,
       interactiveIds: interactions.interactiveIds,
     };
   });
 
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'block h-full w-full';
+    canvas.setAttribute('aria-label', 'Interactive 3D restaurant layout');
+    canvasRef.current = canvas;
     const current = latestPropsRef.current;
     const room = current.layout.room;
-    if (!canvas || !room) return;
+    if (!room) {
+      canvasRef.current = null;
+      return;
+    }
 
     const scene = new THREE.Scene();
 
@@ -108,31 +129,73 @@ export function UnifiedLayoutRenderer({
       const props = latestPropsRef.current;
       const roomValue = props.layout.room;
       if (!roomValue) throw new Error('Cannot render a layout without a room.');
-      return buildUnifiedLayout({ ...props.layout, room: roomValue }, props.catalog, {
-        interactiveIds: props.interactiveUnits ? props.interactiveIds : undefined,
-        selectedIds: new Set(props.selectedUnitIds),
-        stateFor: props.stateFor,
-        seatedGuestCounts: props.seatedGuestCounts,
-        renderer,
-      });
-    };
-    const collectLabels = (group: THREE.Group) => {
-      const labels: THREE.Sprite[] = [];
-      group.traverse((object) => {
-        if (object instanceof THREE.Sprite && object.userData.aspectRatio) labels.push(object);
-      });
-      return labels;
+      return buildUnifiedLayout({ ...props.layout, room: roomValue }, props.catalog, { renderer });
     };
     const ensureLayout = () => {
       if (layoutGroup) return layoutGroup;
       layoutGroup = buildLayout();
       layoutGroupRef.current = layoutGroup;
-      labelsRef.current = collectLabels(layoutGroup);
       scene.add(layoutGroup);
+      const props = latestPropsRef.current;
+      labelsRef.current = updateUnifiedLayoutInteraction(
+        layoutGroup,
+        (itemId) => {
+          const item = itemById.get(itemId);
+          return item ? props.stateFor(item) : 'unavailable';
+        },
+        props.interactiveIds,
+        new Set(props.selectedUnitIds),
+        props.interactiveUnits,
+      );
+      syncBookingPeople(props.seatedGuestCounts);
       return layoutGroup;
     };
 
     let scheduleRender = () => {};
+    let bookingPeopleLayer: BookingPeopleLayer | null = null;
+    let bookingLayerImportPending = false;
+    let disposed = false;
+    const syncBookingPeople = (counts: Readonly<Record<string, number>> | undefined) => {
+      if (counts === undefined) {
+        if (bookingPeopleLayer) {
+          scene.remove(bookingPeopleLayer.group);
+          bookingPeopleLayer.dispose();
+          bookingPeopleLayer = null;
+        }
+        latestPropsRef.current.onBookingPeopleError?.(null);
+        scheduleRender();
+        return;
+      }
+      if (!layoutGroup) return;
+      if (bookingPeopleLayer) {
+        bookingPeopleLayer.update(counts);
+        scheduleRender();
+        return;
+      }
+      if (!Object.values(counts).some((count) => Number.isFinite(count) && count > 0)) return;
+      if (bookingLayerImportPending) return;
+      bookingLayerImportPending = true;
+      void import('@/three/BookingPeopleLayer')
+        .then(({ BookingPeopleLayer: Layer }) => {
+          bookingLayerImportPending = false;
+          if (disposed) return;
+          const props = latestPropsRef.current;
+          const activeLayout = layoutGroupRef.current;
+          if (props.seatedGuestCounts === undefined || !activeLayout) return;
+          bookingPeopleLayer = new Layer(activeLayout);
+          bookingPeopleLayer.update(props.seatedGuestCounts);
+          scene.add(bookingPeopleLayer.group);
+          props.onBookingPeopleError?.(null);
+          scheduleRender();
+        })
+        .catch((cause: unknown) => {
+          bookingLayerImportPending = false;
+          if (disposed) return;
+          const error = cause instanceof Error ? cause.message : 'Could not load seated guest models.';
+          latestPropsRef.current.onBookingPeopleError?.(error);
+        });
+    };
+    syncBookingLayerRef.current = syncBookingPeople;
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
@@ -161,10 +224,11 @@ export function UnifiedLayoutRenderer({
       const deltaSeconds = Math.min((currentFrameTime - previousFrameTime) / 1000, 0.1);
       previousFrameTime = currentFrameTime;
       if (typeof updateAnimations === 'function') updateAnimations(deltaSeconds);
+      bookingPeopleLayer?.updateAnimations(deltaSeconds);
       controls.update();
       updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
       renderer.render(scene, camera);
-      if (typeof updateAnimations === 'function') scheduleRender();
+      if (typeof updateAnimations === 'function' || bookingPeopleLayer?.hasPeople) scheduleRender();
     };
     scheduleRender = () => {
       if (frame || !visible || document.hidden) return;
@@ -302,20 +366,38 @@ export function UnifiedLayoutRenderer({
       layoutGroupRef.current = null;
       labelsRef.current = [];
       scheduleRenderRef.current = () => {};
+      syncBookingLayerRef.current = () => {};
+      disposed = true;
+      if (bookingPeopleLayer) {
+        scene.remove(bookingPeopleLayer.group);
+        bookingPeopleLayer.dispose();
+      }
       if (layoutGroup) {
         scene.remove(layoutGroup);
         disposeModelResources(layoutGroup);
       }
       cleanupLighting();
       renderer.dispose();
+      canvas.remove();
+      canvasRef.current = null;
     };
-  }, [catalog, interactiveUnits, layout, seatedGuestCounts]);
+  }, [catalog, itemById, layout]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const host = canvasHost === undefined ? rootRef.current : canvasHost;
+    if (!canvas || !host) return;
+    host.appendChild(canvas);
+    return () => {
+      if (canvas.parentElement === host) host.removeChild(canvas);
+    };
+  }, [canvasHost, catalog, layout]);
 
   useEffect(() => {
     const activeLayout = layoutGroupRef.current;
     const current = latestPropsRef.current;
-    if (!activeLayout || !current.interactiveUnits) return;
-    updateUnifiedLayoutInteraction(
+    if (!activeLayout) return;
+    labelsRef.current = updateUnifiedLayoutInteraction(
       activeLayout,
       (itemId) => {
         const item = itemById.get(itemId);
@@ -323,29 +405,35 @@ export function UnifiedLayoutRenderer({
       },
       current.interactiveIds,
       new Set(current.selectedUnitIds),
+      current.interactiveUnits,
     );
     scheduleRenderRef.current();
   }, [interactiveUnits, interactions.interactiveIds, interactions.stateFor, itemById, selectedUnitIds]);
 
+  useEffect(() => {
+    syncBookingLayerRef.current(seatedGuestCounts);
+  }, [seatedGuestCounts]);
+
   return (
-    <div className={`relative h-full w-full ${className ?? ''}`}>
-      {layout.room
-        ? <canvas ref={canvasRef} className="block h-full w-full" aria-label="Interactive 3D restaurant layout" />
-        : <div className="grid h-full place-items-center" role="status">{emptyStateText}</div>}
+    <div ref={rootRef} className={`relative h-full w-full ${className ?? ''}`}>
+      {!layout.room && <div className="grid h-full place-items-center" role="status">{emptyStateText}</div>}
     </div>
   );
 }
 
 interface UnifiedLayoutViewerProps {
   className?: string;
+  canvasHost?: HTMLElement | null;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
+  availabilityPending?: boolean;
   selectedUnitIds?: string[];
   seatedGuestCounts?: Readonly<Record<string, number>>;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
   onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
+  onBookingPeopleError?: (error: string | null) => void;
 }
 
 export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
@@ -360,12 +448,15 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
         <UnifiedLayoutRenderer
           layout={layout}
           catalog={catalog}
+          canvasHost={props.canvasHost}
           interactiveUnits={props.interactiveUnits}
           unitStates={props.unitStates}
+          availabilityPending={props.availabilityPending}
           selectedUnitIds={props.selectedUnitIds}
           seatedGuestCounts={props.seatedGuestCounts}
           emptyStateText={props.emptyStateText}
           onUnitClick={props.onUnitClick}
+          onBookingPeopleError={props.onBookingPeopleError}
         />
       )}
       {loading && <div className="absolute inset-0 grid place-items-center bg-transparent"><LoadingStatus label="Loading restaurant layout" /></div>}

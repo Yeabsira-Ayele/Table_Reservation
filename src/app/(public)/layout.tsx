@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import { getPublicProfile } from "@/lib/contentApi";
 import { humanizeApiError } from "@/lib/api";
 import type { RestaurantProfile } from "@/lib/contentApi";
+import { SharedRestaurantViewerProvider } from "@/components/SharedRestaurantViewer";
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
@@ -33,7 +34,9 @@ export default async function PublicLayout({ children }: { children: React.React
     <>
       <Navbar restaurantName={name} logoUrl={profile?.logo_url ?? null} />
       {profileError && <p role="status" className="bg-soft px-4 py-2 text-center text-sm text-muted-foreground">Restaurant details are temporarily unavailable.</p>}
-      <main>{children}</main>
+      <SharedRestaurantViewerProvider>
+        <main>{children}</main>
+      </SharedRestaurantViewerProvider>
       <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
         <div className="flex items-center justify-center gap-2">
           {profile?.logo_url && <Image src={profile.logo_url} alt="" width={32} height={32} unoptimized className="size-8 rounded-full object-cover" />}

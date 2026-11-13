@@ -11,6 +11,7 @@ import { disposeCachedTextures } from './textureCache';
 import { disposeModelResources } from './disposeModelResources';
 import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
 import { seatPositions } from '@/lib/threeLib/seats';
+import { BookingPeopleLayer } from './BookingPeopleLayer';
 
 function installCanvasStub() {
   const context = new Proxy({
@@ -153,7 +154,7 @@ describe('unified restaurant renderer', () => {
     }
   });
 
-  it('places seated people on the requested table chairs in the chair coordinate frame', () => {
+  it('keeps seated people in a separately updated booking layer', () => {
     installCanvasStub();
     const definition = typeFor('tableForFour');
     const item = itemFor(definition, 'occupied-table', 2.25, 1.35, 1.40625);
@@ -161,11 +162,12 @@ describe('unified restaurant renderer', () => {
     const layout = buildUnifiedLayout(
       { room: createRoom('oak'), items: [item] },
       [definition],
-      { seatedGuestCounts: { [item.id]: 2 } },
     );
-    const people: THREE.Object3D[] = [];
+    const anchors: THREE.Group[] = [];
+    const environmentPeople: THREE.Object3D[] = [];
     layout.traverse((object) => {
-      if (object.userData.seatedPerson) people.push(object);
+      if (object instanceof THREE.Group && object.userData.bookingSeatAnchor) anchors.push(object);
+      if (object.userData.seatedPerson) environmentPeople.push(object);
     });
     const expectedSeats = seatPositions({
       chairCount: item.chairCount,
@@ -174,14 +176,27 @@ describe('unified restaurant renderer', () => {
       depth: item.depth,
     });
 
-    expect(people).toHaveLength(2);
-    for (const [index, person] of people.entries()) {
-      const chair = person.parent!;
-      expect(chair.userData.seatIndex).toBe(index);
-      expect(chair.position.x).toBeCloseTo(expectedSeats[index]![0]);
-      expect(chair.position.z).toBeCloseTo(expectedSeats[index]![1]);
-      expect(chair.rotation.y).toBeCloseTo(expectedSeats[index]![2]);
-      person.updateMatrixWorld(true);
+    expect(anchors).toHaveLength(4);
+    anchors.sort((left, right) => left.userData.seatIndex - right.userData.seatIndex);
+    for (const [index, anchor] of anchors.entries()) {
+      expect(anchor.position.x).toBeCloseTo(expectedSeats[index]![0]);
+      expect(anchor.position.z).toBeCloseTo(expectedSeats[index]![1]);
+      expect(anchor.rotation.y).toBeCloseTo(expectedSeats[index]![2]);
+    }
+    expect(environmentPeople).toHaveLength(0);
+    const sharedEnvironmentChildren = [...layout.children];
+    const peopleLayer = new BookingPeopleLayer(layout);
+    layout.updateMatrixWorld(true);
+    peopleLayer.update({ [item.id]: 2 });
+    expect(layout.children).toEqual(sharedEnvironmentChildren);
+    expect(peopleLayer.group.children).toHaveLength(2);
+    const firstPerson = peopleLayer.group.children[0]!;
+    peopleLayer.update({ [item.id]: 3 });
+    expect(peopleLayer.group.children).toHaveLength(3);
+    expect(peopleLayer.group.children[0]).toBe(firstPerson);
+
+    peopleLayer.group.updateMatrixWorld(true);
+    for (const person of peopleLayer.group.children) {
       const feet: THREE.Mesh[] = [];
       person.traverse((object) => {
         if (object instanceof THREE.Mesh && object.name === 'seated-person-foot') feet.push(object);
@@ -191,19 +206,39 @@ describe('unified restaurant renderer', () => {
         expect(new THREE.Box3().setFromObject(foot).min.y).toBeCloseTo(0, 2);
       }
     }
-    expect(typeof layout.userData.updateAnimations).toBe('function');
-    layout.userData.updateAnimations(1 / 60);
+    peopleLayer.updateAnimations(1 / 60);
+    peopleLayer.update({ [item.id]: 1 });
+    expect(peopleLayer.group.children).toHaveLength(1);
+    expect(peopleLayer.group.children[0]).toBe(firstPerson);
+    peopleLayer.dispose();
+    disposeModelResources(layout);
+    disposeCachedTextures();
+  });
 
-    const fullLayout = buildUnifiedLayout(
+  it('repositions only a sofa booking layer when its seated guest count changes', () => {
+    installCanvasStub();
+    const definition = typeFor('sofa');
+    const item = itemFor(definition, 'occupied-sofa', 2.4, 1, 1.1);
+    const layout = buildUnifiedLayout(
       { room: createRoom('oak'), items: [item] },
       [definition],
-      { seatedGuestCounts: { [item.id]: 4 } },
     );
-    let fullCount = 0;
-    fullLayout.traverse((object) => {
-      if (object.userData.seatedPerson) fullCount += 1;
-    });
-    expect(fullCount).toBe(4);
+    const peopleLayer = new BookingPeopleLayer(layout);
+
+    layout.updateMatrixWorld(true);
+    peopleLayer.update({ [item.id]: 1 });
+    const firstPerson = peopleLayer.group.children[0]!;
+    expect(firstPerson.position.x).toBeCloseTo(0);
+
+    peopleLayer.update({ [item.id]: 2 });
+    expect(peopleLayer.group.children).toHaveLength(2);
+    expect(peopleLayer.group.children[0]).toBe(firstPerson);
+    expect(firstPerson.position.x).toBeCloseTo(-0.425);
+    expect(peopleLayer.group.children[1]!.position.x).toBeCloseTo(0.425);
+
+    peopleLayer.dispose();
+    disposeModelResources(layout);
+    disposeCachedTextures();
   });
 
   it('builds the rectangular decorative table without bookable chairs', () => {
@@ -344,6 +379,27 @@ describe('unified restaurant renderer', () => {
       );
     }
     expect(projectedHeights).toEqual([13, 13, 13]);
+
+    disposeModelResources(layout);
+    disposeCachedTextures();
+  });
+
+  it('shows a loading label instead of unavailable while booking availability is pending', () => {
+    installCanvasStub();
+    const definition = typeFor('tableForTwo');
+    const table = itemFor(definition, 'table', 1.2, 0.9, 0.8);
+    const layout = buildUnifiedLayout(
+      { room: createRoom('oak'), items: [table] },
+      [definition],
+      {
+        interactiveIds: new Set(),
+        stateFor: () => 'loading',
+      },
+    );
+    const label = layout.getObjectByName('loading-availability-label') as THREE.Sprite | undefined;
+
+    expect(label).toBeDefined();
+    expect(label?.userData.interactive).toBe(false);
 
     disposeModelResources(layout);
     disposeCachedTextures();

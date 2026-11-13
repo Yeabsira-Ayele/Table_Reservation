@@ -8,7 +8,7 @@ import { GuestStories } from "@/components/home/GuestStories";
 import { ContactSection } from "@/components/home/ContactSection";
 import { LoadingStatus } from "@/components/ui/loading";
 import { Skeleton } from "@/components/ui/skeleton";
-import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
+import { SharedRestaurantViewerSlot } from "@/components/SharedRestaurantViewer";
 import {
   getPublicCategories,
   getPublicChefs,
@@ -111,7 +111,7 @@ export default async function HomePage() {
             </div>
           </header>
           <div className="h-[420px] overflow-hidden rounded-2xl border border-border bg-card md:h-[560px]">
-            <UnifiedLayoutViewer />
+            <SharedRestaurantViewerSlot />
           </div>
         </div>
       </section>

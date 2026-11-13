@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -9,18 +9,15 @@ import { LoadingStatus } from "@/components/ui/loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { ApiError, humanizeApiError } from "@/lib/api";
-import { bookingAvailabilityQuery, getAvailability, type AvailableUnit, type AvailabilityState } from "@/lib/availabilityApi";
+import { bookingAvailabilityQuery, getAvailability, type AvailableUnit } from "@/lib/availabilityApi";
 import type { OpeningHour } from "@/lib/contentApi";
 import { resolveBookingConflicts } from "@/lib/bookingConflicts";
 import { saveBookingConfirmation } from "@/lib/bookingConfirmation";
 import { MAX_GUESTS, MAX_ITEMS, validateBooking, type BookingErrors, type BookingFields, type BookingMode } from "@/lib/bookingValidation";
 import { createBooking } from "@/lib/reservationsApi";
-import { useSeatedGuestCounts } from "@/hooks/useSeatedGuestCounts";
 import { addDays, fmtDate, mins, rangeLabel, todayInRestaurant, validateBookingTime } from "@/lib/bookingTime";
-import type { UnitStates } from "@/hooks/useUnitInteraction";
-import { TableGrid } from "./TableGrid";
+import { BookingTablePicker } from "./BookingTablePicker";
 import { TimeRangePicker, type Range } from "./TimeRangePicker";
-import UnifiedLayoutViewer from "@/components/UnifiedLayoutViewer";
 
 const EMPTY_FIELDS: BookingFields = {
   first_name: "",
@@ -30,6 +27,12 @@ const EMPTY_FIELDS: BookingFields = {
   special_requests: "",
   guests: "1",
 };
+
+const EMPTY_AVAILABILITY_QUERY = {
+  date: "",
+  start_time: "",
+  end_time: "",
+} as const;
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -78,8 +81,6 @@ export function BookingForm() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [availability, setAvailability] = useState<AvailableUnit[] | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
-  const [availabilityLoading, setAvailabilityLoading] = useState(false);
-  const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const [fields, setFields] = useState<BookingFields>(EMPTY_FIELDS);
   const [errors, setErrors] = useState<BookingErrors>({});
   const [formError, setFormError] = useState("");
@@ -89,7 +90,6 @@ export function BookingForm() {
   const [bookingCreated, setBookingCreated] = useState(false);
   const submitLock = useRef(false);
   const partySize = Number(fields.guests);
-  const seatedGuests = useSeatedGuestCounts(range.date);
   const partyOk = Number.isInteger(partySize) && partySize >= 1 && partySize <= MAX_GUESTS;
   const queryPartySize = mode === "SOLO" ? partySize : 0;
   const query = useMemo(() => bookingAvailabilityQuery({
@@ -100,9 +100,10 @@ export function BookingForm() {
     end_time: range.to,
   }), [mode, queryPartySize, range.date, range.from, range.to]);
   const hoursRequest = useApi<OpeningHour[]>("/opening-hours");
-  const availableStates = useMemo(() => Object.fromEntries(
-    (availability ?? []).map((item) => [item.id, item.state as AvailabilityState]),
-  ) as UnitStates, [availability]);
+  const onAvailabilityChange = useCallback(
+    (nextAvailability: AvailableUnit[] | null) => setAvailability(nextAvailability),
+    [],
+  );
   const selected = useMemo(
     () => (availability ?? []).filter((item) => selectedIds.includes(item.id)),
     [availability, selectedIds],
@@ -137,31 +138,6 @@ export function BookingForm() {
     }
   }, [hoursRequest.data, hoursRequest.error, today]);
 
-  useEffect(() => {
-    if (!hours || !query.start_time || !query.end_time) {
-      setAvailability(null);
-      setAvailabilityLoading(false);
-      return;
-    }
-    let active = true;
-    setAvailability(null);
-    setAvailabilityError(null);
-    setAvailabilityLoading(true);
-    getAvailability(query)
-      .then((result) => {
-        if (!active) return;
-        setAvailability(result);
-        setAvailabilityError(null);
-      })
-      .catch((cause: unknown) => {
-        if (!active) return;
-        setAvailability(null);
-        setAvailabilityError(humanizeApiError(cause));
-      })
-      .finally(() => active && setAvailabilityLoading(false));
-    return () => { active = false; };
-  }, [availabilityRetry, hours, query]);
-
   const setField = (key: keyof BookingFields) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setFields((current) => ({ ...current, [key]: event.target.value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
@@ -169,7 +145,7 @@ export function BookingForm() {
 
   function chooseUnit(id: string) {
     const unit = availability?.find((item) => item.id === id);
-    if (availabilityLoading || !unit || unit.state !== "available") return;
+    if (!unit || unit.state !== "available") return;
     setFormError("");
     setConflictingIds([]);
     setSelectionNotice("");
@@ -300,147 +276,121 @@ export function BookingForm() {
     }
   }
 
-  if (!today || (hoursRequest.loading && !hours)) {
-    return (
-      <div aria-busy="true">
-        <LoadingStatus label="Loading booking options" className="mb-3" />
-        <Skeleton className="h-80" />
-      </div>
-    );
-  }
-  if (hoursError || !hours) return (
-    <div role="alert" className="space-y-3 rounded-xl border border-border p-4">
-      <p className="text-sm text-danger">Couldn&apos;t load opening hours. {hoursError}</p>
-      <Button variant="outline" size="sm" onClick={hoursRequest.reload}>Try again</Button>
-    </div>
-  );
-
+  const bookingOptionsLoading = !today || (hoursRequest.loading && !hours);
+  const bookingOptionsReady = Boolean(!bookingOptionsLoading && !hoursError && hours);
   const rangeValid = Boolean(range.from && range.to);
   const capacityError = selected.length > 0 && partyOk && partySize > capacity
     ? `The selected units seat ${capacity} guests. Choose more units or reduce the party size.`
     : undefined;
+  const pickerQuery = bookingOptionsReady ? query : EMPTY_AVAILABILITY_QUERY;
+
   return (
-    <div className="space-y-4">
-      <Step n={1} title="Who is this booking for?">
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {(["SOLO", "GROUP"] as const).map((value) => (
-            <Button key={value} type="button" variant={mode === value ? undefined : "outline"} aria-pressed={mode === value} onClick={() => {
-              if (value === mode) return;
-              const incompatible = value === "SOLO" && selectedIds.length > 1;
-              setMode(value);
-              if (incompatible) {
-                setSelectedIds([]);
-                setSelectionNotice("Your group selection was cleared because Just me allows one table or seat.");
-              } else {
-                setSelectionNotice("");
-              }
-              setFormError("");
-            }}>
-              {value === "SOLO" ? "Just me" : "A group"}
-            </Button>
-          ))}
-        </div>
-        <p className="mt-2 text-sm text-muted-foreground">{mode === "SOLO" ? "Choose exactly one table or seat." : "Choose one or more tables or seats for your group."}</p>
-        <div className="mt-4 max-w-[12rem]">
-          <Field label="Guests *" htmlFor="guests" error={errors.guests ?? capacityError}>
-            <Input id="guests" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} value={fields.guests} onChange={(event) => {
-              setField("guests")(event);
-              setFormError("");
-            }} aria-invalid={Boolean(errors.guests)} required />
-          </Field>
-        </div>
-        {selectionNotice && <p role="status" className="mt-3 text-sm text-warning">{selectionNotice}</p>}
-      </Step>
-
-      <Step n={2} title="When would you like to dine?">
-        <TimeRangePicker
-          minDate={today}
-          value={range}
-          hours={hours}
-          onChange={(next) => {
-            setRange(next);
-            setSelectedIds([]);
-            setFormError("");
-            setConflictingIds([]);
-          }}
-        />
-      </Step>
-
-      <Step n={3} title="Choose tables or seats">
-        <div className="mt-3 h-72 overflow-hidden rounded-xl border border-border">
-          <UnifiedLayoutViewer
-            className="h-full"
-            interactiveUnits
-            unitStates={availableStates}
-            selectedUnitIds={selectedIds}
-            seatedGuestCounts={seatedGuests.counts}
-            emptyStateText="Booking isn't set up yet."
-            onUnitClick={chooseUnit}
-          />
-        </div>
-        {seatedGuests.error && (
-          <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-danger">
-            <span>Couldn&apos;t refresh seated guest positions. {seatedGuests.error}</span>
-            <Button type="button" variant="outline" size="sm" onClick={seatedGuests.retry}>Try again</Button>
-          </div>
-        )}
-        <p className="my-3 text-sm text-muted-foreground">Select an available table or individual seat in the floor plan or list. Decor and bar/kitchen counters are not bookable.</p>
-        {!rangeValid ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Choose a date and time during opening hours to see availability.</p>
-        ) : availabilityLoading ? (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="space-y-4">
+        {bookingOptionsLoading ? (
           <div aria-busy="true">
-            <LoadingStatus label="Checking table availability" className="mb-3" />
-            <Skeleton className="h-40" />
+            <LoadingStatus label="Loading booking options" className="mb-3" />
+            <Skeleton className="h-80" />
           </div>
-        ) : availabilityError ? (
-          <div role="alert" className="space-y-3">
-            <p className="text-sm text-danger">Couldn&apos;t load availability. {availabilityError}</p>
-            <Button variant="outline" size="sm" onClick={() => setAvailabilityRetry((value) => value + 1)}>Try again</Button>
+        ) : !bookingOptionsReady ? (
+          <div role="alert" className="space-y-3 rounded-xl border border-border p-4">
+            <p className="text-sm text-danger">Couldn&apos;t load opening hours. {hoursError}</p>
+            <Button variant="outline" size="sm" onClick={hoursRequest.reload}>Try again</Button>
           </div>
-        ) : availability ? (
-          <TableGrid
-            items={availability}
-            range={range}
-            selectedIds={selectedIds}
-            onSelect={chooseUnit}
-          />
-        ) : <p className="text-sm text-muted-foreground">No availability to show.</p>}
-        {conflictingIds.length > 0 && (
-          <p role="status" className="mt-3 rounded-lg bg-warning/15 p-2 text-sm">
-            The unavailable unit is deselected. Review the remaining selection before confirming.
-          </p>
-        )}
-        {selected.length > 0 && (
-          <p role="status" className="mt-3 text-sm">
-            Selected capacity: {capacity} {capacity === 1 ? "guest" : "guests"}.
-            {capacityError ? ` ${capacityError}` : ` Your party of ${partySize} fits.`}
-          </p>
-        )}
-      </Step>
+        ) : (
+          <>
+            <Step n={1} title="Who is this booking for?">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {(["SOLO", "GROUP"] as const).map((value) => (
+                  <Button key={value} type="button" variant={mode === value ? undefined : "outline"} aria-pressed={mode === value} onClick={() => {
+                    if (value === mode) return;
+                    const incompatible = value === "SOLO" && selectedIds.length > 1;
+                    setMode(value);
+                    if (incompatible) {
+                      setSelectedIds([]);
+                      setSelectionNotice("Your group selection was cleared because Just me allows one table or seat.");
+                    } else {
+                      setSelectionNotice("");
+                    }
+                    setFormError("");
+                  }}>
+                    {value === "SOLO" ? "Just me" : "A group"}
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">{mode === "SOLO" ? "Choose exactly one table or seat." : "Choose one or more tables or seats for your group."}</p>
+              <div className="mt-4 max-w-[12rem]">
+                <Field label="Guests *" htmlFor="guests" error={errors.guests ?? capacityError}>
+                  <Input id="guests" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} value={fields.guests} onChange={(event) => {
+                    setField("guests")(event);
+                    setFormError("");
+                  }} aria-invalid={Boolean(errors.guests)} required />
+                </Field>
+              </div>
+            </Step>
 
-      <Step n={4} title="Your details">
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="First name *" htmlFor="first_name" error={errors.first_name}><Input id="first_name" autoComplete="given-name" maxLength={50} required value={fields.first_name} onChange={setField("first_name")} aria-invalid={Boolean(errors.first_name)} /></Field>
-          <Field label="Last name *" htmlFor="last_name" error={errors.last_name}><Input id="last_name" autoComplete="family-name" maxLength={50} required value={fields.last_name} onChange={setField("last_name")} aria-invalid={Boolean(errors.last_name)} /></Field>
-          <Field label="Phone *" htmlFor="phone_number" error={errors.phone_number}><Input id="phone_number" type="tel" autoComplete="tel" placeholder="+251911000000" required value={fields.phone_number} onChange={setField("phone_number")} aria-invalid={Boolean(errors.phone_number)} /></Field>
-          <Field label="Email (optional)" htmlFor="email" error={errors.email}><Input id="email" type="email" autoComplete="email" maxLength={100} value={fields.email} onChange={setField("email")} aria-invalid={Boolean(errors.email)} /></Field>
-        </div>
-        <div className="mt-4">
-          <Field label="Special requests (optional)" htmlFor="special_requests" error={errors.special_requests}>
-            <textarea id="special_requests" maxLength={500} className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2" value={fields.special_requests} onChange={(event) => setFields({ ...fields, special_requests: event.target.value })} />
-          </Field>
-        </div>
-      </Step>
+            <Step n={2} title="When would you like to dine?">
+              <TimeRangePicker
+                minDate={today}
+                value={range}
+                      hours={hours ?? []}
+                onChange={(next) => {
+                  setRange(next);
+                  setSelectedIds([]);
+                  setFormError("");
+                  setConflictingIds([]);
+                }}
+              />
+            </Step>
+          </>
+        )}
+      </div>
 
-      <p className="rounded-xl bg-soft px-4 py-3 text-sm text-muted-foreground" aria-live="polite">
-        {selected.length
-          ? `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)} · ${selected.map((item) => item.name).join(", ")} · Seats ${capacity}`
-          : "Choose an available table or seat to continue"}
-      </p>
-      {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}
-      <Button size="lg" full loading={submitting} disabled={!selectedIds.length || !availability || bookingCreated || !rangeValid || Boolean(capacityError)} onClick={() => void confirm()}>
-        {submitting ? "Booking…" : bookingCreated ? "Booking created" : "Confirm reservation"}
-      </Button>
+      <aside className={`space-y-4 ${bookingOptionsReady ? "lg:row-span-2" : ""}`}>
+        <BookingTablePicker
+          query={pickerQuery}
+          range={range}
+          availability={availability}
+          externalError={availabilityError}
+          selectedIds={selectedIds}
+          selectionNotice={selectionNotice}
+          conflictingIds={conflictingIds}
+          capacity={capacity}
+          partySize={partySize}
+          capacityError={capacityError}
+          onAvailabilityChange={onAvailabilityChange}
+          onAvailabilityErrorChange={setAvailabilityError}
+          onSelect={chooseUnit}
+        />
+      </aside>
+
+      {bookingOptionsReady && (
+        <div className="space-y-4">
+          <Step n={4} title="Your details">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="First name *" htmlFor="first_name" error={errors.first_name}><Input id="first_name" autoComplete="given-name" maxLength={50} required value={fields.first_name} onChange={setField("first_name")} aria-invalid={Boolean(errors.first_name)} /></Field>
+              <Field label="Last name *" htmlFor="last_name" error={errors.last_name}><Input id="last_name" autoComplete="family-name" maxLength={50} required value={fields.last_name} onChange={setField("last_name")} aria-invalid={Boolean(errors.last_name)} /></Field>
+              <Field label="Phone *" htmlFor="phone_number" error={errors.phone_number}><Input id="phone_number" type="tel" autoComplete="tel" placeholder="+251911000000" required value={fields.phone_number} onChange={setField("phone_number")} aria-invalid={Boolean(errors.phone_number)} /></Field>
+              <Field label="Email (optional)" htmlFor="email" error={errors.email}><Input id="email" type="email" autoComplete="email" maxLength={100} value={fields.email} onChange={setField("email")} aria-invalid={Boolean(errors.email)} /></Field>
+            </div>
+            <div className="mt-4">
+              <Field label="Special requests (optional)" htmlFor="special_requests" error={errors.special_requests}>
+                <textarea id="special_requests" maxLength={500} className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2" value={fields.special_requests} onChange={(event) => setFields({ ...fields, special_requests: event.target.value })} />
+              </Field>
+            </div>
+          </Step>
+
+          <p className="rounded-xl bg-soft px-4 py-3 text-sm text-muted-foreground" aria-live="polite">
+            {selected.length
+              ? `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)} · ${selected.map((item) => item.name).join(", ")} · Seats ${capacity}`
+              : "Choose an available table or seat to continue"}
+          </p>
+          {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}
+          <Button size="lg" full loading={submitting} disabled={!selectedIds.length || !availability || bookingCreated || !rangeValid || Boolean(capacityError)} onClick={() => void confirm()}>
+            {submitting ? "Booking…" : bookingCreated ? "Booking created" : "Confirm reservation"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

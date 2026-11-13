@@ -8,6 +8,7 @@ const stateStyle: Record<UnitState, { label: string; color: string }> = {
   occupied: { label: 'OCCUPIED', color: '#34383a' },
   too_small: { label: 'TOO SMALL', color: '#777d80' },
   unavailable: { label: 'UNAVAILABLE', color: '#8b9091' },
+  loading: { label: 'LOADING...', color: '#777d80' },
 };
 
 const textureCache = new Map<string, THREE.CanvasTexture>();

@@ -20,7 +20,6 @@ export interface UnifiedLayoutOptions {
   interactiveIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   stateFor?: (item: Item) => UnitState;
-  seatedGuestCounts?: Readonly<Record<string, number>>;
   renderer?: THREE.WebGLRenderer;
 }
 
@@ -31,18 +30,29 @@ function drawAvailabilityLabel(
 ): string {
   context.imageSmoothingEnabled = false;
   const isAvailable = state === 'available';
+  const isLoading = state === 'loading';
   const isSelected = isAvailable && selected;
-  const text = isSelected
-    ? 'SELECTED'
-    : isAvailable
-      ? 'AVAILABLE'
-    : state === 'reserved' || state === 'occupied'
-      ? 'BOOKED'
-      : state === 'too_small'
-        ? 'TOO SMALL'
-        : 'UNAVAILABLE';
+  const text = isLoading
+    ? 'LOADING'
+    : isSelected
+      ? 'SELECTED'
+      : isAvailable
+        ? 'AVAILABLE'
+        : state === 'reserved' || state === 'occupied'
+          ? 'BOOKED'
+          : state === 'too_small'
+            ? 'TOO SMALL'
+            : 'UNAVAILABLE';
   context.clearRect(0, 0, 640, 192);
-  context.fillStyle = isSelected ? '#b45309' : isAvailable ? '#15803d' : state === 'too_small' ? '#b45309' : '#b91c1c';
+  context.fillStyle = isLoading
+    ? '#6b7280'
+    : isSelected
+      ? '#b45309'
+      : isAvailable
+        ? '#15803d'
+        : state === 'too_small'
+          ? '#b45309'
+          : '#b91c1c';
   context.beginPath();
   context.roundRect(8, 8, 624, 176, 44);
   context.fill();
@@ -92,21 +102,32 @@ export function updateUnifiedLayoutInteraction(
   stateFor: (itemId: string) => UnitState,
   interactiveIds: ReadonlySet<string>,
   selectedIds: ReadonlySet<string>,
-): void {
+  active = true,
+): THREE.Sprite[] {
+  const labels: THREE.Sprite[] = [];
   root.traverse((object) => {
     if (!(object instanceof THREE.Group) || !object.userData.availabilityItem) return;
     const itemId = object.userData.itemId as string;
-    const state = stateFor(itemId);
+    const state = active ? stateFor(itemId) : 'unavailable';
     const selected = state === 'available' && selectedIds.has(itemId);
-    const interactive = interactiveIds.has(itemId);
+    const interactive = active && interactiveIds.has(itemId);
     object.userData.interactive = interactive;
 
     const model = object.userData.model as THREE.Group | undefined;
     if (model) setCatalogModelSelected(model, selected);
 
-    const label = object.userData.availabilityLabel as THREE.Sprite | undefined;
+    let label = object.userData.availabilityLabel as THREE.Sprite | undefined;
+    if (!label && active) {
+      label = buildAvailabilityLabel(state, itemId, selected);
+      label.position.y = object.userData.availabilityLabelY as number;
+      object.userData.availabilityLabel = label;
+      object.add(label);
+    }
     if (!label) return;
+    label.visible = active;
     label.userData.interactive = interactive;
+    labels.push(label);
+    if (!active) return;
     const key = `${state}:${selected}`;
     if (label.userData.renderedKey === key) return;
     const material = label.material as THREE.SpriteMaterial;
@@ -117,6 +138,7 @@ export function updateUnifiedLayoutInteraction(
     label.userData.renderedKey = key;
     if (material.map) material.map.needsUpdate = true;
   });
+  return labels;
 }
 
 export function updateAvailabilityLabelSizes(
@@ -242,23 +264,22 @@ export function buildUnifiedLayout(
       interactive: group.userData.interactive,
       state: options.stateFor?.(item),
       selected: options.selectedIds?.has(item.id) ?? false,
-      seatedGuestCount: options.seatedGuestCounts?.[item.id] ?? 0,
       showStateMarker: !options.interactiveIds,
     });
     group.userData.model = model;
     group.add(model);
-    if (
-      options.interactiveIds &&
-      BOOKABLE_CATEGORIES.some((category) => category === item.category)
-    ) {
+    if (BOOKABLE_CATEGORIES.some((category) => category === item.category)) {
+      parent.updateWorldMatrix(true, false);
+      const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
+      group.userData.availabilityItem = true;
+      group.userData.availabilityLabelY = AVAILABILITY_LABEL_HEIGHT - parentWorldY - item.elevation;
+    }
+    if (options.interactiveIds && group.userData.availabilityItem) {
       const state = options.stateFor?.(item);
       const label = buildAvailabilityLabel(state ?? 'unavailable', item.id, options.selectedIds?.has(item.id) ?? false);
       label.visible = Boolean(state);
       label.userData.interactive = group.userData.interactive;
-      parent.updateWorldMatrix(true, false);
-      const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
-      label.position.y = AVAILABILITY_LABEL_HEIGHT - parentWorldY - item.elevation;
-      group.userData.availabilityItem = true;
+      label.position.y = group.userData.availabilityLabelY as number;
       group.userData.availabilityLabel = label;
       group.add(label);
     }

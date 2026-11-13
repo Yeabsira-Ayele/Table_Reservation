@@ -26,19 +26,21 @@ export function unitStateFor(
   return states[item.id] ?? missingState;
 }
 
-export function useUnitInteraction(items: Item[], states?: UnitStates) {
+export function useUnitInteraction(items: Item[], states?: UnitStates, availabilityPending = false) {
   const resolvedStates = states ?? EMPTY_STATES;
   const missingState = states === undefined ? 'available' : 'unavailable';
   const interactiveIds = useMemo(() => new Set(items
     .filter((item) =>
+      !availabilityPending &&
       BOOKABLE_CATEGORIES.some((category) => category === item.category) &&
       item.status !== 'UNAVAILABLE' &&
       unitStateFor(item, resolvedStates, missingState) === 'available',
-    )
-    .map((item) => item.id)), [items, resolvedStates, missingState]);
+    ).map((item) => item.id)), [availabilityPending, items, resolvedStates, missingState]);
   const stateFor = useCallback(
-    (item: Item) => unitStateFor(item, resolvedStates, missingState),
-    [resolvedStates, missingState],
+    (item: Item) => availabilityPending && item.status !== 'UNAVAILABLE'
+      ? 'loading'
+      : unitStateFor(item, resolvedStates, missingState),
+    [availabilityPending, resolvedStates, missingState],
   );
   return { interactiveIds, stateFor };
 }

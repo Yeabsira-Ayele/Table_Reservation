@@ -4,7 +4,6 @@ import { seatPositions } from '@/lib/threeLib/seats';
 import { buildChair } from './buildChair';
 import { createStateMarker } from './marker';
 import { buildDetailedComponent, itemComponentId } from '../componentRegistry';
-import { buildSeatedPerson } from '../components/seatedPerson';
 import {
   addBeam,
   addBox,
@@ -17,7 +16,7 @@ import {
   woodMaterial,
 } from './primitives';
 
-export type UnitState = 'available' | 'reserved' | 'occupied' | 'too_small' | 'unavailable';
+export type UnitState = 'available' | 'reserved' | 'occupied' | 'too_small' | 'unavailable' | 'loading';
 
 export interface ModelBuildOptions {
   item: Item;
@@ -26,7 +25,6 @@ export interface ModelBuildOptions {
   state?: UnitState;
   selected?: boolean;
   showStateMarker?: boolean;
-  seatedGuestCount?: number;
 }
 
 export type ModelBuilder = (options: ModelBuildOptions) => THREE.Group;
@@ -127,9 +125,10 @@ function createSeat(options: ModelBuildOptions): THREE.Group {
   });
   const group = new THREE.Group();
   group.add(chair);
-  if ((options.seatedGuestCount ?? 0) > 0) {
-    addSeatedPerson(group, item.height * (options.definition.modelBuilder === 'barSeat' ? 0.62 : detailed ? 0.49 : 0.52));
-  }
+  group.userData.bookingSeatAnchor = true;
+  group.userData.itemId = item.id;
+  group.userData.seatIndex = 0;
+  group.userData.seatHeight = item.height * (options.definition.modelBuilder === 'barSeat' ? 0.62 : detailed ? 0.49 : 0.52);
   return group;
 }
 
@@ -199,11 +198,13 @@ function createTable(options: ModelBuildOptions): THREE.Group {
       const seatGroup = new THREE.Group();
       seatGroup.position.set(x, 0, z);
       seatGroup.rotation.y = rotation;
-      seatGroup.userData.seatIndex = seatIndex;
+      Object.assign(seatGroup.userData, {
+        bookingSeatAnchor: true,
+        itemId: item.id,
+        seatIndex,
+        seatHeight: TABLE_CHAIR_SIZE.height * 0.49,
+      });
       seatGroup.add(chair);
-      if (seatIndex < (options.seatedGuestCount ?? 0)) {
-        addSeatedPerson(seatGroup, TABLE_CHAIR_SIZE.height * 0.49);
-      }
       group.add(seatGroup);
     }
     return group;
@@ -272,11 +273,13 @@ function createTable(options: ModelBuildOptions): THREE.Group {
     const seatGroup = new THREE.Group();
     seatGroup.position.set(x, 0, z);
     seatGroup.rotation.y = rotation;
-    seatGroup.userData.seatIndex = seatIndex;
+    Object.assign(seatGroup.userData, {
+      bookingSeatAnchor: true,
+      itemId: item.id,
+      seatIndex,
+      seatHeight: TABLE_CHAIR_SIZE.height * 0.52,
+    });
     seatGroup.add(chair);
-    if (seatIndex < (options.seatedGuestCount ?? 0)) {
-      addSeatedPerson(seatGroup, TABLE_CHAIR_SIZE.height * 0.52);
-    }
     group.add(seatGroup);
   }
 
@@ -295,7 +298,7 @@ function createSofa(options: ModelBuildOptions, booth: boolean): THREE.Group {
   if (detailed) {
     const group = new THREE.Group();
     group.add(detailed);
-    addSofaGuests(group, item, options.seatedGuestCount ?? 0);
+    addSofaSeatAnchors(group, item);
     return group;
   }
   const group = new THREE.Group();
@@ -327,29 +330,24 @@ function createSofa(options: ModelBuildOptions, booth: boolean): THREE.Group {
       addBox(group, cushionWidth * 0.95, height * 0.035, depth * 0.035, frame, x, height * 0.57, -depth * 0.29);
     }
   }
-  addSofaGuests(group, item, options.seatedGuestCount ?? 0);
+  addSofaSeatAnchors(group, item);
   return group;
 }
 
-function addSeatedPerson(chair: THREE.Group, seatHeight: number): void {
-  const person = buildSeatedPerson({ seatHeight });
-  person.group.userData.seatedPerson = true;
-  person.group.userData.updateAnimation = person.update;
-  chair.add(person.group);
-}
-
-function addSofaGuests(group: THREE.Group, item: Item, count: number): void {
-  const guestCount = Math.max(0, Math.min(4, Math.floor(count)));
-  if (!guestCount) return;
+function addSofaSeatAnchors(group: THREE.Group, item: Item): void {
   const seatHeight = item.height * 0.46;
-  const spacing = guestCount > 1 ? Math.min(0.85, (item.width * 0.72) / (guestCount - 1)) : 0;
-  for (let index = 0; index < guestCount; index += 1) {
-    const person = buildSeatedPerson({ seatHeight });
-    person.group.position.x = (index - (guestCount - 1) / 2) * spacing;
-    person.group.position.z = item.depth * 0.08;
-    person.group.userData.seatedPerson = true;
-    person.group.userData.updateAnimation = person.update;
-    group.add(person.group);
+  for (let seatIndex = 0; seatIndex < 4; seatIndex += 1) {
+    const anchor = new THREE.Group();
+    Object.assign(anchor.userData, {
+      bookingSeatAnchor: true,
+      itemId: item.id,
+      seatIndex,
+      seatHeight,
+      sofa: true,
+      sofaWidth: item.width,
+      sofaDepth: item.depth,
+    });
+    group.add(anchor);
   }
 }
 
