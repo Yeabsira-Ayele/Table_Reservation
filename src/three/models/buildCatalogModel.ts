@@ -63,26 +63,47 @@ function modelColor(item: Item, fallback: string, definition?: ItemTypeDef): THR
   return validPaintColor(item.color) ?? validPaintColor(swatch) ?? fallback;
 }
 
-function cloneSelectionMaterials(model: THREE.Group): void {
+export function setCatalogModelSelected(model: THREE.Group, selected: boolean): void {
+  let selectionMaterials = model.userData.selectionMaterials as Array<{
+    material: THREE.MeshStandardMaterial;
+    emissive: number;
+    emissiveIntensity: number;
+  }> | undefined;
   const copies = new Map<THREE.Material, THREE.Material>();
-  model.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    const clone = (material: THREE.Material) => {
-      let copy = copies.get(material);
-      if (!copy) {
-        copy = material.clone();
-        if (copy instanceof THREE.MeshStandardMaterial) {
-          copy.emissive.set('#f5a623');
-          copy.emissiveIntensity = 0.3;
+  if (!selectionMaterials && selected) {
+    selectionMaterials = [];
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const clone = (material: THREE.Material) => {
+        let copy = copies.get(material);
+        if (!copy) {
+          copy = material.clone();
+          copies.set(material, copy);
+          if (copy instanceof THREE.MeshStandardMaterial) {
+            selectionMaterials!.push({
+              material: copy,
+              emissive: copy.emissive.getHex(),
+              emissiveIntensity: copy.emissiveIntensity,
+            });
+          }
         }
-        copies.set(material, copy);
-      }
-      return copy;
-    };
-    object.material = Array.isArray(object.material)
-      ? object.material.map(clone)
-      : clone(object.material);
-  });
+        return copy;
+      };
+      object.material = Array.isArray(object.material)
+        ? object.material.map(clone)
+        : clone(object.material);
+    });
+    model.userData.selectionMaterials = selectionMaterials;
+  }
+  for (const entry of selectionMaterials ?? []) {
+    if (selected) {
+      entry.material.emissive.set('#f5a623');
+      entry.material.emissiveIntensity = 0.3;
+    } else {
+      entry.material.emissive.setHex(entry.emissive);
+      entry.material.emissiveIntensity = entry.emissiveIntensity;
+    }
+  }
 }
 
 function createSeat(options: ModelBuildOptions): THREE.Group {
@@ -628,7 +649,7 @@ export function buildCatalogModel(options: ModelBuildOptions): THREE.Group {
       : Math.max(0.3, options.item.height * 0.4));
     model.add(marker);
   }
-  if (options.selected) cloneSelectionMaterials(model);
+  if (options.selected) setCatalogModelSelected(model, true);
   return model;
 }
 

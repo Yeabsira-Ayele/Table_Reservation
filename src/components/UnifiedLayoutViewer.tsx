@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LoadingStatus } from '@/components/ui/loading';
@@ -12,6 +12,7 @@ import {
   buildUnifiedLayout,
   findInteractiveItem,
   findLayoutItem,
+  updateUnifiedLayoutInteraction,
   updateAvailabilityLabelSizes,
 } from '@/three/UnifiedLayout';
 import { disposeModelResources } from '@/three/disposeModelResources';
@@ -46,10 +47,42 @@ export function UnifiedLayoutRenderer({
 }: UnifiedLayoutRendererProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const interactions = useUnitInteraction(layout.items, unitStates);
+  const itemById = useMemo(() => new Map(layout.items.map((item) => [item.id, item])), [layout.items]);
+  const latestPropsRef = useRef({
+    layout,
+    catalog,
+    interactiveUnits,
+    selectedUnitIds,
+    seatedGuestCounts,
+    onUnitClick,
+    onItemClick,
+    onItemPositionChange,
+    stateFor: interactions.stateFor,
+    interactiveIds: interactions.interactiveIds,
+  });
+  const layoutGroupRef = useRef<THREE.Group | null>(null);
+  const labelsRef = useRef<THREE.Sprite[]>([]);
+  const scheduleRenderRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    latestPropsRef.current = {
+      layout,
+      catalog,
+      interactiveUnits,
+      selectedUnitIds,
+      seatedGuestCounts,
+      onUnitClick,
+      onItemClick,
+      onItemPositionChange,
+      stateFor: interactions.stateFor,
+      interactiveIds: interactions.interactiveIds,
+    };
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const room = layout.room;
+    const current = latestPropsRef.current;
+    const room = current.layout.room;
     if (!canvas || !room) return;
 
     const scene = new THREE.Scene();
@@ -70,32 +103,96 @@ export function UnifiedLayoutRenderer({
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2.05;
 
-    const renderableLayout = { ...layout, room };
-    const layoutGroup = buildUnifiedLayout(renderableLayout, catalog, {
-      interactiveIds: interactiveUnits ? interactions.interactiveIds : undefined,
-      selectedIds: new Set(selectedUnitIds),
-      stateFor: interactions.stateFor,
-      seatedGuestCounts,
-      renderer,
-    });
-    const availabilityLabels: THREE.Sprite[] = [];
-    layoutGroup.traverse((object) => {
-      if (object instanceof THREE.Sprite && object.userData.aspectRatio) {
-        availabilityLabels.push(object);
-      }
-    });
-    scene.add(layoutGroup);
+    let layoutGroup: THREE.Group | null = null;
+    const buildLayout = () => {
+      const props = latestPropsRef.current;
+      const roomValue = props.layout.room;
+      if (!roomValue) throw new Error('Cannot render a layout without a room.');
+      return buildUnifiedLayout({ ...props.layout, room: roomValue }, props.catalog, {
+        interactiveIds: props.interactiveUnits ? props.interactiveIds : undefined,
+        selectedIds: new Set(props.selectedUnitIds),
+        stateFor: props.stateFor,
+        seatedGuestCounts: props.seatedGuestCounts,
+        renderer,
+      });
+    };
+    const collectLabels = (group: THREE.Group) => {
+      const labels: THREE.Sprite[] = [];
+      group.traverse((object) => {
+        if (object instanceof THREE.Sprite && object.userData.aspectRatio) labels.push(object);
+      });
+      return labels;
+    };
+    const ensureLayout = () => {
+      if (layoutGroup) return layoutGroup;
+      layoutGroup = buildLayout();
+      layoutGroupRef.current = layoutGroup;
+      labelsRef.current = collectLabels(layoutGroup);
+      scene.add(layoutGroup);
+      return layoutGroup;
+    };
 
+    let scheduleRender = () => {};
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      scheduleRender();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
+
+    let frame = 0;
+    let previousFrameTime = performance.now();
+    let visible = false;
+    const cancelFrame = () => {
+      if (!frame) return;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const render = (currentFrameTime: number) => {
+      frame = 0;
+      if (!visible || document.hidden) return;
+      const activeLayout = layoutGroupRef.current;
+      const updateAnimations = activeLayout?.userData.updateAnimations;
+      const deltaSeconds = Math.min((currentFrameTime - previousFrameTime) / 1000, 0.1);
+      previousFrameTime = currentFrameTime;
+      if (typeof updateAnimations === 'function') updateAnimations(deltaSeconds);
+      controls.update();
+      updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
+      renderer.render(scene, camera);
+      if (typeof updateAnimations === 'function') scheduleRender();
+    };
+    scheduleRender = () => {
+      if (frame || !visible || document.hidden) return;
+      frame = requestAnimationFrame(render);
+    };
+    scheduleRenderRef.current = scheduleRender;
+    const onControlChange = () => scheduleRender();
+    controls.addEventListener('change', onControlChange);
+
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      if (visible) {
+        previousFrameTime = performance.now();
+        ensureLayout();
+        scheduleRender();
+      } else {
+        cancelFrame();
+      }
+    });
+    visibilityObserver.observe(canvas);
+    const onDocumentVisibilityChange = () => {
+      if (document.hidden) cancelFrame();
+      else if (visible) {
+        previousFrameTime = performance.now();
+        scheduleRender();
+      }
+    };
+    document.addEventListener('visibilitychange', onDocumentVisibilityChange);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -111,22 +208,28 @@ export function UnifiedLayoutRenderer({
       raycaster.setFromCamera(pointer, camera);
     };
     const onClick = (event: MouseEvent) => {
-      if ((!interactiveUnits || !onUnitClick) && !onItemClick) return;
+      const props = latestPropsRef.current;
+      if ((!props.interactiveUnits || !props.onUnitClick) && !props.onItemClick) return;
       setPointer(event);
-      const hit = raycaster.intersectObject(layoutGroup, true)[0]?.object;
+      const activeLayout = layoutGroupRef.current;
+      if (!activeLayout) return;
+      const hit = raycaster.intersectObject(activeLayout, true)[0]?.object;
       if (!hit) return;
-      const itemId = onItemClick ? findLayoutItem(hit) : findInteractiveItem(hit);
+      const itemId = props.onItemClick ? findLayoutItem(hit) : findInteractiveItem(hit);
       if (!itemId) return;
-      onItemClick?.(itemId);
-      if (interactiveUnits) onUnitClick?.(itemId);
+      props.onItemClick?.(itemId);
+      if (props.interactiveUnits) props.onUnitClick?.(itemId);
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (!onItemPositionChange || event.button !== 0) return;
+      const props = latestPropsRef.current;
+      if (!props.onItemPositionChange || event.button !== 0) return;
       setPointer(event);
-      const hit = raycaster.intersectObject(layoutGroup, true)[0]?.object;
+      const activeLayout = layoutGroupRef.current;
+      if (!activeLayout) return;
+      const hit = raycaster.intersectObject(activeLayout, true)[0]?.object;
       if (!hit) return;
       const id = findLayoutItem(hit);
-      const item = layout.items.find((candidate) => candidate.id === id);
+      const item = props.layout.items.find((candidate) => candidate.id === id);
       if (!id || !item || item.parentId) return;
       let group: THREE.Object3D | null = hit;
       while (group && group.userData.itemId !== id) group = group.parent;
@@ -142,7 +245,7 @@ export function UnifiedLayoutRenderer({
       };
       controls.enabled = false;
       canvas.setPointerCapture(event.pointerId);
-      onItemClick?.(id);
+      props.onItemClick?.(id);
       event.preventDefault();
     };
     const onPointerMove = (event: PointerEvent) => {
@@ -152,6 +255,7 @@ export function UnifiedLayoutRenderer({
       if (!point) return;
       drag.group.position.x = point.x + drag.offsetX;
       drag.group.position.z = point.z + drag.offsetZ;
+      scheduleRender();
     };
     const finishDrag = (event: PointerEvent, commit: boolean) => {
       if (!drag) return;
@@ -161,10 +265,16 @@ export function UnifiedLayoutRenderer({
       if (!commit) {
         finished.group.position.set(finished.startX, finished.group.position.y, finished.startZ);
         if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        scheduleRender();
         return;
       }
-      onItemPositionChange?.(finished.id, finished.group.position.x, finished.group.position.z);
+      latestPropsRef.current.onItemPositionChange?.(
+        finished.id,
+        finished.group.position.x,
+        finished.group.position.z,
+      );
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      scheduleRender();
     };
     const onPointerUp = (event: PointerEvent) => finishDrag(event, true);
     const onPointerCancel = (event: PointerEvent) => finishDrag(event, false);
@@ -174,25 +284,14 @@ export function UnifiedLayoutRenderer({
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerCancel);
 
-    let frame = 0;
-    let previousFrameTime = performance.now();
-    const render = () => {
-      const currentFrameTime = performance.now();
-      const deltaSeconds = Math.min((currentFrameTime - previousFrameTime) / 1000, 0.1);
-      previousFrameTime = currentFrameTime;
-      if (typeof layoutGroup.userData.updateAnimations === 'function') {
-        layoutGroup.userData.updateAnimations(deltaSeconds);
-      }
-      controls.update();
-      updateAvailabilityLabelSizes(availabilityLabels, camera, canvas.clientHeight);
-      renderer.render(scene, camera);
-      frame = requestAnimationFrame(render);
-    };
-    render();
+    scheduleRender();
 
     return () => {
-      cancelAnimationFrame(frame);
+      cancelFrame();
       observer.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener('visibilitychange', onDocumentVisibilityChange);
+      controls.removeEventListener('change', onControlChange);
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
@@ -200,12 +299,33 @@ export function UnifiedLayoutRenderer({
       canvas.removeEventListener('pointercancel', onPointerCancel);
       controls.enabled = true;
       controls.dispose();
-      scene.remove(layoutGroup);
-      disposeModelResources(layoutGroup);
+      layoutGroupRef.current = null;
+      labelsRef.current = [];
+      scheduleRenderRef.current = () => {};
+      if (layoutGroup) {
+        scene.remove(layoutGroup);
+        disposeModelResources(layoutGroup);
+      }
       cleanupLighting();
       renderer.dispose();
     };
-  }, [catalog, interactions.interactiveIds, interactions.stateFor, interactiveUnits, layout, onItemClick, onItemPositionChange, onUnitClick, seatedGuestCounts, selectedUnitIds]);
+  }, [catalog, interactiveUnits, layout, seatedGuestCounts]);
+
+  useEffect(() => {
+    const activeLayout = layoutGroupRef.current;
+    const current = latestPropsRef.current;
+    if (!activeLayout || !current.interactiveUnits) return;
+    updateUnifiedLayoutInteraction(
+      activeLayout,
+      (itemId) => {
+        const item = itemById.get(itemId);
+        return item ? current.stateFor(item) : 'unavailable';
+      },
+      current.interactiveIds,
+      new Set(current.selectedUnitIds),
+    );
+    scheduleRenderRef.current();
+  }, [interactiveUnits, interactions.interactiveIds, interactions.stateFor, itemById, selectedUnitIds]);
 
   return (
     <div className={`relative h-full w-full ${className ?? ''}`}>

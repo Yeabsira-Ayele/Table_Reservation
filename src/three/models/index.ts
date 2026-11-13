@@ -5,6 +5,7 @@ export {
   buildCatalogItem,
   buildCatalogModel,
   MODEL_BUILDERS,
+  setCatalogModelSelected,
 } from './buildCatalogModel';
 export type {
   ModelBuildOptions,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BOOKABLE_CATEGORIES, type Catalog, type Item, type LayoutDocument, type Room } from '@/types/table';
 import type { UnitState } from './models/buildCatalogModel';
-import { buildCatalogModel } from './models';
+import { buildCatalogModel, setCatalogModelSelected } from './models';
 import { buildRoom } from './UnifiedRoom';
 import { snapWallMountedItem } from '@/lib/threeLib/room';
 import { readWaiterProps } from '@/lib/waiterProps';
@@ -24,13 +24,11 @@ export interface UnifiedLayoutOptions {
   renderer?: THREE.WebGLRenderer;
 }
 
-function buildAvailabilityLabel(state: UnitState, itemId: string, selected: boolean): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 192;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not create an availability label.');
-
+function drawAvailabilityLabel(
+  context: CanvasRenderingContext2D,
+  state: UnitState,
+  selected: boolean,
+): string {
   context.imageSmoothingEnabled = false;
   const isAvailable = state === 'available';
   const isSelected = isAvailable && selected;
@@ -43,15 +41,26 @@ function buildAvailabilityLabel(state: UnitState, itemId: string, selected: bool
       : state === 'too_small'
         ? 'TOO SMALL'
         : 'UNAVAILABLE';
+  context.clearRect(0, 0, 640, 192);
   context.fillStyle = isSelected ? '#b45309' : isAvailable ? '#15803d' : state === 'too_small' ? '#b45309' : '#b91c1c';
   context.beginPath();
-  context.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 44);
+  context.roundRect(8, 8, 624, 176, 44);
   context.fill();
   context.fillStyle = '#ffffff';
   context.font = 'bold 96px Arial, sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(text, canvas.width / 2, canvas.height / 2);
+  context.fillText(text, 320, 96);
+  return text;
+}
+
+function buildAvailabilityLabel(state: UnitState, itemId: string, selected: boolean): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 192;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not create an availability label.');
+  const text = drawAvailabilityLabel(context, state, selected);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -74,7 +83,40 @@ function buildAvailabilityLabel(state: UnitState, itemId: string, selected: bool
   label.userData.itemId = itemId;
   label.userData.modelResources = [texture, material];
   label.userData.aspectRatio = canvas.width / canvas.height;
+  label.userData.renderedKey = `${state}:${selected}`;
   return label;
+}
+
+export function updateUnifiedLayoutInteraction(
+  root: THREE.Group,
+  stateFor: (itemId: string) => UnitState,
+  interactiveIds: ReadonlySet<string>,
+  selectedIds: ReadonlySet<string>,
+): void {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Group) || !object.userData.availabilityItem) return;
+    const itemId = object.userData.itemId as string;
+    const state = stateFor(itemId);
+    const selected = state === 'available' && selectedIds.has(itemId);
+    const interactive = interactiveIds.has(itemId);
+    object.userData.interactive = interactive;
+
+    const model = object.userData.model as THREE.Group | undefined;
+    if (model) setCatalogModelSelected(model, selected);
+
+    const label = object.userData.availabilityLabel as THREE.Sprite | undefined;
+    if (!label) return;
+    label.userData.interactive = interactive;
+    const key = `${state}:${selected}`;
+    if (label.userData.renderedKey === key) return;
+    const material = label.material as THREE.SpriteMaterial;
+    const canvas = material.map?.image as HTMLCanvasElement | undefined;
+    const context = canvas?.getContext('2d');
+    if (!context) return;
+    label.name = `${drawAvailabilityLabel(context, state, selected).toLowerCase().replaceAll(' ', '-')}-availability-label`;
+    label.userData.renderedKey = key;
+    if (material.map) material.map.needsUpdate = true;
+  });
 }
 
 export function updateAvailabilityLabelSizes(
@@ -194,7 +236,7 @@ export function buildUnifiedLayout(
     group.userData.interactive =
       BOOKABLE_CATEGORIES.some((category) => category === item.category) &&
       (options.interactiveIds?.has(item.id) ?? false);
-    group.add(buildCatalogModel({
+    const model = buildCatalogModel({
       item,
       definition,
       interactive: group.userData.interactive,
@@ -202,20 +244,23 @@ export function buildUnifiedLayout(
       selected: options.selectedIds?.has(item.id) ?? false,
       seatedGuestCount: options.seatedGuestCounts?.[item.id] ?? 0,
       showStateMarker: !options.interactiveIds,
-    }));
+    });
+    group.userData.model = model;
+    group.add(model);
     if (
       options.interactiveIds &&
       BOOKABLE_CATEGORIES.some((category) => category === item.category)
     ) {
       const state = options.stateFor?.(item);
-      if (state) {
-        const label = buildAvailabilityLabel(state, item.id, options.selectedIds?.has(item.id) ?? false);
-        label.userData.interactive = group.userData.interactive;
-        parent.updateWorldMatrix(true, false);
-        const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
-        label.position.y = AVAILABILITY_LABEL_HEIGHT - parentWorldY - item.elevation;
-        group.add(label);
-      }
+      const label = buildAvailabilityLabel(state ?? 'unavailable', item.id, options.selectedIds?.has(item.id) ?? false);
+      label.visible = Boolean(state);
+      label.userData.interactive = group.userData.interactive;
+      parent.updateWorldMatrix(true, false);
+      const parentWorldY = new THREE.Vector3().setFromMatrixPosition(parent.matrixWorld).y;
+      label.position.y = AVAILABILITY_LABEL_HEIGHT - parentWorldY - item.elevation;
+      group.userData.availabilityItem = true;
+      group.userData.availabilityLabel = label;
+      group.add(label);
     }
     parent.add(group);
     for (const child of itemsByParent.get(item.id) ?? []) addItem(child, group);

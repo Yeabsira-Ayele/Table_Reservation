@@ -155,13 +155,49 @@ export function RestaurantProfileView() {
           <Field label="Latitude" htmlFor="profile-lat"><Input id="profile-lat" type="number" step="any" min={-90} max={90} value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })} /></Field>
           <Field label="Longitude" htmlFor="profile-lng"><Input id="profile-lng" type="number" step="any" min={-180} max={180} value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })} /></Field>
         </div>
-        {(['logo_url', 'photo_url'] as const).map((field) => (
-          <label key={field} className="block text-sm">
-            <span className="mb-1 block font-medium">{field === 'logo_url' ? 'Restaurant logo' : 'Restaurant photo'} (JPEG, PNG or WebP; up to 5 MB)</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading !== null} onChange={(event) => void upload(event.target.files?.[0], field)} />
-            {form[field] && <img src={form[field]} alt={`${field === 'logo_url' ? 'Logo' : 'Restaurant'} preview`} className="mt-2 max-h-40 rounded-lg object-cover" />}
-          </label>
-        ))}
+        {(['logo_url', 'photo_url'] as const).map((field) => {
+          const label = field === 'logo_url' ? 'Restaurant logo' : 'Restaurant photo';
+          return (
+            <div key={field} className="block text-sm">
+              <label htmlFor={`profile-${field}`} className="block">
+                <span className="mb-1 block font-medium">{label} (JPEG, PNG or WebP; up to 5 MB)</span>
+                <input
+                  id={`profile-${field}`}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={uploading !== null}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    void upload(file, field);
+                  }}
+                />
+              </label>
+              {form[field] && (
+                <div className="mt-2 flex flex-wrap items-start gap-3">
+                  <img
+                    src={form[field]}
+                    alt={`${field === 'logo_url' ? 'Logo' : 'Restaurant'} preview`}
+                    className="max-h-40 rounded-lg object-cover"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || uploading !== null}
+                    onClick={() => {
+                      setForm((current) => current ? { ...current, [field]: '' } : current);
+                      setError(null);
+                      setNotice(`${label} removed from the draft. Save the profile to apply the change.`);
+                    }}
+                  >
+                    Remove {field === 'logo_url' ? 'logo' : 'photo'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
         {uploading && <LoadingStatus label="Uploading image" />}
         <Button type="submit" loading={busy} disabled={uploading !== null || !dirty}>{busy ? 'Saving…' : 'Save profile'}</Button>
       </form>

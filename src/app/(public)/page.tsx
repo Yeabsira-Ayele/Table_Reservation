@@ -55,11 +55,12 @@ export default async function HomePage() {
     <>
       <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] overflow-hidden border-b border-[#d7ad58]/60">
         <Image
-          src="/images/restaurant-hero.png"
+          src={profile?.photo_url || "/images/restaurant-hero.png"}
           alt=""
           fill
           priority
           sizes="100vw"
+          unoptimized
           className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
         />
         <div className="public-hero-overlay absolute inset-0 -z-10" />

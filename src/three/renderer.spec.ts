@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Item, ItemTypeDef, Room } from '@/types/table';
-import { buildUnifiedLayout, updateAvailabilityLabelSizes } from './UnifiedLayout';
+import {
+  buildUnifiedLayout,
+  updateAvailabilityLabelSizes,
+  updateUnifiedLayoutInteraction,
+} from './UnifiedLayout';
 import { buildCatalogModel, MODEL_BUILDERS, type UnitState } from './models/buildCatalogModel';
 import { disposeCachedTextures } from './textureCache';
 import { disposeModelResources } from './disposeModelResources';
@@ -341,6 +345,62 @@ describe('unified restaurant renderer', () => {
     }
     expect(projectedHeights).toEqual([13, 13, 13]);
 
+    disposeModelResources(layout);
+    disposeCachedTextures();
+  });
+
+  it('updates booking states and selection without replacing the item models', () => {
+    installCanvasStub();
+    const definition = typeFor('tableForTwo');
+    const item = itemFor(definition, 'table', 1.2, 0.9, 0.8);
+    const layout = buildUnifiedLayout(
+      { room: createRoom('oak'), items: [item] },
+      [definition],
+      {
+        interactiveIds: new Set(['table']),
+        stateFor: () => 'available',
+      },
+    );
+    const itemGroup = layout.getObjectByName(item.name)!;
+    const model = itemGroup.userData.model as THREE.Group;
+    const label = itemGroup.userData.availabilityLabel as THREE.Sprite;
+    const originalEmissiveValues: number[] = [];
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshStandardMaterial) {
+          originalEmissiveValues.push(material.emissiveIntensity);
+        }
+      }
+    });
+
+    updateUnifiedLayoutInteraction(
+      layout,
+      () => 'available',
+      new Set(['table']),
+      new Set(['table']),
+    );
+    expect(itemGroup.userData.model).toBe(model);
+    expect(itemGroup.userData.interactive).toBe(true);
+    expect(label.name).toBe('selected-availability-label');
+
+    updateUnifiedLayoutInteraction(layout, () => 'reserved', new Set(), new Set());
+    expect(itemGroup.userData.model).toBe(model);
+    expect(itemGroup.userData.interactive).toBe(false);
+    expect(label.name).toBe('booked-availability-label');
+
+    const restoredEmissiveValues: number[] = [];
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshStandardMaterial) {
+          restoredEmissiveValues.push(material.emissiveIntensity);
+        }
+      }
+    });
+    expect(restoredEmissiveValues).toEqual(originalEmissiveValues);
     disposeModelResources(layout);
     disposeCachedTextures();
   });
