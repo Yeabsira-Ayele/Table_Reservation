@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
-import { DEFAULT_ROOM, normalizeItem, normalizeRoom } from '@/lib/layoutApi';
+import {
+  announcePublicLayoutUpdated,
+  DEFAULT_ROOM,
+  normalizeItem,
+  normalizeRoom,
+} from '@/lib/layoutApi';
 import {
   addCatalogItem,
   commitHistory,
@@ -345,6 +350,7 @@ export function useRoomEditor(
         method: 'POST',
         body: JSON.stringify(publishBody),
       });
+      announcePublicLayoutUpdated();
       const publishedDocument = normalizeDocument(response);
       const next = {
         ...publishedDocument,

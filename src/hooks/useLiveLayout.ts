@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchLayout } from '@/lib/layoutApi';
+import {
+  fetchLayout,
+  PUBLIC_LAYOUT_UPDATED_EVENT,
+  PUBLIC_LAYOUT_UPDATED_STORAGE_KEY,
+} from '@/lib/layoutApi';
 import type { LayoutDocument } from '@/types/table';
 
 export function useLiveLayout() {
@@ -12,19 +16,34 @@ export function useLiveLayout() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetchLayout().then((result) => {
-      if (!active) return;
-      setLayout(result);
-      setError(null);
-      setLoading(false);
-    }).catch((cause: unknown) => {
-      if (!active) return;
-      setError(cause instanceof Error ? cause.message : 'Could not load the published layout.');
-      setLoading(false);
-    });
+    let requestId = 0;
+    const refresh = async (showLoading: boolean) => {
+      const currentRequestId = ++requestId;
+      if (showLoading) setLoading(true);
+      try {
+        const result = await fetchLayout();
+        if (!active || currentRequestId !== requestId) return;
+        setLayout(result);
+        setError(null);
+      } catch (cause: unknown) {
+        if (!active || currentRequestId !== requestId) return;
+        setError(cause instanceof Error ? cause.message : 'Could not load the published layout.');
+      } finally {
+        if (active && currentRequestId === requestId) setLoading(false);
+      }
+    };
+    const onLayoutUpdated = () => void refresh(false);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PUBLIC_LAYOUT_UPDATED_STORAGE_KEY) onLayoutUpdated();
+    };
+
+    void refresh(true);
+    window.addEventListener(PUBLIC_LAYOUT_UPDATED_EVENT, onLayoutUpdated);
+    window.addEventListener('storage', onStorage);
     return () => {
       active = false;
+      window.removeEventListener(PUBLIC_LAYOUT_UPDATED_EVENT, onLayoutUpdated);
+      window.removeEventListener('storage', onStorage);
     };
   }, [attempt]);
 

@@ -1,4 +1,5 @@
 import { api } from './api';
+import { PUBLIC_CACHE_TAGS } from './publicCacheTags';
 
 export interface OpeningHour {
   id?: number;
@@ -86,8 +87,8 @@ export interface PublicTestimonial {
   sort_order: number;
 }
 
-function publicApi<T>(path: string): Promise<T> {
-  return api(path, typeof window === 'undefined' ? { next: { revalidate: 60 } } : {});
+function publicApi<T>(path: string, tags: string[]): Promise<T> {
+  return api(path, typeof window === 'undefined' ? { next: { revalidate: 60, tags } } : {});
 }
 
 export const getOpeningHours = () => api<OpeningHour[]>('/admin/opening-hours');
@@ -133,10 +134,15 @@ export const getRestaurantProfile = () => api<RestaurantProfile>('/admin/restaur
 export const updateRestaurantProfile = (value: Omit<RestaurantProfile, 'id' | 'configured'>) =>
   api<RestaurantProfile>('/admin/restaurant-profile', { method: 'PUT', body: JSON.stringify(value) });
 
-export const getPublicProfile = () => publicApi<RestaurantProfile>('/restaurant-profile');
-export const getPublicHours = () => publicApi<OpeningHour[]>('/opening-hours');
-export const getPublicCategories = () => publicApi<Array<{ category_id: number; name: string }>>('/food-categories');
-export const getPublicFoodItems = () => publicApi<PublicFoodItem[]>('/food-items');
-export const getPublicChefs = () => publicApi<PublicChef[]>('/chefs');
+export const getPublicProfile = () =>
+  publicApi<RestaurantProfile>('/restaurant-profile', [PUBLIC_CACHE_TAGS.profile]);
+export const getPublicHours = () =>
+  publicApi<OpeningHour[]>('/opening-hours', [PUBLIC_CACHE_TAGS.openingHours]);
+export const getPublicCategories = () =>
+  publicApi<Array<{ category_id: number; name: string }>>('/food-categories', [PUBLIC_CACHE_TAGS.menu]);
+export const getPublicFoodItems = () =>
+  publicApi<PublicFoodItem[]>('/food-items', [PUBLIC_CACHE_TAGS.menu]);
+export const getPublicChefs = () =>
+  publicApi<PublicChef[]>('/chefs', [PUBLIC_CACHE_TAGS.chefs]);
 export const getPublicTestimonials = () =>
-  api<PublicTestimonial[]>('/testimonials', { cache: 'no-store' });
+  publicApi<PublicTestimonial[]>('/testimonials', [PUBLIC_CACHE_TAGS.testimonials]);

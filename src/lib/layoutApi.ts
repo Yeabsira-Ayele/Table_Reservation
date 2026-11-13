@@ -1,7 +1,20 @@
-import { api } from './api';
 import { ITEM_CATEGORIES, type Item, type ItemCategory, type ItemStatus, type LayoutDocument, type Room } from '@/types/table';
 
 type Raw = Record<string, unknown>;
+
+export const PUBLIC_LAYOUT_UPDATED_EVENT = 'restaurant:public-layout-updated';
+export const PUBLIC_LAYOUT_UPDATED_STORAGE_KEY = 'restaurant:public-layout-updated';
+
+export function announcePublicLayoutUpdated() {
+  if (typeof window === 'undefined') return;
+
+  window.dispatchEvent(new Event(PUBLIC_LAYOUT_UPDATED_EVENT));
+  try {
+    window.localStorage.setItem(PUBLIC_LAYOUT_UPDATED_STORAGE_KEY, String(Date.now()));
+  } catch (error) {
+    console.warn('Could not notify other tabs that the public layout changed.', error);
+  }
+}
 
 export const DEFAULT_ROOM: Room = {
   id: 'unpublished-room',
@@ -123,7 +136,25 @@ export function normalizeItem(value: unknown): Item {
 }
 
 export async function fetchLayout(): Promise<LayoutDocument> {
-  const value = await api<unknown>('/layout');
+  const response = await fetch('/api/public/layout', { cache: 'no-store' });
+  const text = await response.text();
+  let value: unknown = null;
+  if (text) {
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new Error('The scene response is not valid JSON.');
+    }
+  }
+  if (!response.ok) {
+    const message = objectValue(value, 'The scene response is invalid.');
+    throw new Error(
+      typeof message.message === 'string'
+        ? message.message
+        : `Could not load the published layout (HTTP ${response.status}).`,
+    );
+  }
+
   const raw = objectValue(value, 'The scene response is invalid.');
   if (!Array.isArray(raw.items)) throw new Error('The scene response is missing its items.');
   return {

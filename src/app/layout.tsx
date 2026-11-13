@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { CatalogProvider } from "@/providers/CatalogProvider";
 
 export const metadata: Metadata = {
   title: { default: "Restaurant reservations", template: "%s · Restaurant reservations" },
@@ -34,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <CatalogProvider>{children}</CatalogProvider>
+        {children}
       </body>
     </html>
   );

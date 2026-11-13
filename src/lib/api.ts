@@ -1,4 +1,5 @@
 import type { LayoutProblem } from '@/types/layout';
+import { PUBLIC_CACHE_INVALIDATION_PENDING_EVENT } from './publicCacheTags';
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ??
   (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : '')).replace(/\/+$/, '');
@@ -23,7 +24,7 @@ export interface ApiErrorData {
 }
 
 export interface ApiRequestInit extends RequestInit {
-  next?: { revalidate?: number };
+  next?: { revalidate?: number; tags?: string[] };
 }
 
 type ErrorBody = {
@@ -178,6 +179,14 @@ export async function api<T>(path: string, options: ApiRequestInit = {}): Promis
     } catch {
       data = null;
     }
+  }
+
+  if (
+    response.ok &&
+    response.headers.get('X-Public-Cache-Invalidation') === 'pending' &&
+    typeof window !== 'undefined'
+  ) {
+    window.dispatchEvent(new Event(PUBLIC_CACHE_INVALIDATION_PENDING_EVENT));
   }
 
   if (!response.ok) {
