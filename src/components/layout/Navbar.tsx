@@ -105,7 +105,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <Link href="/" className="flex min-h-11 items-center gap-2 font-serif text-lg font-semibold" aria-label={`${restaurantName} home`}>
-          {logoUrl && <Image src={logoUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-full object-cover" />}
+          {logoUrl && <Image src={logoUrl} alt="" width={36} height={36} sizes="36px" quality={90} className="size-9 rounded-full object-cover" />}
           <span className="max-w-[35vw] truncate">{restaurantName}</span>
         </Link>
 

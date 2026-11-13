@@ -14,9 +14,10 @@ import {
 import { LoadingStatus } from "@/components/ui/loading";
 import { useLiveLayout } from "@/hooks/useLiveLayout";
 import { useCatalog } from "@/providers/CatalogProvider";
-import { UnifiedLayoutRenderer } from "@/components/UnifiedLayoutViewer";
 import type { UnitStates } from "@/hooks/useUnitInteraction";
 import type { Catalog, LayoutDocument } from "@/types/table";
+
+type LayoutRenderer = typeof import("@/components/UnifiedLayoutViewer").UnifiedLayoutRenderer;
 
 export interface SharedRestaurantViewerOptions {
   interactiveUnits?: boolean;
@@ -38,6 +39,11 @@ interface SharedViewerContextValue {
   registerSlot: (id: string, host: HTMLDivElement, options: SharedRestaurantViewerOptions) => void;
   updateSlot: (id: string, options: SharedRestaurantViewerOptions) => void;
   unregisterSlot: (id: string) => void;
+  startRenderer: () => void;
+  rendererRequested: boolean;
+  rendererReady: boolean;
+  rendererError: string | null;
+  retryRenderer: () => void;
   catalog: Catalog | null;
   layout: LayoutDocument | null;
   loading: boolean;
@@ -53,6 +59,10 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   const { layout, error: layoutError, loading: layoutLoading, reload } = useLiveLayout();
   const [activeSlot, setActiveSlot] = useState<ActiveSlot | null>(null);
   const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [rendererRequested, setRendererRequested] = useState(false);
+  const [rendererRetryCount, setRendererRetryCount] = useState(0);
+  const [Renderer, setRenderer] = useState<LayoutRenderer | null>(null);
+  const [rendererError, setRendererError] = useState<string | null>(null);
 
   const registerSlot = useCallback((
     id: string,
@@ -65,15 +75,43 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   const unregisterSlot = useCallback((id: string) => {
     setActiveSlot((current) => current?.id === id ? null : current);
   }, []);
+  const startRenderer = useCallback(() => setRendererRequested(true), []);
+  const retryRenderer = useCallback(() => {
+    setRendererError(null);
+    setRendererRetryCount((count) => count + 1);
+  }, []);
   const retry = useCallback(() => {
     if (catalogError) retryCatalog();
     if (layoutError) reload();
   }, [catalogError, layoutError, reload, retryCatalog]);
 
+  useEffect(() => {
+    if (!rendererRequested || Renderer) return;
+
+    let active = true;
+    void import("@/components/UnifiedLayoutViewer")
+      .then((module) => {
+        if (active) setRenderer(() => module.UnifiedLayoutRenderer);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setRendererError(cause instanceof Error ? cause.message : "Could not load the 3D restaurant viewer.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [rendererRequested, rendererRetryCount, Renderer]);
+
   const value = useMemo(() => ({
     registerSlot,
     updateSlot,
     unregisterSlot,
+    startRenderer,
+    rendererRequested,
+    rendererReady: Renderer !== null,
+    rendererError,
+    retryRenderer,
     catalog,
     layout,
     loading: catalogLoading || layoutLoading,
@@ -84,6 +122,11 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
     registerSlot,
     updateSlot,
     unregisterSlot,
+    startRenderer,
+    rendererRequested,
+    Renderer,
+    rendererError,
+    retryRenderer,
     catalog,
     layout,
     catalogLoading,
@@ -97,8 +140,8 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   return (
     <SharedViewerContext.Provider value={value}>
       {children}
-      {catalog && layout && (
-        <UnifiedLayoutRenderer
+      {catalog && layout && Renderer && (
+        <Renderer
           layout={layout}
           catalog={catalog}
           canvasHost={activeSlot?.host ?? null}
@@ -133,6 +176,11 @@ export function SharedRestaurantViewerSlot({
     registerSlot,
     updateSlot,
     unregisterSlot,
+    startRenderer,
+    rendererRequested,
+    rendererReady,
+    rendererError,
+    retryRenderer,
     catalog,
     loading,
     layout,
@@ -170,6 +218,23 @@ export function SharedRestaurantViewerSlot({
   }, [registerSlot, unregisterSlot, id]);
 
   useEffect(() => {
+    const host = hostRef.current;
+    if (!host || rendererRequested || !layout?.room) return;
+    if (typeof IntersectionObserver === "undefined") {
+      startRenderer();
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      startRenderer();
+      observer.disconnect();
+    }, { rootMargin: "200px" });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [layout?.room, rendererRequested, startRenderer]);
+
+  useEffect(() => {
     latestOptionsRef.current = options;
     updateSlot(id, options);
   }, [id, options, updateSlot]);
@@ -189,6 +254,19 @@ export function SharedRestaurantViewerSlot({
           <div>
             <p>{error}</p>
             <button type="button" className="mt-3 underline" onClick={retry}>Try again</button>
+          </div>
+        </div>
+      )}
+      {rendererRequested && !rendererReady && !rendererError && !loading && layout?.room && (
+        <div className="absolute inset-0 grid place-items-center" role="status">
+          <LoadingStatus label="Loading interactive restaurant viewer" />
+        </div>
+      )}
+      {rendererError && (
+        <div role="alert" className="absolute inset-0 grid place-items-center bg-background/80 p-6 text-center">
+          <div>
+            <p>The restaurant viewer could not be loaded. {rendererError}</p>
+            <button type="button" className="mt-3 underline" onClick={retryRenderer}>Try again</button>
           </div>
         </div>
       )}

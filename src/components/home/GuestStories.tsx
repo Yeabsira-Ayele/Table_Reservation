@@ -63,7 +63,6 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
                         alt={`${person.customer_name}'s portrait`}
                         fill
                         sizes="112px"
-                        unoptimized
                         className="rounded-full object-cover transition duration-500 group-hover:scale-105"
                       />
                     ) : (

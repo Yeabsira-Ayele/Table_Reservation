@@ -61,7 +61,7 @@ export default function PublicMenuTabs({
               </svg>
               <div className="relative mx-auto mt-1 aspect-square w-[min(76%,15.5rem)] overflow-hidden rounded-full border-[5px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)]">
                 {item.photo_url ? (
-                  <LoadingImage src={item.photo_url} alt={item.name} fill sizes="(max-width: 640px) 72vw, (max-width: 1280px) 38vw, 260px" unoptimized className="rounded-full object-cover transition duration-500 group-hover:scale-105" />
+                  <LoadingImage src={item.photo_url} alt={item.name} fill sizes="(max-width: 640px) 72vw, (max-width: 1280px) 38vw, 260px" className="rounded-full object-cover transition duration-500 group-hover:scale-105" />
                 ) : (
                   <div className="grid h-full w-full place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#503719,#1d170e_68%)] text-[#d6a53a]">
                     <Utensils aria-hidden="true" className="size-12 stroke-[1.25]" />

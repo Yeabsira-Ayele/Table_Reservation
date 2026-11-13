@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 type LoadingImageProps = ImageProps & { fill: true };
 
-export function LoadingImage({ alt, onLoad, onError, ...props }: LoadingImageProps) {
+export function LoadingImage({ alt, onLoad, onError, quality = 90, ...props }: LoadingImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -25,6 +25,7 @@ export function LoadingImage({ alt, onLoad, onError, ...props }: LoadingImagePro
         {...props}
         ref={imageRef}
         alt={alt}
+        quality={quality}
         onLoad={(event) => {
           setLoaded(true);
           onLoad?.(event);

@@ -39,7 +39,7 @@ export default async function PublicLayout({ children }: { children: React.React
       </main>
       <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
         <div className="flex items-center justify-center gap-2">
-          {profile?.logo_url && <Image src={profile.logo_url} alt="" width={32} height={32} unoptimized className="size-8 rounded-full object-cover" />}
+          {profile?.logo_url && <Image src={profile.logo_url} alt="" width={32} height={32} sizes="32px" quality={90} className="size-8 rounded-full object-cover" />}
           <p>{name}</p>
         </div>
         <Link href="/admin/login" className="mt-2 inline-block underline-offset-4 hover:underline">Staff login</Link>

@@ -17,7 +17,7 @@ import {
   getPublicProfile,
   getPublicTestimonials,
 } from "@/lib/contentApi";
-import type { OpeningHour } from "@/lib/contentApi";
+import type { OpeningHour, PublicChef, PublicFoodItem, RestaurantProfile } from "@/lib/contentApi";
 
 type SectionResult<T> = { data: T | null; failed: boolean };
 
@@ -35,21 +35,15 @@ const sectionClass = "scroll-mt-20 py-14 md:py-20";
 const containerClass = "mx-auto max-w-6xl px-4";
 
 export default async function HomePage() {
-  const [profileResult, hoursResult, categoriesResult, foodResult, chefsResult] =
-    await Promise.all([
-      loadSection(getPublicProfile()),
-      loadSection(getPublicHours()),
-      loadSection(getPublicCategories()),
-      loadSection(getPublicFoodItems()),
-      loadSection(getPublicChefs()),
-    ]);
+  const profileResultPromise = loadSection(getPublicProfile());
+  const hoursResultPromise = loadSection(getPublicHours());
+  const categoriesResultPromise = loadSection(getPublicCategories());
+  const foodResultPromise = loadSection(getPublicFoodItems());
+  const chefsResultPromise = loadSection(getPublicChefs());
+  const profileResult = await profileResultPromise;
 
   const profile = profileResult.data;
   const restaurantName = profile?.name?.trim() || "Restaurant";
-  const hours = hoursResult.data;
-  const categories = categoriesResult.data;
-  const foodItems = foodResult.data;
-  const chefs = chefsResult.data;
 
   return (
     <>
@@ -60,7 +54,7 @@ export default async function HomePage() {
           fill
           priority
           sizes="100vw"
-          unoptimized
+          quality={90}
           className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
         />
         <div className="public-hero-overlay absolute inset-0 -z-10" />
@@ -116,7 +110,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <HoursSection hours={hours} failed={hoursResult.failed} />
+      <Suspense fallback={<HoursFallback />}>
+        <HoursContent result={hoursResultPromise} />
+      </Suspense>
 
       <section id="menu" aria-labelledby="menu-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
         <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
@@ -133,9 +129,9 @@ export default async function HomePage() {
           <path d="M207 58C225 92 218 123 215 145C194 129 181 109 188 78M177 85C186 126 172 152 162 170C146 146 141 123 157 97M145 116C148 154 129 179 115 195C106 169 109 147 126 123M229 45C245 73 242 95 238 111C222 94 214 77 218 57" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
         <div className={`relative z-10 ${containerClass} max-w-7xl`}>
-          {categoriesResult.failed || foodResult.failed
-            ? <InlineFailure section="menu" />
-            : <PublicMenuTabs categories={categories ?? []} items={foodItems ?? []} />}
+          <Suspense fallback={<MenuFallback />}>
+            <MenuContent categories={categoriesResultPromise} foodItems={foodResultPromise} />
+          </Suspense>
         </div>
       </section>
 
@@ -150,9 +146,9 @@ export default async function HomePage() {
           <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
         <div className={`relative z-10 ${containerClass} max-w-7xl`}>
-          {chefsResult.failed
-            ? <p role="alert" className="text-center text-[#e2d6c1]">The chef profiles could not be loaded right now. Please try again later.</p>
-            : <ChefGrid chefs={chefs ?? []} />}
+          <Suspense fallback={<ChefFallback />}>
+            <ChefContent result={chefsResultPromise} />
+          </Suspense>
         </div>
       </section>
 
@@ -160,13 +156,108 @@ export default async function HomePage() {
         <TestimonialsSection />
       </Suspense>
 
-      <ContactSection
-        profile={profile}
-        profileFailed={profileResult.failed}
-        hours={hours}
-        hoursFailed={hoursResult.failed}
-      />
+      <Suspense fallback={<ContactFallback />}>
+        <ContactContent
+          profile={profile}
+          profileFailed={profileResult.failed}
+          hoursResult={hoursResultPromise}
+        />
+      </Suspense>
     </>
+  );
+}
+
+async function HoursContent({ result }: { result: Promise<SectionResult<OpeningHour[]>> }) {
+  const hours = await result;
+  return <HoursSection hours={hours.data} failed={hours.failed} />;
+}
+
+async function MenuContent({
+  categories,
+  foodItems,
+}: {
+  categories: Promise<SectionResult<Array<{ category_id: number; name: string }>>>;
+  foodItems: Promise<SectionResult<PublicFoodItem[]>>;
+}) {
+  const [categoryResult, foodResult] = await Promise.all([categories, foodItems]);
+  return categoryResult.failed || foodResult.failed
+    ? <InlineFailure section="menu" />
+    : <PublicMenuTabs categories={categoryResult.data ?? []} items={foodResult.data ?? []} />;
+}
+
+async function ChefContent({ result }: { result: Promise<SectionResult<PublicChef[]>> }) {
+  const chefs = await result;
+  return chefs.failed
+    ? <p role="alert" className="text-center text-[#e2d6c1]">The chef profiles could not be loaded right now. Please try again later.</p>
+    : <ChefGrid chefs={chefs.data ?? []} />;
+}
+
+async function ContactContent({
+  profile,
+  profileFailed,
+  hoursResult,
+}: {
+  profile: RestaurantProfile | null;
+  profileFailed: boolean;
+  hoursResult: Promise<SectionResult<OpeningHour[]>>;
+}) {
+  const hours = await hoursResult;
+  return (
+    <ContactSection
+      profile={profile}
+      profileFailed={profileFailed}
+      hours={hours.data}
+      hoursFailed={hours.failed}
+    />
+  );
+}
+
+function HoursFallback() {
+  return (
+    <section id="hours" aria-busy="true" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 py-14 md:py-20">
+      <div className="mx-auto max-w-6xl px-4">
+        <h2 className="mb-8 text-center font-serif text-4xl font-semibold text-[#f6f1e8] sm:text-5xl">Opening Hours</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-16 rounded-[20px]" />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MenuFallback() {
+  return (
+    <div aria-busy="true" className="py-6">
+      <div className="mb-7 flex justify-center"><LoadingStatus label="Loading menu" /></div>
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-[2rem]" />)}
+      </div>
+    </div>
+  );
+}
+
+function ChefFallback() {
+  return (
+    <div aria-busy="true" className="py-6">
+      <div className="mb-7 flex justify-center"><LoadingStatus label="Loading chef profiles" /></div>
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-[2rem]" />)}
+      </div>
+    </div>
+  );
+}
+
+function ContactFallback() {
+  return (
+    <section id="contact" aria-busy="true" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
+      <div className="mx-auto max-w-7xl px-4">
+        <div className="mb-8 flex justify-center"><LoadingStatus label="Loading contact information" /></div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Skeleton className="h-72 rounded-[1.7rem]" />
+          <Skeleton className="h-72 rounded-[1.7rem]" />
+        </div>
+      </div>
+    </section>
   );
 }
 

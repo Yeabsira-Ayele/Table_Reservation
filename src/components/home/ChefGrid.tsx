@@ -42,7 +42,6 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
                     alt={`${chef.name}, ${chef.title ?? "chef"}`}
                     fill
                     sizes="(max-width: 640px) 68vw, (max-width: 1280px) 34vw, 208px"
-                    unoptimized
                     className="rounded-full object-cover transition duration-500 group-hover:scale-105"
                   />
                 ) : (
