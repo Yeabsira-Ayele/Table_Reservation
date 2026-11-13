@@ -1,12 +1,17 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../../cache-invalidation/public-cache-invalidation.service.js';
 import type { AuthUser } from '../content-utils.js';
 import { UpdateRestaurantProfileDto } from '../dto/restaurant-profile.dto.js';
 import { ProfileService } from './profile.service.js';
 
 @Controller('admin/restaurant-profile')
 export class ProfileController {
-  constructor(private readonly profile: ProfileService) {}
+  constructor(
+    private readonly profile: ProfileService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   @Get()
   get() {
@@ -14,7 +19,13 @@ export class ProfileController {
   }
 
   @Put()
-  update(@CurrentUser() user: AuthUser, @Body() dto: UpdateRestaurantProfileDto) {
-    return this.profile.update(Number(user.id), dto);
+  update(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateRestaurantProfileDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:profile'], response, () =>
+      this.profile.update(Number(user.id), dto),
+    );
   }
 }

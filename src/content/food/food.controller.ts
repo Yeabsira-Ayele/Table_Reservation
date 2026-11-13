@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../../cache-invalidation/public-cache-invalidation.service.js';
 import {
   CreateFoodCategoryDto,
   CreateFoodItemDto,
@@ -13,7 +15,10 @@ import { FoodService } from './food.service.js';
 // No @Public(): every route needs a signed-in admin; writes also need owner/admin (checked in the service).
 @Controller('admin')
 export class FoodController {
-  constructor(private readonly food: FoodService) {}
+  constructor(
+    private readonly food: FoodService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   // ── Categories ──
   @Get('food-categories')
@@ -22,8 +27,14 @@ export class FoodController {
   }
 
   @Post('food-categories')
-  createCategory(@CurrentUser() user: AuthUser, @Body() dto: CreateFoodCategoryDto) {
-    return this.food.createCategory(Number(user.id), dto);
+  createCategory(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateFoodCategoryDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.createCategory(Number(user.id), dto),
+    );
   }
 
   @Patch('food-categories/:id')
@@ -31,13 +42,22 @@ export class FoodController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateFoodCategoryDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.food.updateCategory(Number(user.id), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.updateCategory(Number(user.id), id, dto),
+    );
   }
 
   @Delete('food-categories/:id')
-  deleteCategory(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
-    return this.food.deleteCategory(Number(user.id), id);
+  deleteCategory(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.deleteCategory(Number(user.id), id),
+    );
   }
 
   // ── Items ──
@@ -47,8 +67,14 @@ export class FoodController {
   }
 
   @Post('food-items')
-  createItem(@CurrentUser() user: AuthUser, @Body() dto: CreateFoodItemDto) {
-    return this.food.createItem(Number(user.id), dto);
+  createItem(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateFoodItemDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.createItem(Number(user.id), dto),
+    );
   }
 
   @Patch('food-items/:id/availability')
@@ -56,8 +82,11 @@ export class FoodController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: FoodAvailabilityDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.food.setItemAvailability(Number(user.id), id, dto.is_available);
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.setItemAvailability(Number(user.id), id, dto.is_available),
+    );
   }
 
   @Patch('food-items/:id')
@@ -65,12 +94,21 @@ export class FoodController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateFoodItemDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.food.updateItem(Number(user.id), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.updateItem(Number(user.id), id, dto),
+    );
   }
 
   @Delete('food-items/:id')
-  deleteItem(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
-    return this.food.deleteItem(Number(user.id), id);
+  deleteItem(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
+      this.food.deleteItem(Number(user.id), id),
+    );
   }
 }

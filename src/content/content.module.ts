@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PublicCacheInvalidationModule } from '../cache-invalidation/public-cache-invalidation.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CloudinaryService } from './cloudinary/cloudinary.service.js';
 import { ImageCleanupService } from './cloudinary/image-cleanup.service.js';
@@ -18,7 +19,7 @@ import { UploadsController } from './uploads/uploads.controller.js';
 
 // Website content management (menu, profile, hours, chefs, testimonials) + Cloudinary uploads.
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, PublicCacheInvalidationModule],
   controllers: [
     UploadsController,
     FoodController,

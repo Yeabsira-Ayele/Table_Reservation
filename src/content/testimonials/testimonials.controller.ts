@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../../cache-invalidation/public-cache-invalidation.service.js';
 import type { AuthUser } from '../content-utils.js';
 import {
   CreateTestimonialDto,
@@ -10,7 +12,10 @@ import { TestimonialsService } from './testimonials.service.js';
 
 @Controller('admin/testimonials')
 export class TestimonialsController {
-  constructor(private readonly testimonials: TestimonialsService) {}
+  constructor(
+    private readonly testimonials: TestimonialsService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   @Get()
   list() {
@@ -18,8 +23,14 @@ export class TestimonialsController {
   }
 
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateTestimonialDto) {
-    return this.testimonials.create(Number(user.id), dto);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateTestimonialDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
+      this.testimonials.create(Number(user.id), dto),
+    );
   }
 
   @Patch(':id/publish')
@@ -27,8 +38,11 @@ export class TestimonialsController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: TestimonialPublishDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.testimonials.setPublished(Number(user.id), id, dto.is_published);
+    return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
+      this.testimonials.setPublished(Number(user.id), id, dto.is_published),
+    );
   }
 
   @Patch(':id')
@@ -36,12 +50,21 @@ export class TestimonialsController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateTestimonialDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.testimonials.update(Number(user.id), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
+      this.testimonials.update(Number(user.id), id, dto),
+    );
   }
 
   @Delete(':id')
-  remove(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
-    return this.testimonials.remove(Number(user.id), id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
+      this.testimonials.remove(Number(user.id), id),
+    );
   }
 }

@@ -23,6 +23,10 @@ services:
         sync: false
       - key: CORS_ORIGINS # your frontend address, exact, no trailing slash
         sync: false
+      - key: NEXT_CACHE_REVALIDATION_URL # frontend /api/internal/revalidate-public-content URL
+        sync: false
+      - key: PUBLIC_CACHE_REVALIDATION_SECRET # same server-only secret configured on the frontend
+        sync: false
       - key: COOKIE_SAMESITE # none if frontend and API are on different domains, lax if same site
         sync: false
       # Image uploads for the website content manager. Values come from the Cloudinary dashboard.

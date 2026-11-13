@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../cache-invalidation/public-cache-invalidation.service.js';
 import { LayoutService } from './layout.service.js';
 import { PublishLayoutDto, SaveDraftDto } from './dto/layout.dto.js';
 
@@ -9,7 +11,10 @@ type AuthUser = { id: string };
 // sign-in check; the service checks the role). None of them is @Public().
 @Controller('admin/layout')
 export class LayoutController {
-  constructor(private readonly layoutService: LayoutService) {}
+  constructor(
+    private readonly layoutService: LayoutService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   // The admin's saved draft (or null) and the current published version.
   @Get('draft')
@@ -31,7 +36,13 @@ export class LayoutController {
   // The only route that changes the live layout.
   @Post('publish')
   @HttpCode(200)
-  publish(@CurrentUser() user: AuthUser, @Body() dto: PublishLayoutDto) {
-    return this.layoutService.publish(Number(user.id), dto);
+  publish(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: PublishLayoutDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:layout'], response, () =>
+      this.layoutService.publish(Number(user.id), dto),
+    );
   }
 }

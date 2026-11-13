@@ -11,6 +11,10 @@ function requireEnv(name: string) {
 
 async function bootstrap() {
   requireEnv('DATABASE_URL');
+  if (process.env.NODE_ENV === 'production') {
+    requireEnv('NEXT_CACHE_REVALIDATION_URL');
+    requireEnv('PUBLIC_CACHE_REVALIDATION_SECRET');
+  }
 
   const app = await NestFactory.create(AppModule);
 
@@ -30,7 +34,7 @@ async function bootstrap() {
   app.enableCors({
     origin: origins.length ? origins : false,
     credentials: true,
-    exposedHeaders: ['Retry-After'], // lets the browser read it on 429 responses
+    exposedHeaders: ['Retry-After', 'X-Public-Cache-Invalidation'],
   });
 
   app.useGlobalPipes(

@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PublicCacheInvalidationService } from './public-cache-invalidation.service.js';
+
+describe('PublicCacheInvalidationService', () => {
+  const service = new PublicCacheInvalidationService();
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_CACHE_REVALIDATION_URL', 'http://frontend.test/api/revalidate');
+    vi.stubEnv('PUBLIC_CACHE_REVALIDATION_SECRET', 'test-secret');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('invalidates only after a successful write', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        calls.push('invalidate');
+        expect(init.body).toBe('{"tags":["public:menu"]}');
+        return new Response(null, { status: 200 });
+      }),
+    );
+    const response = { setHeader: vi.fn() };
+    const write = vi.fn(async () => {
+      calls.push('write');
+      return { id: 1 };
+    });
+
+    await expect(
+      service.afterSuccessfulWrite(['public:menu'], response, write),
+    ).resolves.toEqual({ id: 1 });
+
+    expect(calls).toEqual(['write', 'invalidate']);
+    expect(response.setHeader).not.toHaveBeenCalled();
+  });
+
+  it('does not invalidate or change response when the write fails', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = { setHeader: vi.fn() };
+    const writeError = new Error('write failed');
+
+    await expect(
+      service.afterSuccessfulWrite(
+        ['public:profile'],
+        response,
+        async () => Promise.reject(writeError),
+      ),
+    ).rejects.toBe(writeError);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.setHeader).not.toHaveBeenCalled();
+  });
+
+  it('retries failed invalidation and marks the successful write as pending', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('frontend unavailable'));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = { setHeader: vi.fn() };
+
+    await expect(
+      service.afterSuccessfulWrite(['public:layout'], response, async () => 'published'),
+    ).resolves.toBe('published');
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'X-Public-Cache-Invalidation',
+      'pending',
+    );
+  });
+});

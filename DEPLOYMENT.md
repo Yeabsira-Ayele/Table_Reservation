@@ -11,6 +11,8 @@ Copy `.env.example` to `.env` (local) or set the same variables in your host's d
 | `CORS_ORIGINS` | Frontend URL(s), comma separated |
 | `TRUST_PROXY` | `true` behind a proxy / load balancer |
 | `COOKIE_SAMESITE` | `none` if frontend and API are on different sites (HTTPS required), else `lax` |
+| `NEXT_CACHE_REVALIDATION_URL` | Frontend server's `/api/internal/revalidate-public-content` URL |
+| `PUBLIC_CACHE_REVALIDATION_SECRET` | Shared server-only secret used to authenticate cache invalidation callbacks |
 
 ## 2. Local setup
 ```bash
@@ -45,6 +47,12 @@ npm run start:prod
 deploy picks up new migrations. Run the seed once from your own machine, then
 change the admin password. Do not set `COOKIE_SECURE=false` in production.
 The login rate limiter keeps its counters in memory, so run a single instance.
+Set `NEXT_CACHE_REVALIDATION_URL` and `PUBLIC_CACHE_REVALIDATION_SECRET` in the
+backend deployment, and set the same secret in the frontend deployment. The
+backend requires both variables in production; generate a long random secret
+and never expose it as a `NEXT_PUBLIC_` variable. If invalidation fails after a
+content write, the write remains successful and the admin UI reports that the
+public refresh is pending.
 
 Or with Docker:
 ```bash
