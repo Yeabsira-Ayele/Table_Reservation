@@ -12,6 +12,7 @@ import { LayoutModule } from './layout/layout.module.js';
 import { ContentModule } from './content/content.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { HotelModule } from './hotel/hotel.module.js';
 
 const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .split(',')
@@ -47,6 +48,7 @@ const crossSite = process.env.COOKIE_SAMESITE === 'none';
     SceneModule,
     CatalogModule,
     SettingsModule,
+    HotelModule,
   ],
   controllers: [HealthController],
 })

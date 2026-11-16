@@ -7,10 +7,14 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─────────────────────────────────────────────
+// ADMIN & SECURITY
+// ─────────────────────────────────────────────
+
 model Admin {
   admin_id        Int          @id @default(autoincrement())
-  name            String       @db.VarChar(50)
-  email           String       @unique @db.VarChar(50)
+  name            String       @db.VarChar(100)
+  email           String       @unique @db.VarChar(255)
   hashed_password String       @db.VarChar(255)
   created_at      DateTime     @default(now()) @db.Timestamptz(3)
   is_active       Boolean      @default(true)
@@ -35,6 +39,46 @@ model Session {
   @@index([admin_id])
   @@index([expires_at])
   @@map("SESSIONS")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  admin_id   Int?
+  action     String   @db.VarChar(50)
+  entity     String   @db.VarChar(50)
+  entity_id  String?  @db.VarChar(64)
+  diff       Json?
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  admin      Admin?   @relation(fields: [admin_id], references: [admin_id], onDelete: SetNull)
+
+  @@index([entity, entity_id])
+  @@index([admin_id])
+  @@map("AUDIT_LOG")
+}
+
+model Setting {
+  key   String @id @db.VarChar(50)
+  value Json
+
+  @@map("SETTINGS")
+}
+
+// ─────────────────────────────────────────────
+// RESTAURANT FLOOR LAYOUT
+// ─────────────────────────────────────────────
+
+model Room {
+  id            String   @id @default("main")
+  floorWidth    Float    @map("floor_width")
+  floorDepth    Float    @map("floor_depth")
+  floorFinish   String   @map("floor_finish")
+  wallHeight    Float    @map("wall_height")
+  wallThickness Float    @map("wall_thickness")
+  wallFinish    String?  @map("wall_finish")
+  wallsHidden   Boolean  @default(false) @map("walls_hidden")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("rooms")
 }
 
 model Item {
@@ -69,20 +113,6 @@ model Item {
   @@map("items")
 }
 
-model Room {
-  id            String   @id @default("main")
-  floorWidth    Float    @map("floor_width")
-  floorDepth    Float    @map("floor_depth")
-  floorFinish   String   @map("floor_finish")
-  wallHeight    Float    @map("wall_height")
-  wallThickness Float    @map("wall_thickness")
-  wallFinish    String?  @map("wall_finish")
-  wallsHidden   Boolean  @default(false) @map("walls_hidden")
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  @@map("rooms")
-}
-
 model LayoutDraft {
   id           Int      @id @default(autoincrement())
   admin_id     Int      @unique
@@ -95,31 +125,51 @@ model LayoutDraft {
   @@map("LAYOUT_DRAFTS")
 }
 
-model Setting {
-  key   String @id @db.VarChar(50)
-  value Json
-
-  @@map("SETTINGS")
-}
+// ─────────────────────────────────────────────
+// CUSTOMERS (shared by restaurant + hotel)
+// ─────────────────────────────────────────────
 
 model Customer {
-  id        String         @id @default(uuid()) @db.Uuid
-  name      String         @db.VarChar(100)
-  phone     String         @unique @db.VarChar(20)   // required, identifies the guest
-  email     String?        @db.VarChar(100)          // optional
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
-  bookings  BookingGroup[]
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(100)
+  phone     String   @unique @db.VarChar(20)
+  email     String?  @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // restaurant
+  bookings          BookingGroup[]
+  // hotel
+  guestDetails      GuestDetails?
+  hotelReservations HotelReservation[]
+  reservationGuests ReservationGuest[]
 
   @@index([email])
   @@map("customers")
 }
 
+model GuestDetails {
+  id             String    @id @default(uuid()) @db.Uuid
+  customerId     String    @unique @map("customer_id") @db.Uuid
+  nationality    String?   @db.VarChar(100)
+  dateOfBirth    DateTime? @map("date_of_birth") @db.Date
+  passportNumber String?   @map("passport_number") @db.VarChar(50)
+  address        String?   @db.VarChar(255)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("guest_details")
+}
+
+// ─────────────────────────────────────────────
+// RESTAURANT BOOKINGS
+// ─────────────────────────────────────────────
+
 model BookingGroup {
   id               String            @id @default(uuid()) @db.Uuid
   mode             BookingMode
   guestName        String            @map("guest_name")
-  guestPhone       String            @map("guest_phone")      // now required
+  guestPhone       String            @map("guest_phone")
   guestEmail       String?           @map("guest_email")
   partySize        Int               @map("party_size")
   date             DateTime          @db.Date
@@ -150,6 +200,7 @@ model BookingItem {
   group     BookingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   item      Item         @relation(fields: [itemId], references: [id], onDelete: Restrict)
 
+  @@index([groupId])
   @@index([itemId, date])
   @@map("booking_items")
 }
@@ -172,18 +223,165 @@ model BlackoutDate {
   @@map("BLACKOUT_DATES")
 }
 
-model AuditLog {
-  id         Int      @id @default(autoincrement())
-  admin_id   Int?
-  action     String   @db.VarChar(50)
-  entity     String   @db.VarChar(50)
-  entity_id  String?  @db.VarChar(64)
-  diff       Json?
-  created_at DateTime @default(now()) @db.Timestamptz(3)
-  admin      Admin?   @relation(fields: [admin_id], references: [admin_id])
+// ─────────────────────────────────────────────
+// HOTEL
+// ─────────────────────────────────────────────
 
-  @@index([entity, entity_id])
-  @@map("AUDIT_LOG")
+model RoomType {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String      @unique @db.VarChar(100)
+  description String?
+  maxAdults   Int         @map("max_adults")
+  maxChildren Int         @default(0) @map("max_children")
+  basePrice   Decimal     @map("base_price") @db.Decimal(10, 2)
+  rooms       HotelRoom[]
+  amenities   RoomTypeAmenity[]
+  images      RoomTypeImage[]   // min 1, max 5 (enforced in code)
+
+  @@map("room_types")
+}
+
+model HotelRoom {
+  id         String          @id @default(uuid()) @db.Uuid
+  roomNumber String          @unique @map("room_number") @db.VarChar(20)
+  roomTypeId String          @map("room_type_id") @db.Uuid
+  floor      Int?
+  status     HotelRoomStatus @default(AVAILABLE)
+
+  roomType     RoomType          @relation(fields: [roomTypeId], references: [id])
+  reservations ReservationRoom[]
+  blocks       RoomBlock[]
+
+  @@index([roomTypeId])
+  @@map("hotel_rooms")
+}
+
+// Renamed from "Reservation" to avoid confusion with restaurant BookingGroup.
+// NOTE: if the old "reservations" table already exists in your DB, either
+// keep @@map("reservations") below or write a rename migration.
+model HotelReservation {
+  id               String                 @id @default(uuid()) @db.Uuid
+  bookingReference String                 @unique @default(cuid()) @map("booking_reference")
+  customerId       String                 @map("customer_id") @db.Uuid
+
+  checkInDate      DateTime               @map("check_in_date") @db.Date
+  checkOutDate     DateTime               @map("check_out_date") @db.Date
+
+  adults           Int
+  children         Int                    @default(0)
+  status           HotelReservationStatus @default(pending)
+  specialRequests  String?                @map("special_requests")
+  totalAmount      Decimal?               @map("total_amount") @db.Decimal(10, 2)
+
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer         Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  rooms            ReservationRoom[]
+  guests           ReservationGuest[]
+
+  @@index([customerId])
+  @@index([checkInDate, checkOutDate])
+  @@index([status])
+  @@map("hotel_reservations")
+}
+
+model ReservationRoom {
+  id            String   @id @default(uuid()) @db.Uuid
+  reservationId String   @map("reservation_id") @db.Uuid
+  roomId        String   @map("room_id") @db.Uuid
+  nightlyRate   Decimal  @map("nightly_rate") @db.Decimal(10, 2)
+
+  reservation HotelReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room        HotelRoom        @relation(fields: [roomId], references: [id])
+
+  @@unique([reservationId, roomId])
+  @@index([roomId])
+  @@map("reservation_rooms")
+}
+
+model ReservationGuest {
+  id            String  @id @default(uuid()) @db.Uuid
+  reservationId String  @map("reservation_id") @db.Uuid
+  guestId       String  @map("guest_id") @db.Uuid
+  isLeadGuest   Boolean @default(false) @map("is_lead_guest")
+
+  reservation HotelReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  guest       Customer         @relation(fields: [guestId], references: [id])
+
+  @@unique([reservationId, guestId])
+  @@index([guestId])
+  @@map("reservation_guests")
+}
+
+model RoomBlock {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room HotelRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, startDate, endDate])
+  @@map("room_blocks")
+}
+
+model Amenity {
+  id        String            @id @default(uuid()) @db.Uuid
+  name      String            @unique @db.VarChar(100) // "Free WiFi", "Air conditioning"
+  icon      String?           @db.VarChar(50)          // optional, e.g. "wifi" for the frontend
+  isActive  Boolean           @default(true) @map("is_active")
+  roomTypes RoomTypeAmenity[]
+
+  @@map("amenities")
+}
+
+model RoomTypeAmenity {
+  roomTypeId String @map("room_type_id") @db.Uuid
+  amenityId  String @map("amenity_id") @db.Uuid
+
+  roomType RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([roomTypeId, amenityId])
+  @@index([amenityId])
+  @@map("room_type_amenities")
+}
+
+model RoomTypeImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  url        String   @db.VarChar(500)                      // public link shown in the app
+  publicId   String   @map("public_id") @db.VarChar(255)    // cloud file ID, needed to delete it
+  sortOrder  Int      @default(0) @map("sort_order")        // 0 = cover photo
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roomType RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@index([roomTypeId, sortOrder])
+  @@map("room_type_images")
+}
+
+// ─────────────────────────────────────────────
+// PUBLIC WEBSITE CONTENT
+// ─────────────────────────────────────────────
+
+model RestaurantProfile {
+  id          Int      @id
+  name        String   @db.VarChar(100)
+  description String?
+  logo_url    String?  @db.VarChar(500)
+  photo_url   String?  @db.VarChar(500)
+  address     String?  @db.VarChar(255)
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(100)
+  latitude    Float?
+  longitude   Float?
+  updated_at  DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("RESTAURANT_PROFILE")
 }
 
 model FoodCategory {
@@ -210,22 +408,6 @@ model FoodItem {
   @@index([category_id])
   @@index([is_available, sort_order])
   @@map("FOOD_ITEMS")
-}
-
-model RestaurantProfile {
-  id          Int      @id
-  name        String   @db.VarChar(100)
-  description String?
-  logo_url    String?  @db.VarChar(500)
-  photo_url   String?  @db.VarChar(500)
-  address     String?  @db.VarChar(255)
-  phone       String?  @db.VarChar(30)
-  email       String?  @db.VarChar(100)
-  latitude    Float?
-  longitude   Float?
-  updated_at  DateTime @updatedAt @db.Timestamptz(3)
-
-  @@map("RESTAURANT_PROFILE")
 }
 
 model Chef {
@@ -257,6 +439,10 @@ model Testimonial {
   @@map("TESTIMONIALS")
 }
 
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
 enum AdminRole {
   owner
   admin
@@ -280,11 +466,28 @@ enum BookingMode {
   GROUP
 }
 
+// Restaurant bookings only
 enum ReservationStatus {
   pending
   confirmed
   seated
   completed
+  cancelled
+  no_show
+}
+
+enum HotelRoomStatus {
+  AVAILABLE
+  UNAVAILABLE
+  MAINTENANCE
+}
+
+// Hotel reservations only
+enum HotelReservationStatus {
+  pending
+  confirmed
+  checked_in
+  checked_out
   cancelled
   no_show
 }
