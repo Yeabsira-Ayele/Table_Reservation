@@ -62,6 +62,25 @@ export interface PublicHotelBookingResult {
   roomType: { name: string };
   roomCount: number;
   totalAmount: string | null;
+  rooms: Array<{ roomType: { name: string }; nightlyRate: string }>;
+}
+
+export interface PublicHotelBookingIdentityRequest {
+  bookingReference: string;
+  phone: string;
+}
+
+export interface PublicHotelBookingSummary {
+  bookingReference: string;
+  checkInDate: string;
+  checkOutDate: string;
+  adults: number;
+  children: number;
+  status: "pending" | "confirmed" | "checked_in" | "checked_out" | "cancelled" | "no_show";
+  totalAmount: string | null;
+  canCancel: boolean;
+  customer: { name: string };
+  rooms: Array<{ roomType: { name: string }; nightlyRate: string }>;
 }
 
 function amenityQuery(amenityIds?: string[]) {
@@ -72,15 +91,27 @@ function amenityQuery(amenityIds?: string[]) {
 
 export const publicHotelApi = {
   getRoomTypes: (amenityIds?: string[]) =>
-    api<PublicHotelRoomType[]>(`/hotel/room-types${amenityQuery(amenityIds)}`),
-  getRoomType: (id: string) => api<PublicHotelRoomType>(`/hotel/room-types/${encodeURIComponent(id)}`),
+    api<PublicHotelRoomType[]>(`/hotel/room-types${amenityQuery(amenityIds)}`, { cache: "no-store" }),
+  getRoomType: (id: string) =>
+    api<PublicHotelRoomType>(`/hotel/room-types/${encodeURIComponent(id)}`, { cache: "no-store" }),
   searchAvailability: (body: PublicHotelAvailabilityRequest) =>
     api<PublicHotelAvailabilityRoomType[]>("/hotel/availability", {
       method: "POST",
       body: JSON.stringify(body),
+      cache: "no-store",
     }),
   createBooking: (body: PublicHotelBookingRequest) =>
     api<PublicHotelBookingResult>("/hotel/bookings", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  lookupBooking: (body: PublicHotelBookingIdentityRequest) =>
+    api<PublicHotelBookingSummary>("/hotel/bookings/lookup", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  cancelBooking: (body: PublicHotelBookingIdentityRequest) =>
+    api<PublicHotelBookingSummary>("/hotel/bookings/cancel", {
       method: "POST",
       body: JSON.stringify(body),
     }),

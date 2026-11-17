@@ -4,25 +4,11 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { StateMessage } from "@/components/ui/state-message";
 import { Input } from "@/components/ui/input";
-import type { HotelBookingStatus } from "@/lib/hotelApi";
 import { isValidHotelDateRange } from "@/lib/hotelFormat";
 import { useAdminRole } from "@/components/admin/AuthGate";
 
 export { formatHotelMoney } from "@/lib/hotelFormat";
-
-const BOOKING_STATUS: Record<HotelBookingStatus, { label: string; tone: "success" | "danger" | "muted" }> = {
-  pending: { label: "Pending", tone: "muted" },
-  confirmed: { label: "Confirmed", tone: "success" },
-  checked_in: { label: "Checked in", tone: "success" },
-  checked_out: { label: "Checked out", tone: "muted" },
-  cancelled: { label: "Cancelled", tone: "danger" },
-  no_show: { label: "No show", tone: "danger" },
-};
-
-export function HotelBookingStatusBadge({ status }: { status: HotelBookingStatus }) {
-  const entry = BOOKING_STATUS[status];
-  return <Badge tone={entry.tone}>{entry.label}</Badge>;
-}
+export { HotelBookingStatusBadge } from "@/components/hotel-public/HotelBookingStatusBadge";
 
 export function HotelRoomStatusBadge({ status }: { status: "AVAILABLE" | "UNAVAILABLE" | "MAINTENANCE" }) {
   const tone = status === "AVAILABLE" ? "success" : status === "MAINTENANCE" ? "danger" : "muted";

@@ -354,11 +354,12 @@ Public Hotel endpoints do not require a customer account:
 | `GET /hotel/room-types?amenityIds=id,id` | Lists publicly bookable room types with a cover image, capacity, active amenities and nightly rate. |
 | `GET /hotel/room-types/:id` | Returns public room-type details and images ordered by `sortOrder`. |
 | `POST /hotel/availability` | `{ checkIn, checkOut, adults, children?, amenityIds? }`; returns room types with `basePrice`, `totalPrice`, `availableCount` and amenities. Results include types where the selected guest count may require multiple rooms. |
-| `POST /hotel/bookings` | `{ roomTypeId, roomCount?, checkInDate, checkOutDate, adults, children?, customer: { name, phone, email? }, specialRequests? }`; `roomCount` defaults to 1 and is limited to 1–5. Creates one pending reservation containing the requested number of rooms and calculates the total server-side. |
-| `POST /hotel/bookings/lookup` | `{ bookingReference, phone }`; returns a public-safe booking summary. |
-| `POST /hotel/bookings/cancel` | `{ bookingReference, phone }`; applies public cancellation rules. |
+| `POST /hotel/bookings` | `{ roomTypeId, roomCount?, checkInDate, checkOutDate, adults, children?, customer: { name, phone, email? }, specialRequests? }`; `roomCount` defaults to 1 and is limited to 1–5. Creates one pending reservation containing the requested number of rooms and calculates the total server-side. Returns the booking reference, room count, saved nightly rates, and total. |
+| `POST /hotel/bookings/lookup` | `{ bookingReference, phone }`; returns a public-safe booking summary, room-type names and nightly rates (never room numbers), and a server-derived `canCancel` flag. Unknown references and phone mismatches return the same not-found response. |
+| `POST /hotel/bookings/cancel` | `{ bookingReference, phone }`; pending bookings can be cancelled at any time and confirmed bookings more than 48 hours before check-in. Returns the updated public-safe summary. |
 
 Search and booking are date-only; check-out must be after check-in. Public bookings are rechecked transactionally and may fail if rooms are taken before submission.
+Public hotel room-type and availability reads use `no-store`; room-type, amenity, and photo updates are visible on the next request without waiting for public-content cache revalidation.
 
 ### Admin endpoints (available in backend source)
 

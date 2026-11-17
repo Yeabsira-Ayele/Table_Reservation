@@ -26,7 +26,10 @@ export function PublicFooter({ restaurantName, logoUrl }: { restaurantName: stri
       </div>
       <div className="mt-2 flex items-center justify-center gap-4">
         <Link href="/admin/login" className="underline-offset-4 hover:underline">Staff login</Link>
-        {hotelPath && <Link href="/#menu" onClick={handleDineWithUs} className="underline-offset-4 hover:underline">Dine with us</Link>}
+        {hotelPath && <>
+          <Link href="/rooms/find" className="underline-offset-4 hover:underline">Find my booking</Link>
+          <Link href="/#menu" onClick={handleDineWithUs} className="underline-offset-4 hover:underline">Dine with us</Link>
+        </>}
       </div>
     </footer>
   );

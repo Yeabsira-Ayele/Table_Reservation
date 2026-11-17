@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_GUESTS, MAX_ITEMS, validateBooking, type BookingFields } from './bookingValidation';
+import { isValidPhoneNumber, MAX_GUESTS, MAX_ITEMS, validateBooking, type BookingFields } from './bookingValidation';
 
 const valid: BookingFields = {
   first_name: 'Ada',
@@ -11,6 +11,13 @@ const valid: BookingFields = {
 };
 
 describe('booking validation', () => {
+  it('shares the restaurant phone format across public booking forms', () => {
+    expect(isValidPhoneNumber('+251911000000')).toBe(true);
+    expect(isValidPhoneNumber('1234567')).toBe(true);
+    expect(isValidPhoneNumber('123456')).toBe(false);
+    expect(isValidPhoneNumber('+1234567890123456')).toBe(false);
+  });
+
   it('requires exactly one unit for solo mode', () => {
     expect(validateBooking(valid, 'SOLO', 0, 0).guests).toContain('exactly one');
     expect(validateBooking(valid, 'SOLO', 2, 4).guests).toContain('exactly one');
