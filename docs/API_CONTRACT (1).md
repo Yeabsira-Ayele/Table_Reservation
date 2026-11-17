@@ -343,7 +343,24 @@ Send `url` as `photo_url` or `logo_url` on the record. Errors: `400`, `403`, `41
 
 ---
 
-## 7. Hotel admin (available in backend source)
+## 7. Hotel
+
+### Public endpoints
+
+Public Hotel endpoints do not require a customer account:
+
+| Method and path | Contract |
+|---|---|
+| `GET /hotel/room-types?amenityIds=id,id` | Lists publicly bookable room types with a cover image, capacity, active amenities and nightly rate. |
+| `GET /hotel/room-types/:id` | Returns public room-type details and images ordered by `sortOrder`. |
+| `POST /hotel/availability` | `{ checkIn, checkOut, adults, children?, amenityIds? }`; returns room types with `basePrice`, `totalPrice`, `availableCount` and amenities. Results include types where the selected guest count may require multiple rooms. |
+| `POST /hotel/bookings` | `{ roomTypeId, roomCount?, checkInDate, checkOutDate, adults, children?, customer: { name, phone, email? }, specialRequests? }`; `roomCount` defaults to 1 and is limited to 1–5. Creates one pending reservation containing the requested number of rooms and calculates the total server-side. |
+| `POST /hotel/bookings/lookup` | `{ bookingReference, phone }`; returns a public-safe booking summary. |
+| `POST /hotel/bookings/cancel` | `{ bookingReference, phone }`; applies public cancellation rules. |
+
+Search and booking are date-only; check-out must be after check-in. Public bookings are rechecked transactionally and may fail if rooms are taken before submission.
+
+### Admin endpoints (available in backend source)
 
 All Hotel admin requests use the same cookie session and `credentials: 'include'` behavior as the restaurant admin routes. Dates are hotel calendar dates (`YYYY-MM-DD`); date-only values in responses may be ISO timestamps, so use the first 10 characters. Money is returned as decimal strings and the frontend displays ETB.
 

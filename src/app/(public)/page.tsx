@@ -1,7 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, CalendarDays, Clock3, MapPinned, Utensils } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarDays, Clock3, MapPinned, Utensils } from "lucide-react";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import PublicMenuTabs from "@/components/home/PublicMenuTabs";
 import { ChefGrid } from "@/components/home/ChefGrid";
 import { GuestStories } from "@/components/home/GuestStories";
@@ -9,6 +10,14 @@ import { ContactSection } from "@/components/home/ContactSection";
 import { LoadingStatus } from "@/components/ui/loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SharedRestaurantViewerSlot } from "@/components/SharedRestaurantViewer";
+import {
+  HotelAmenityList,
+  HotelRoomTypeCard,
+  HotelSectionHeading,
+  HotelStaySearchForm,
+  hotelOutlineLinkClass,
+  hotelPageClass,
+} from "@/components/hotel-public/HotelPublicShared";
 import {
   getPublicCategories,
   getPublicChefs,
@@ -18,6 +27,10 @@ import {
   getPublicTestimonials,
 } from "@/lib/contentApi";
 import type { OpeningHour } from "@/lib/contentApi";
+import { publicHotelApi } from "@/lib/publicHotelApi";
+import { defaultHotelStay } from "@/lib/hotelPublicUtils";
+
+export const instant = false;
 
 type SectionResult<T> = { data: T | null; failed: boolean };
 
@@ -41,13 +54,15 @@ const ctaSize =
   "[&_.hero-cta-label]:!text-sm [&_.hero-cta-arrow-badge]:!size-6 [&_.hero-cta-arrow]:!size-4";
   
 export default async function HomePage() {
-  const [profileResult, hoursResult, categoriesResult, foodResult, chefsResult] =
+  await connection();
+  const [profileResult, hoursResult, categoriesResult, foodResult, chefsResult, hotelRoomTypesResult] =
     await Promise.all([
       loadSection(getPublicProfile()),
       loadSection(getPublicHours()),
       loadSection(getPublicCategories()),
       loadSection(getPublicFoodItems()),
       loadSection(getPublicChefs()),
+      loadSection(publicHotelApi.getRoomTypes()),
     ]);
 
   const profile = profileResult.data;
@@ -56,6 +71,11 @@ export default async function HomePage() {
   const categories = categoriesResult.data;
   const foodItems = foodResult.data;
   const chefs = chefsResult.data;
+  const hotelRoomTypes = hotelRoomTypesResult.data ?? [];
+  const hotelStay = defaultHotelStay();
+  const amenitiesById = new Map<string, (typeof hotelRoomTypes)[number]["amenities"][number]>();
+  hotelRoomTypes.forEach((roomType) => roomType.amenities.forEach((amenity) => amenitiesById.set(amenity.id, amenity)));
+  const featuredAmenities = [...amenitiesById.values()].slice(0, 6);
 
   return (
     <>
@@ -94,8 +114,43 @@ export default async function HomePage() {
                 <span className="hero-cta-label">View menu</span>
                 <ArrowRight aria-hidden="true" className="hero-cta-arrow" />
               </Link>
+              <Link href="/rooms#hotel-search" className={`hero-cta hero-cta-secondary !text-foreground ${ctaSize}`}>
+                <BedDouble aria-hidden="true" className="hero-cta-icon" />
+                <span aria-hidden="true" className="hero-cta-divider" />
+                <span className="hero-cta-label">Stay with us</span>
+                <ArrowRight aria-hidden="true" className="hero-cta-arrow" />
+              </Link>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="home-hotel-search" className={`${hotelPageClass} border-b border-[#bd954a]/60 py-12 md:py-16`}>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <HotelSectionHeading before="Stay with" accent="us" subtitle="Find a room for your next visit. No account needed." />
+          <div className="rounded-[24px] border border-[#bd954a] bg-[#1a130e] p-4 sm:p-6">
+            <HotelStaySearchForm initialStay={hotelStay} />
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-semibold">Featured <span className="italic text-[#e2b64f]">rooms</span></h2>
+              <p className="mt-1 text-sm text-[#dbcaa7]">Thoughtful spaces for a restorative stay.</p>
+            </div>
+            <Link href="/rooms" className={hotelOutlineLinkClass}>Explore all rooms</Link>
+          </div>
+          {hotelRoomTypesResult.failed
+            ? <p role="status" className="mt-4 rounded-2xl border border-[#795d32] bg-[#1a130e] p-4 text-sm text-[#dbcaa7]">Featured rooms are temporarily unavailable. You can still search dates above.</p>
+            : hotelRoomTypes.length
+              ? <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                  {hotelRoomTypes.slice(0, 4).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} />)}
+                </div>
+              : <p className="mt-4 rounded-2xl border border-[#795d32] bg-[#1a130e] p-4 text-sm text-[#dbcaa7]">Room details are being prepared. Check back soon.</p>}
+
+          {featuredAmenities.length > 0 && <div className="mt-8 border-t border-[#795d32]/70 pt-6">
+            <h3 className="mb-3 text-sm font-medium uppercase tracking-[0.16em] text-[#caa85b]">Considered comforts</h3>
+            <HotelAmenityList amenities={featuredAmenities} />
+          </div>}
         </div>
       </section>
 
