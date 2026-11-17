@@ -5,7 +5,7 @@ Sections marked **Planned** are not in the code yet; do not build against them u
 
 ## 1. Conventions
 
-**Base URL**: `http://localhost:3000` in development. No global prefix, no versioning.
+**Base URL**: `http://localhost:3001` in development. No global prefix, no versioning.
 
 **Auth**: cookie session. Sign in once; the browser keeps the session cookie.
 - Every request to a protected route must send cookies: `fetch(url, { credentials: 'include' })`.
@@ -343,7 +343,71 @@ Send `url` as `photo_url` or `logo_url` on the record. Errors: `400`, `403`, `41
 
 ---
 
-## 7. Planned (not in the backend yet)
+## 7. Hotel admin (available in backend source)
+
+All Hotel admin requests use the same cookie session and `credentials: 'include'` behavior as the restaurant admin routes. Dates are hotel calendar dates (`YYYY-MM-DD`); date-only values in responses may be ISO timestamps, so use the first 10 characters. Money is returned as decimal strings and the frontend displays ETB.
+
+### Amenities and room types
+
+| Method and path | Contract |
+|---|---|
+| `GET /admin/hotel/amenities?includeInactive=true` | Lists amenities; inactive rows are omitted by default. |
+| `POST /admin/hotel/amenities` | `{ name, icon? }` |
+| `PATCH /admin/hotel/amenities/:id` | `{ name?, icon?, isActive? }` |
+| `DELETE /admin/hotel/amenities/:id` | Soft-deactivates the amenity. |
+| `GET /admin/hotel/room-types` | Includes cover image, amenities, physical room count and image presence. |
+| `GET /admin/hotel/room-types/:id` | Room type details and images ordered by `sortOrder`. |
+| `POST /admin/hotel/room-types` | `{ name, description?, maxAdults, maxChildren?, basePrice }` |
+| `PATCH /admin/hotel/room-types/:id` | Edits name, description, capacity or base price. |
+| `PUT /admin/hotel/room-types/:id/amenities` | `{ amenityIds: string[] }`; replaces the full amenity set. |
+| `POST /admin/hotel/room-types/:id/images` | `multipart/form-data` field `file`; JPEG/PNG/WebP, max 5 MB and max 5 images. |
+| `DELETE /admin/hotel/room-types/:id/images/:imageId` | Cannot delete the last image. |
+| `PATCH /admin/hotel/room-types/:id/images/reorder` | `{ imageIds: string[] }`; first ID becomes the cover. |
+
+Amenity and room-type writes, including image changes and pricing, are restricted to owners/admins. Staff can read amenity and room-type data through the backend, but the admin UI does not expose these management screens or pricing edits to staff. `GET /auth/me` currently omits role, so the UI defaults to the restrictive staff view unless a role is added to that response.
+
+The current `RoomType` schema has no active flag or activation endpoint. Public room-type visibility currently requires at least one image; the admin list reports this as public visibility rather than inventing an active state.
+
+### Rooms and availability
+
+| Method and path | Contract |
+|---|---|
+| `GET /admin/hotel/rooms` | Optional `status`, `floor`, `roomTypeId`, `skip` (default 0), `take` (default 50, max 100). |
+| `GET /admin/hotel/rooms/:id` | Room type/capacity/amenities, upcoming reservations and active blocks. |
+| `POST /admin/hotel/rooms` | `{ roomNumber, roomTypeId, floor? }` |
+| `PATCH /admin/hotel/rooms/:id` | `{ roomNumber?, roomTypeId?, floor? }` |
+| `PATCH /admin/hotel/rooms/:id/status` | `{ status: "AVAILABLE" \| "UNAVAILABLE" \| "MAINTENANCE" }`; conflicts include `conflictingReservations`. |
+| `DELETE /admin/hotel/rooms/:id` | Refuses deletion when reservation history exists; the response suggests setting the room unavailable. |
+| `GET /admin/hotel/availability?checkIn&checkOut&roomTypeId?` | Lists rooms available for the date range. |
+| `GET /admin/hotel/availability/calendar?month=YYYY-MM` | Room occupancy calendar. |
+| `POST /admin/hotel/availability/blocks` | `{ roomId, startDate, endDate, reason? }`; block end date is inclusive. |
+| `GET /admin/hotel/availability/blocks` | Optional `roomId`, `startDate`, `endDate`. |
+| `DELETE /admin/hotel/availability/blocks/:id` | Removes a room block. |
+| `GET /admin/hotel/availability/arrivals?date=YYYY-MM-DD` | Confirmed arrivals. |
+| `GET /admin/hotel/availability/departures?date=YYYY-MM-DD` | Checked-in departures. |
+
+Room changes and block writes are restricted to owners/admins. Availability is date-only; check-out must be after check-in.
+
+### Bookings, guests and dashboard
+
+| Method and path | Contract |
+|---|---|
+| `GET /admin/hotel/bookings` | Optional `search`, `status`, `checkInFrom`, `checkInTo`, `checkOutFrom`, `checkOutTo`, `skip`, `take` (max 100). |
+| `GET /admin/hotel/bookings/:id` | Booking, guest, assigned rooms/rates and guests list. |
+| `POST /admin/hotel/bookings` | `{ customer: { phone, name, email? }, checkInDate, checkOutDate, adults, children?, roomIds, specialRequests?, status? }`; new status is pending or confirmed. |
+| `PATCH /admin/hotel/bookings/:id` | Edits dates, party size, rooms or special requests; cancelled/checked-out stays cannot have dates/rooms edited. |
+| `PATCH /admin/hotel/bookings/:id/status` | `{ status }`; statuses: `pending`, `confirmed`, `checked_in`, `checked_out`, `cancelled`, `no_show`. |
+| `POST /admin/hotel/bookings/:id/confirm`, `/cancel`, `/check-in`, `/check-out` | Executes the matching status action. |
+| `PUT /admin/hotel/bookings/:id/guests` | `{ guests: [{ guestId, isLeadGuest }] }`. |
+| `GET /admin/hotel/guests` | Optional `search`, `skip`, `take` (max 100). |
+| `GET /admin/hotel/guests/:id` | Guest details and hotel reservation history only. Passport is masked for staff. |
+| `PATCH /admin/hotel/guests/:id` | `{ name?, phone?, email? }`. |
+| `PUT /admin/hotel/guests/:id/details` | `{ nationality?, dateOfBirth?, passportNumber?, address? }`. |
+| `GET /admin/hotel/dashboard?days=30` | Room and reservation counts, today’s arrivals/departures, top room types and daily trend. `days` is 1–365. |
+
+Hotel booking and guest data uses the hotel endpoints only; it is separate from restaurant reservations and customers.
+
+## 8. Planned (not in the backend yet)
 
 Do not call these until the backend ships them.
 
@@ -362,7 +426,7 @@ Do not call these until the backend ships them.
 | Auth | `role` in `GET /auth/me` |
 | Public layout alias | `GET /layout` (use `GET /scene` for now) |
 
-## 8. Frontend tips
+## 9. Frontend tips
 
 - Always send `credentials: 'include'` on every request, including sign-in.
 - Show a 429 from sign-in with the `Retry-After` countdown.

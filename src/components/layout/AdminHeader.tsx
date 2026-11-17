@@ -18,6 +18,13 @@ function getTheme() {
 
 const TITLES: Record<string, string> = {
   "/admin": "Dashboard",
+  "/admin/hotel": "Hotel Dashboard",
+  "/admin/hotel/bookings": "Hotel Bookings",
+  "/admin/hotel/availability": "Hotel Availability",
+  "/admin/hotel/rooms": "Hotel Rooms",
+  "/admin/hotel/room-types": "Hotel Room Types",
+  "/admin/hotel/amenities": "Hotel Amenities",
+  "/admin/hotel/guests": "Hotel Guests",
   "/admin/reservations": "Reservations",
   "/admin/customers": "Customers",
   "/admin/floor-plan": "Floor plan",

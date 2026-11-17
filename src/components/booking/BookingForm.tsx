@@ -293,67 +293,99 @@ export function BookingForm() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-      <div className="space-y-4">
-        <Step n={1} title="Who is this booking for?">
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {(["SOLO", "GROUP"] as const).map((value) => (
-              <Button key={value} type="button" variant={mode === value ? undefined : "outline"} aria-pressed={mode === value} onClick={() => {
-                if (value === mode) return;
-                const incompatible = value === "SOLO" && selectedIds.length > 1;
-                setMode(value);
-                if (incompatible) {
-                  setSelectedIds([]);
-                  setSelectionNotice("Your group selection was cleared because Just me allows one table or seat.");
-                } else {
-                  setSelectionNotice("");
-                }
-                setFormError("");
-              }}>
-                {value === "SOLO" ? "Just me" : "A group"}
-              </Button>
-            ))}
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">{mode === "SOLO" ? "Choose exactly one table or seat." : "Choose one or more tables or seats for your group."}</p>
-          <div className="mt-4 max-w-[12rem]">
-            <Field label="Guests *" htmlFor="guests" error={errors.guests ?? capacityError}>
-              <Input id="guests" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} value={fields.guests} onChange={(event) => {
-                setField("guests")(event);
-                setFormError("");
-              }} aria-invalid={Boolean(errors.guests)} required />
-            </Field>
-          </div>
-        </Step>
+      <div className="contents lg:block lg:space-y-4">
+        <div className="order-1">
+          <div className="space-y-4">
+            <Step n={1} title="Who is this booking for?">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {(["SOLO", "GROUP"] as const).map((value) => (
+                  <Button key={value} type="button" variant={mode === value ? undefined : "outline"} aria-pressed={mode === value} onClick={() => {
+                    if (value === mode) return;
+                    const incompatible = value === "SOLO" && selectedIds.length > 1;
+                    setMode(value);
+                    if (incompatible) {
+                      setSelectedIds([]);
+                      setSelectionNotice("Your group selection was cleared because Just me allows one table or seat.");
+                    } else {
+                      setSelectionNotice("");
+                    }
+                    setFormError("");
+                  }}>
+                    {value === "SOLO" ? "Just me" : "A group"}
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">{mode === "SOLO" ? "Choose exactly one table or seat." : "Choose one or more tables or seats for your group."}</p>
+              <div className="mt-4 max-w-[12rem]">
+                <Field label="Guests *" htmlFor="guests" error={errors.guests ?? capacityError}>
+                  <Input id="guests" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} value={fields.guests} onChange={(event) => {
+                    setField("guests")(event);
+                    setFormError("");
+                  }} aria-invalid={Boolean(errors.guests)} required />
+                </Field>
+              </div>
+            </Step>
 
-        <Step n={2} title="When would you like to dine?">
-          {bookingOptionsLoading ? (
-            <div aria-busy="true" className="mt-4">
-              <LoadingStatus label="Loading opening hours" className="mb-3" />
-              <Skeleton className="h-16" />
-            </div>
-          ) : hoursError ? (
-            <div role="alert" className="mt-4 space-y-3">
-              <p className="text-sm text-danger">Couldn&apos;t load opening hours. {hoursError}</p>
-              <Button variant="outline" size="sm" onClick={hoursRequest.reload}>Try again</Button>
-            </div>
-          ) : bookingOptionsReady ? (
-            <div className="mt-4">
-              <TimeRangePicker
-                minDate={today}
-                value={range}
-                hours={hours ?? []}
-                onChange={(next) => {
-                  setRange(next);
-                  setSelectedIds([]);
-                  setFormError("");
-                  setConflictingIds([]);
-                }}
-              />
-            </div>
-          ) : null}
-        </Step>
+            <Step n={2} title="When would you like to dine?">
+              {bookingOptionsLoading ? (
+                <div aria-busy="true" className="mt-4">
+                  <LoadingStatus label="Loading opening hours" className="mb-3" />
+                  <Skeleton className="h-16" />
+                </div>
+              ) : hoursError ? (
+                <div role="alert" className="mt-4 space-y-3">
+                  <p className="text-sm text-danger">Couldn&apos;t load opening hours. {hoursError}</p>
+                  <Button variant="outline" size="sm" onClick={hoursRequest.reload}>Try again</Button>
+                </div>
+              ) : bookingOptionsReady ? (
+                <div className="mt-4">
+                  <TimeRangePicker
+                    minDate={today}
+                    value={range}
+                    hours={hours ?? []}
+                    onChange={(next) => {
+                      setRange(next);
+                      setSelectedIds([]);
+                      setFormError("");
+                      setConflictingIds([]);
+                    }}
+                  />
+                </div>
+              ) : null}
+            </Step>
+          </div>
+        </div>
+
+        <div className="order-3">
+          <div className="space-y-4">
+            <Step n={4} title="Your details">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="First name *" htmlFor="first_name" error={errors.first_name}><Input id="first_name" autoComplete="given-name" maxLength={50} required value={fields.first_name} onChange={setField("first_name")} aria-invalid={Boolean(errors.first_name)} /></Field>
+                <Field label="Last name *" htmlFor="last_name" error={errors.last_name}><Input id="last_name" autoComplete="family-name" maxLength={50} required value={fields.last_name} onChange={setField("last_name")} aria-invalid={Boolean(errors.last_name)} /></Field>
+                <Field label="Phone *" htmlFor="phone_number" error={errors.phone_number}><Input id="phone_number" type="tel" autoComplete="tel" placeholder="+251911000000" required value={fields.phone_number} onChange={setField("phone_number")} aria-invalid={Boolean(errors.phone_number)} /></Field>
+                <Field label="Email (optional)" htmlFor="email" error={errors.email}><Input id="email" type="email" autoComplete="email" maxLength={100} value={fields.email} onChange={setField("email")} aria-invalid={Boolean(errors.email)} /></Field>
+              </div>
+              <div className="mt-4">
+                <Field label="Special requests (optional)" htmlFor="special_requests" error={errors.special_requests}>
+                  <textarea id="special_requests" maxLength={500} className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2" value={fields.special_requests} onChange={(event) => setFields({ ...fields, special_requests: event.target.value })} />
+                </Field>
+              </div>
+            </Step>
+
+            <p className="rounded-xl bg-soft px-4 py-3 text-sm text-muted-foreground" aria-live="polite">
+              {selected.length
+                ? `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)} · ${selected.map((item) => item.name).join(", ")} · Seats ${capacity}`
+                : "Choose an available table or seat to continue"}
+            </p>
+            {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}
+            <Button size="lg" full loading={submitting} disabled={!selectedIds.length || !availability || bookingCreated || !rangeValid || !bookingOptionsReady || Boolean(capacityError)} onClick={() => void confirm()}>
+              {submitting ? "Booking…" : bookingCreated ? "Booking created" : "Confirm reservation"}
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <aside className="space-y-4 lg:row-span-2">
+      <aside className="order-2 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1">
         <BookingTablePicker
           query={pickerQuery}
           range={range}
@@ -370,32 +402,6 @@ export function BookingForm() {
           onSelect={chooseUnit}
         />
       </aside>
-
-      <div className="space-y-4">
-        <Step n={4} title="Your details">
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="First name *" htmlFor="first_name" error={errors.first_name}><Input id="first_name" autoComplete="given-name" maxLength={50} required value={fields.first_name} onChange={setField("first_name")} aria-invalid={Boolean(errors.first_name)} /></Field>
-            <Field label="Last name *" htmlFor="last_name" error={errors.last_name}><Input id="last_name" autoComplete="family-name" maxLength={50} required value={fields.last_name} onChange={setField("last_name")} aria-invalid={Boolean(errors.last_name)} /></Field>
-            <Field label="Phone *" htmlFor="phone_number" error={errors.phone_number}><Input id="phone_number" type="tel" autoComplete="tel" placeholder="+251911000000" required value={fields.phone_number} onChange={setField("phone_number")} aria-invalid={Boolean(errors.phone_number)} /></Field>
-            <Field label="Email (optional)" htmlFor="email" error={errors.email}><Input id="email" type="email" autoComplete="email" maxLength={100} value={fields.email} onChange={setField("email")} aria-invalid={Boolean(errors.email)} /></Field>
-          </div>
-          <div className="mt-4">
-            <Field label="Special requests (optional)" htmlFor="special_requests" error={errors.special_requests}>
-              <textarea id="special_requests" maxLength={500} className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2" value={fields.special_requests} onChange={(event) => setFields({ ...fields, special_requests: event.target.value })} />
-            </Field>
-          </div>
-        </Step>
-
-        <p className="rounded-xl bg-soft px-4 py-3 text-sm text-muted-foreground" aria-live="polite">
-          {selected.length
-            ? `${fmtDate(range.date)} · ${rangeLabel(range.from, range.to)} · ${selected.map((item) => item.name).join(", ")} · Seats ${capacity}`
-            : "Choose an available table or seat to continue"}
-        </p>
-        {formError && <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger">{formError}</p>}
-        <Button size="lg" full loading={submitting} disabled={!selectedIds.length || !availability || bookingCreated || !rangeValid || !bookingOptionsReady || Boolean(capacityError)} onClick={() => void confirm()}>
-          {submitting ? "Booking…" : bookingCreated ? "Booking created" : "Confirm reservation"}
-        </Button>
-      </div>
     </div>
   );
 }

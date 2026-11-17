@@ -10,6 +10,13 @@ export interface ApiErrorData {
   problems?: Array<LayoutProblem | string>;
   conflictingItemIds?: string[];
   conflictingItems?: Array<{ id: string; name: string }>;
+  conflictingReservations?: Array<{
+    id: string;
+    bookingReference: string;
+    checkInDate: string;
+    checkOutDate: string;
+    status: string;
+  }>;
   blockingBookings?: Array<{
     itemId: string;
     itemName: string;
@@ -32,6 +39,7 @@ type ErrorBody = {
   problems?: Array<LayoutProblem | string>;
   conflictingItemIds?: string[];
   conflictingItems?: Array<{ id: string; name: string }>;
+  conflictingReservations?: ApiErrorData['conflictingReservations'];
   blockingBookings?: ApiErrorData['blockingBookings'];
 };
 
@@ -40,6 +48,7 @@ export class ApiError extends Error implements ApiErrorData {
   readonly problems?: Array<LayoutProblem | string>;
   readonly conflictingItemIds?: string[];
   readonly conflictingItems?: ApiErrorData['conflictingItems'];
+  readonly conflictingReservations?: ApiErrorData['conflictingReservations'];
   readonly blockingBookings?: ApiErrorData['blockingBookings'];
   readonly retryAfter?: number;
   readonly body: unknown;
@@ -51,6 +60,7 @@ export class ApiError extends Error implements ApiErrorData {
       problems?: Array<LayoutProblem | string>;
       conflictingItemIds?: string[];
       conflictingItems?: ApiErrorData['conflictingItems'];
+      conflictingReservations?: ApiErrorData['conflictingReservations'];
       blockingBookings?: ApiErrorData['blockingBookings'];
       retryAfter?: number;
       body?: unknown;
@@ -62,6 +72,7 @@ export class ApiError extends Error implements ApiErrorData {
     this.problems = details.problems;
     this.conflictingItemIds = details.conflictingItemIds;
     this.conflictingItems = details.conflictingItems;
+    this.conflictingReservations = details.conflictingReservations;
     this.blockingBookings = details.blockingBookings;
     this.retryAfter = details.retryAfter;
     this.body = details.body;
@@ -136,6 +147,16 @@ function parseErrorBody(value: unknown): ErrorBody | undefined {
     )
       ? raw.conflictingItems as Array<{ id: string; name: string }>
       : undefined;
+  const conflictingReservations =
+    Array.isArray(raw.conflictingReservations) &&
+    raw.conflictingReservations.every((reservation) => {
+      if (!reservation || typeof reservation !== 'object') return false;
+      const entry = reservation as Record<string, unknown>;
+      return ['id', 'bookingReference', 'checkInDate', 'checkOutDate', 'status']
+        .every((key) => typeof entry[key] === 'string');
+    })
+      ? raw.conflictingReservations as NonNullable<ApiErrorData['conflictingReservations']>
+      : undefined;
   const blockingBookings =
     Array.isArray(raw.blockingBookings) &&
     raw.blockingBookings.every((booking) => {
@@ -146,13 +167,17 @@ function parseErrorBody(value: unknown): ErrorBody | undefined {
     })
       ? raw.blockingBookings as NonNullable<ApiErrorData['blockingBookings']>
       : undefined;
-  return { message, problems, conflictingItemIds, conflictingItems, blockingBookings };
+  return { message, problems, conflictingItemIds, conflictingItems, conflictingReservations, blockingBookings };
 }
 
-export async function api<T>(path: string, options: ApiRequestInit = {}): Promise<T> {
+export function apiUrl(path: string): string {
   if (!BASE) {
     throw new ApiError(0, 'NEXT_PUBLIC_API_URL must be configured before calling the API.');
   }
+  return `${BASE}${path}`;
+}
+
+export async function api<T>(path: string, options: ApiRequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (typeof options.body === 'string' && !headers.has('Content-Type')) {
@@ -161,7 +186,7 @@ export async function api<T>(path: string, options: ApiRequestInit = {}): Promis
 
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await fetch(apiUrl(path), {
       ...options,
       cache: options.cache ?? (typeof window === 'undefined' ? undefined : 'no-store'),
       credentials: 'include',
@@ -201,6 +226,7 @@ export async function api<T>(path: string, options: ApiRequestInit = {}): Promis
       problems: body?.problems,
       conflictingItemIds: body?.conflictingItemIds,
       conflictingItems: body?.conflictingItems,
+      conflictingReservations: body?.conflictingReservations,
       blockingBookings: body?.blockingBookings,
       retryAfter: Number.isFinite(retryValue) && retryValue > 0 ? retryValue : undefined,
       body: data,

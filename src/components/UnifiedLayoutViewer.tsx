@@ -34,6 +34,7 @@ interface UnifiedLayoutRendererProps {
   onItemClick?: (itemId: string) => void;
   onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
   onBookingPeopleError?: (error: string | null) => void;
+  onFirstFrameRendered?: () => void;
 }
 
 export function UnifiedLayoutRenderer({
@@ -51,6 +52,7 @@ export function UnifiedLayoutRenderer({
   onItemClick,
   onItemPositionChange,
   onBookingPeopleError,
+  onFirstFrameRendered,
 }: UnifiedLayoutRendererProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -68,6 +70,7 @@ export function UnifiedLayoutRenderer({
     onItemClick,
     onItemPositionChange,
     onBookingPeopleError,
+    onFirstFrameRendered,
     stateFor: interactions.stateFor,
     interactiveIds: interactions.interactiveIds,
   });
@@ -89,6 +92,7 @@ export function UnifiedLayoutRenderer({
       onItemClick,
       onItemPositionChange,
       onBookingPeopleError,
+      onFirstFrameRendered,
       stateFor: interactions.stateFor,
       interactiveIds: interactions.interactiveIds,
     };
@@ -209,6 +213,7 @@ export function UnifiedLayoutRenderer({
     resize();
 
     let frame = 0;
+    let hasRenderedFrame = false;
     let previousFrameTime = performance.now();
     let visible = false;
     const cancelFrame = () => {
@@ -228,6 +233,10 @@ export function UnifiedLayoutRenderer({
       controls.update();
       updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
       renderer.render(scene, camera);
+      if (!hasRenderedFrame) {
+        hasRenderedFrame = true;
+        latestPropsRef.current.onFirstFrameRendered?.();
+      }
       if (typeof updateAnimations === 'function' || bookingPeopleLayer?.hasPeople) scheduleRender();
     };
     scheduleRender = () => {

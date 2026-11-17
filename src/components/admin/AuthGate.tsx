@@ -1,23 +1,35 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { ApiError, api, humanizeApiError } from "@/lib/api";
+import type { AuthUser } from "@/lib/authApi";
+
+const AdminRoleContext = createContext<string | null>(null);
+
+export function useAdminRole() {
+  return useContext(AdminRoleContext);
+}
 // Asks the backend who is signed in. No session (401) sends you to the login page.
 // This only protects the screen: the backend still guards the data.
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [status, setStatus] = useState<"checking" | "ok" | "offline" | "denied">("checking");
   const [failure, setFailure] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
-    api("/auth/me")
-      .then(() => live && setStatus("ok"))
+    api<AuthUser>("/auth/me")
+      .then((user) => {
+        if (!live) return;
+        setRole(user.role ?? null);
+        setStatus("ok");
+      })
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 401) router.replace("/admin/login");
@@ -29,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [router, attempt]);
 
-  if (status === "ok") return <>{children}</>;
+  if (status === "ok") return <AdminRoleContext.Provider value={role}>{children}</AdminRoleContext.Provider>;
   if (status === "offline" || status === "denied") {
     return (
       <StateMessage title={status === "denied" ? "Access restricted" : "Can't verify your session"} description={failure ?? "Check your connection, then try again."}>

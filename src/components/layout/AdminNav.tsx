@@ -6,8 +6,9 @@ import { useRef } from "react";
 import { Menu } from "lucide-react";
 import clsx from "clsx";
 import { Button } from "@/components/ui/button";
+import { useAdminRole } from "@/components/admin/AuthGate";
 
-const LINKS = [
+const RESTAURANT_LINKS = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/customers", label: "Customers" },
@@ -21,24 +22,64 @@ const LINKS = [
   { href: "/admin/settings", label: "Settings" },
 ];
 
+const HOTEL_LINKS = [
+  { href: "/admin/hotel", label: "Dashboard" },
+  { href: "/admin/hotel/bookings", label: "Bookings" },
+  { href: "/admin/hotel/availability", label: "Availability" },
+  { href: "/admin/hotel/rooms", label: "Rooms" },
+  { href: "/admin/hotel/room-types", label: "Room Types", privileged: true },
+  { href: "/admin/hotel/amenities", label: "Amenities", privileged: true },
+  { href: "/admin/hotel/guests", label: "Guests" },
+];
+
 export function AdminNav() {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
-  const isActive = (href: string) => href === "/admin" ? pathname === href : pathname.startsWith(href);
-  const links = (onNavigate?: () => void) => LINKS.map(({ href, label }) => (
-    <Link
-      key={href}
-      href={href}
-      onClick={onNavigate}
-      aria-current={isActive(href) ? "page" : undefined}
-      className={clsx(
-        "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-        isActive(href) ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-soft hover:text-foreground",
-      )}
-    >
-      {label}
-    </Link>
-  ));
+  const role = useAdminRole();
+  const canManageTypes = role === "owner" || role === "admin";
+  const isActive = (href: string) => href === "/admin" || href === "/admin/hotel"
+    ? pathname === href
+    : pathname.startsWith(href);
+  const links = (onNavigate?: () => void) => {
+    const renderLinks = (rows: typeof RESTAURANT_LINKS) => rows.map(({ href, label }) => (
+      <Link
+        key={href}
+        href={href}
+        onClick={onNavigate}
+        aria-current={isActive(href) ? "page" : undefined}
+        className={clsx(
+          "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+          isActive(href) ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-soft hover:text-foreground",
+        )}
+      >
+        {label}
+      </Link>
+    ));
+    const hotelLinks = HOTEL_LINKS
+      .filter(({ privileged }) => !privileged || canManageTypes)
+      .map(({ href, label }) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={onNavigate}
+          aria-current={isActive(href) ? "page" : undefined}
+          className={clsx(
+            "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            isActive(href) ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-soft hover:text-foreground",
+          )}
+        >
+          {label}
+        </Link>
+      ));
+
+    return (
+      <>
+        {renderLinks(RESTAURANT_LINKS)}
+        <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hotel</p>
+        {hotelLinks}
+      </>
+    );
+  };
 
   return (
     <>

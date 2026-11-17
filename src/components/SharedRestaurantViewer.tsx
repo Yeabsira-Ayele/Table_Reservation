@@ -41,7 +41,7 @@ interface SharedViewerContextValue {
   unregisterSlot: (id: string) => void;
   startRenderer: () => void;
   rendererRequested: boolean;
-  rendererReady: boolean;
+  sceneRendered: boolean;
   rendererError: string | null;
   retryRenderer: () => void;
   catalog: Catalog | null;
@@ -61,8 +61,12 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   const [peopleError, setPeopleError] = useState<string | null>(null);
   const [rendererRequested, setRendererRequested] = useState(false);
   const [rendererRetryCount, setRendererRetryCount] = useState(0);
+  const [renderedScene, setRenderedScene] = useState<{ catalog: Catalog; layout: LayoutDocument } | null>(null);
   const [Renderer, setRenderer] = useState<LayoutRenderer | null>(null);
   const [rendererError, setRendererError] = useState<string | null>(null);
+  const sceneRendered = Boolean(
+    renderedScene && renderedScene.catalog === catalog && renderedScene.layout === layout,
+  );
 
   const registerSlot = useCallback((
     id: string,
@@ -77,9 +81,13 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   }, []);
   const startRenderer = useCallback(() => setRendererRequested(true), []);
   const retryRenderer = useCallback(() => {
+    setRenderedScene(null);
     setRendererError(null);
     setRendererRetryCount((count) => count + 1);
   }, []);
+  const markSceneRendered = useCallback(() => {
+    if (catalog && layout) setRenderedScene({ catalog, layout });
+  }, [catalog, layout]);
   const retry = useCallback(() => {
     if (catalogError) retryCatalog();
     if (layoutError) reload();
@@ -109,7 +117,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
     unregisterSlot,
     startRenderer,
     rendererRequested,
-    rendererReady: Renderer !== null,
+    sceneRendered,
     rendererError,
     retryRenderer,
     catalog,
@@ -124,7 +132,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
     unregisterSlot,
     startRenderer,
     rendererRequested,
-    Renderer,
+    sceneRendered,
     rendererError,
     retryRenderer,
     catalog,
@@ -153,6 +161,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
           emptyStateText={activeSlot?.options.emptyStateText ?? "No published floor plan."}
           onUnitClick={activeSlot?.options.onUnitClick}
           onBookingPeopleError={setPeopleError}
+          onFirstFrameRendered={markSceneRendered}
           className="hidden"
         />
       )}
@@ -178,7 +187,7 @@ export function SharedRestaurantViewerSlot({
     unregisterSlot,
     startRenderer,
     rendererRequested,
-    rendererReady,
+    sceneRendered,
     rendererError,
     retryRenderer,
     catalog,
@@ -257,9 +266,9 @@ export function SharedRestaurantViewerSlot({
           </div>
         </div>
       )}
-      {rendererRequested && !rendererReady && !rendererError && !loading && layout?.room && (
+      {rendererRequested && !sceneRendered && !rendererError && !loading && layout?.room && (
         <div className="absolute inset-0 grid place-items-center" role="status">
-          <LoadingStatus label="Loading interactive restaurant viewer" />
+          <LoadingStatus label="Loading restaurant 3D view" />
         </div>
       )}
       {rendererError && (
