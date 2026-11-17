@@ -41,6 +41,11 @@ export function AdminHeader() {
   const pathname = usePathname();
   const user = useApi<AuthUser>("/auth/me");
   const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => "light");
+  const title = TITLES[pathname] ?? (pathname.startsWith("/admin/hotel/bookings/")
+    ? "Hotel Booking Details"
+    : pathname.startsWith("/admin/hotel/guests/")
+      ? "Hotel Guest Profile"
+      : "Admin");
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -57,7 +62,7 @@ export function AdminHeader() {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/90 px-4 pl-16 backdrop-blur sm:px-6 sm:pl-16 lg:px-8">
       <div>
-        <h1 className="font-serif text-xl font-semibold">{TITLES[pathname] ?? "Admin"}</h1>
+        <h1 className="font-serif text-xl font-semibold">{title}</h1>
         {user.data ? <p className="text-xs text-muted-foreground">{user.data.name}</p> : user.error ? <p className="text-xs text-danger" title={user.error}>Account details unavailable</p> : null}
       </div>
       <div className="flex items-center gap-2">

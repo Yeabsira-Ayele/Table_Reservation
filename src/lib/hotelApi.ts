@@ -52,6 +52,7 @@ export interface HotelRoomBlock {
 export interface HotelReservation {
   id: string;
   bookingReference: string;
+  createdAt: string;
   checkInDate: string;
   checkOutDate: string;
   adults: number;
@@ -65,7 +66,7 @@ export interface HotelReservation {
     nightlyRate: string;
     room: { id: string; roomNumber: string; floor?: number | null; roomType: { id?: string; name: string } };
   }[];
-  guests?: { guestId: string; isLeadGuest: boolean; guest: { id: string; name: string } }[];
+  guests?: { guestId: string; isLeadGuest: boolean; guest: { id: string; name: string; phone: string; email: string | null } }[];
 }
 
 export interface HotelGuest {
@@ -82,6 +83,18 @@ export interface HotelGuestDetails {
   dateOfBirth: string | null;
   passportNumber: string | null;
   address: string | null;
+}
+
+export interface HotelGuestStay {
+  id: string;
+  bookingReference: string;
+  checkInDate: string;
+  checkOutDate: string;
+  adults: number;
+  children: number;
+  status: HotelBookingStatus;
+  totalAmount: string | null;
+  rooms?: HotelReservation["rooms"];
 }
 
 export interface HotelDashboard {
@@ -167,6 +180,12 @@ export const hotelApi = {
     checkInDate: string; checkOutDate: string; adults: number; children: number;
     roomIds: string[]; specialRequests?: string | null; status?: 'pending' | 'confirmed';
   }) => api<HotelReservation>('/admin/hotel/bookings', { method: 'POST', body: JSON.stringify(body) }),
+  updateBooking: (id: string, body: {
+    checkInDate: string; checkOutDate: string; adults: number; children: number;
+    roomIds: string[]; specialRequests: string | null;
+  }) => api<HotelReservation>(`/admin/hotel/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  setBookingGuests: (id: string, guests: { guestId: string; isLeadGuest: boolean }[]) =>
+    api<HotelReservation>(`/admin/hotel/bookings/${id}/guests`, { method: 'PUT', body: JSON.stringify({ guests }) }),
   updateBookingStatus: (id: string, status: HotelBookingStatus) =>
     api<HotelReservation>(`/admin/hotel/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   bookingAction: (id: string, action: 'confirm' | 'cancel' | 'check-in' | 'check-out') =>
@@ -176,7 +195,7 @@ export const hotelApi = {
     api<HotelGuest[]>(`/admin/hotel/guests${queryString(params)}`),
   getGuest: (id: string) => api<HotelGuest & {
     guestDetails: HotelGuestDetails | null;
-    hotelReservations: Pick<HotelReservation, 'id' | 'bookingReference' | 'checkInDate' | 'checkOutDate' | 'adults' | 'children' | 'status' | 'totalAmount'>[];
+    hotelReservations: HotelGuestStay[];
   }>(`/admin/hotel/guests/${id}`),
   updateGuest: (id: string, body: { name?: string; phone?: string; email?: string | null }) =>
     api(`/admin/hotel/guests/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
