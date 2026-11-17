@@ -379,12 +379,12 @@ The current `RoomType` schema has no active flag or activation endpoint. Public 
 | `PATCH /admin/hotel/rooms/:id/status` | `{ status: "AVAILABLE" \| "UNAVAILABLE" \| "MAINTENANCE" }`; conflicts include `conflictingReservations`. |
 | `DELETE /admin/hotel/rooms/:id` | Refuses deletion when reservation history exists; the response suggests setting the room unavailable. |
 | `GET /admin/hotel/availability?checkIn&checkOut&roomTypeId?` | Lists rooms available for the date range. |
-| `GET /admin/hotel/availability/calendar?month=YYYY-MM` | Room occupancy calendar. |
+| `GET /admin/hotel/availability/calendar?month=YYYY-MM` | Returns `{ month, dates, rooms }`; room-day states are `reserved`, `blocked`, or `free`. Reserved days include a reservation for linking to its detail page. |
 | `POST /admin/hotel/availability/blocks` | `{ roomId, startDate, endDate, reason? }`; block end date is inclusive. |
 | `GET /admin/hotel/availability/blocks` | Optional `roomId`, `startDate`, `endDate`. |
 | `DELETE /admin/hotel/availability/blocks/:id` | Removes a room block. |
-| `GET /admin/hotel/availability/arrivals?date=YYYY-MM-DD` | Confirmed arrivals. |
-| `GET /admin/hotel/availability/departures?date=YYYY-MM-DD` | Checked-in departures. |
+| `GET /admin/hotel/availability/arrivals?date=YYYY-MM-DD` | Confirmed arrivals, including guest, assigned rooms, and guest counts for quick check-in. |
+| `GET /admin/hotel/availability/departures?date=YYYY-MM-DD` | Checked-in departures, including guest, assigned rooms, and guest counts for quick check-out. |
 
 Room changes and block writes are restricted to owners/admins. Availability is date-only; check-out must be after check-in.
 

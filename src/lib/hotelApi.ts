@@ -49,6 +49,40 @@ export interface HotelRoomBlock {
   room?: { roomNumber: string };
 }
 
+export interface HotelCalendarDay {
+  date: string;
+  state: "reserved" | "blocked" | "free";
+  reservation?: {
+    id: string;
+    bookingReference: string;
+    checkInDate: string;
+    checkOutDate: string;
+    status: HotelBookingStatus;
+  };
+  block?: { id: string; startDate: string; endDate: string; reason: string | null };
+}
+
+export interface HotelCalendar {
+  month: string;
+  dates: string[];
+  rooms: (HotelRoom & {
+    days: HotelCalendarDay[];
+  })[];
+}
+
+export interface HotelArrivalDeparture {
+  id: string;
+  bookingReference: string;
+  checkInDate: string;
+  checkOutDate: string;
+  adults: number;
+  children: number;
+  status: HotelBookingStatus;
+  totalAmount: string | null;
+  customer: { name: string; phone: string; email: string | null };
+  rooms: { room: { id: string; roomNumber: string; floor: number | null } }[];
+}
+
 export interface HotelReservation {
   id: string;
   bookingReference: string;
@@ -163,6 +197,12 @@ export const hotelApi = {
 
   getAvailableRooms: (checkIn: string, checkOut: string, roomTypeId?: string) =>
     api<HotelRoom[]>(`/admin/hotel/availability${queryString({ checkIn, checkOut, roomTypeId })}`),
+  getCalendar: (month: string) =>
+    api<HotelCalendar>(`/admin/hotel/availability/calendar${queryString({ month })}`),
+  getArrivals: (date: string) =>
+    api<HotelArrivalDeparture[]>(`/admin/hotel/availability/arrivals${queryString({ date })}`),
+  getDepartures: (date: string) =>
+    api<HotelArrivalDeparture[]>(`/admin/hotel/availability/departures${queryString({ date })}`),
   getRoomBlocks: (params: { roomId?: string; startDate?: string; endDate?: string } = {}) =>
     api<HotelRoomBlock[]>(`/admin/hotel/availability/blocks${queryString(params)}`),
   createRoomBlock: (body: { roomId: string; startDate: string; endDate: string; reason?: string | null }) =>

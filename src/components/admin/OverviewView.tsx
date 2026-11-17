@@ -6,11 +6,12 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { useApi } from "@/hooks/use-api";
-import { apiDate, apiTime } from "@/lib/apiDateTime";
+import { apiTime } from "@/lib/apiDateTime";
 import { rangeLabel, todayInRestaurant } from "@/lib/bookingTime";
 import type { DashboardResponse } from "@/types/admin";
 import type { AdminBooking } from "@/types/admin";
 import { StatCard } from "./StatCard";
+import { HotelTodayCard } from "./hotel/HotelTodayCard";
 
 export function OverviewView() {
   const stats = useApi<DashboardResponse>("/admin/dashboard");
@@ -34,7 +35,12 @@ export function OverviewView() {
       </StateMessage>
     );
   }
-  return <Content stats={stats.data.data} reservations={list.data} />;
+  return (
+    <>
+      <Content stats={stats.data.data} reservations={list.data} />
+      <HotelTodayCard />
+    </>
+  );
 }
 
 function Content({ stats, reservations }: { stats: DashboardResponse["data"]; reservations: AdminBooking[] }) {
