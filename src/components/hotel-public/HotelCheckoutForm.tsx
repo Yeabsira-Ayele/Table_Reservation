@@ -15,15 +15,17 @@ import { formatHotelMoney } from "@/lib/hotelFormat";
 import { publicHotelApi, type PublicHotelBookingResult, type PublicHotelRoomType } from "@/lib/publicHotelApi";
 import { hotelStayHref, hotelStayNights, MAX_PUBLIC_HOTEL_ROOMS, type HotelPublicStay } from "@/lib/hotelPublicUtils";
 import {
+  hotelCardClass,
+  hotelOutlineLinkClass,
+  hotelPageClass,
+  hotelPillLinkClass,
+} from "./hotelPublicStyles";
+import {
   HotelCapacityWarning,
   HotelErrorNotice,
   HotelPriceSummary,
   HotelRoomQuantity,
   HotelStaySearchForm,
-  hotelCardClass,
-  hotelOutlineLinkClass,
-  hotelPageClass,
-  hotelPillLinkClass,
 } from "./HotelPublicShared";
 
 function capacityFits(roomType: PublicHotelRoomType, stay: HotelPublicStay, roomCount: number) {
@@ -169,12 +171,12 @@ export function HotelCheckoutForm({
   if (booking) return (
     <div className={`${hotelPageClass} min-h-[65vh] px-4 py-10 sm:px-6 sm:py-14`}>
       <div className={`${hotelCardClass} mx-auto max-w-2xl p-6 sm:p-8`}>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#caa85b]">Request received</p>
-        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-[#e2b64f]">pending</span></h2>
-        <p className="mt-3 text-sm leading-relaxed text-[#dbcaa7]">{formError}</p>
-        <div className="mt-6 rounded-2xl border border-[#795d32] bg-[#120d0a] p-4">
-          <p className="text-sm text-[#dbcaa7]">Booking reference</p>
-          <output aria-label="Booking reference" className="mt-1 block select-all break-all font-serif text-2xl font-semibold tracking-wider text-[#f0ce7d]">{booking.bookingReference}</output>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Request received</p>
+        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-hotel-accent">pending</span></h2>
+        <p className="mt-3 text-sm leading-relaxed text-hotel-muted">{formError}</p>
+        <div className="mt-6 rounded-2xl border border-hotel-border bg-hotel-background p-4">
+          <p className="text-sm text-hotel-muted">Booking reference</p>
+          <output aria-label="Booking reference" className="mt-1 block select-all break-all font-serif text-2xl font-semibold tracking-wider text-hotel-accent">{booking.bookingReference}</output>
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href={`/rooms/find?reference=${encodeURIComponent(booking.bookingReference)}`} className={hotelPillLinkClass}>View my booking</Link>
@@ -189,7 +191,7 @@ export function HotelCheckoutForm({
       <div className="mx-auto max-w-6xl px-4 py-8 pb-20 sm:px-6 sm:py-12">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#caa85b]">Complete your stay</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Complete your stay</p>
             <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">{roomType.name}</h1>
           </div>
           <Link href={hotelStayHref(`/rooms/${roomType.id}`, { ...stay, roomCount })} className={hotelOutlineLinkClass}>Back to room</Link>
@@ -199,7 +201,7 @@ export function HotelCheckoutForm({
           <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate className={`${hotelCardClass} order-2 space-y-5 p-5 sm:p-7 lg:order-1`}>
             <section>
               <h2 className="font-serif text-xl font-semibold">Stay details</h2>
-              <p className="mt-1 text-sm text-[#dbcaa7]">No account needed. Your contact details are used for this booking.</p>
+              <p className="mt-1 text-sm text-hotel-muted">No account needed. Your contact details are used for this booking.</p>
               <HotelStaySearchForm key={`${stay.checkIn}-${stay.checkOut}-${stay.adults}-${stay.children}`}
                 initialStay={stay} onSearch={(next) => {
                   setStay((current) => ({ ...next, roomCount: current.roomCount }));
@@ -209,7 +211,7 @@ export function HotelCheckoutForm({
                 {availabilityLoading && <LoadingStatus label="Rechecking availability" />}
                 {availabilityError && <HotelErrorNotice onRetry={() => setAttempt((value) => value + 1)}>{availabilityError}</HotelErrorNotice>}
                 {!availabilityLoading && !availabilityError && availableCount === 0 && <HotelErrorNotice>No rooms of this type are available for the selected dates.</HotelErrorNotice>}
-                {!availabilityLoading && !availabilityError && availableCount !== null && availableCount > 0 && <p className="text-sm text-[#dbcaa7]">{availableCount} rooms currently available.</p>}
+                {!availabilityLoading && !availabilityError && availableCount !== null && availableCount > 0 && <p className="text-sm text-hotel-muted">{availableCount} rooms currently available.</p>}
               </div>
               <div className="mt-4 max-w-xs">
                 <HotelRoomQuantity value={roomCount} max={availableCount ?? 1}
@@ -220,33 +222,33 @@ export function HotelCheckoutForm({
                 roomCount={roomCount} /></div>}
             </section>
 
-            <section className="border-t border-[#795d32] pt-5">
+            <section className="border-t border-hotel-border pt-5">
               <h2 className="mb-4 font-serif text-xl font-semibold">Lead guest</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Full name" htmlFor="hotel-guest-name" error={fieldErrors.name}>
                   <Input id="hotel-guest-name" required autoComplete="name" maxLength={100} value={name}
                     aria-invalid={Boolean(fieldErrors.name)}
-                    className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+                    className="border-hotel-border bg-hotel-background text-hotel-foreground"
                     onChange={(event) => updateField("name", event.target.value)} />
                 </Field>
                 <Field label="Phone" htmlFor="hotel-guest-phone" error={fieldErrors.phone}>
                   <Input id="hotel-guest-phone" required type="tel" inputMode="tel" autoComplete="tel"
                     placeholder="+251911000000" value={phone} aria-invalid={Boolean(fieldErrors.phone)}
-                    className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+                    className="border-hotel-border bg-hotel-background text-hotel-foreground"
                     onChange={(event) => updateField("phone", event.target.value)} />
                 </Field>
                 <Field label="Email (optional)" htmlFor="hotel-guest-email" error={fieldErrors.email}>
                   <Input id="hotel-guest-email" type="email" autoComplete="email" maxLength={100} value={email} aria-invalid={Boolean(fieldErrors.email)}
-                    className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+                    className="border-hotel-border bg-hotel-background text-hotel-foreground"
                     onChange={(event) => updateField("email", event.target.value)} />
                 </Field>
               </div>
             </section>
 
-            <section className="border-t border-[#795d32] pt-5">
+            <section className="border-t border-hotel-border pt-5">
               <Field label="Special requests (optional)" htmlFor="hotel-special-requests" error={fieldErrors.requests}>
                 <textarea id="hotel-special-requests" rows={4} maxLength={2000} value={requests} aria-invalid={Boolean(fieldErrors.requests)}
-                  className="w-full rounded-xl border border-[#795d32] bg-[#120d0a] p-3 text-sm text-[#f6f1e8] placeholder:text-[#9b8665] focus-visible:outline-2 focus-visible:outline-[#e2b64f]"
+                  className="w-full rounded-xl border border-hotel-border bg-hotel-background p-3 text-sm text-hotel-foreground placeholder:text-hotel-muted focus-visible:outline-2 focus-visible:outline-hotel-accent"
                   placeholder="Share anything that would make your stay more comfortable."
                   onChange={(event) => updateField("requests", event.target.value)} />
               </Field>
@@ -255,7 +257,7 @@ export function HotelCheckoutForm({
             {formError && <div>
               <HotelErrorNotice>{formError}</HotelErrorNotice>
               {networkError && <Button type="button" variant="outline" onClick={() => formRef.current?.requestSubmit()}
-                className="mt-3 min-h-10 rounded-full border-[#bd954a] text-[#f6f1e8]">Retry booking</Button>}
+                className="mt-3 min-h-10 rounded-full border-hotel-border text-hotel-foreground">Retry booking</Button>}
               {formError.startsWith("Sorry, this room was just booked") &&
                 <Link href={hotelStayHref(`/rooms/${roomType.id}`, { ...stay, roomCount })}
                   className={`${hotelOutlineLinkClass} mt-3 min-h-10`}>Choose another room</Link>}
@@ -264,27 +266,27 @@ export function HotelCheckoutForm({
               className="h-12 w-full rounded-full bg-[#dbb65f] text-[#120d0a] hover:bg-[#f0ce7d]">
               {busy ? "Sending request" : "Request this stay"}
             </Button>
-            <p className="text-center text-xs leading-relaxed text-[#dbcaa7]">
+            <p className="text-center text-xs leading-relaxed text-hotel-muted">
               Your request starts as pending. Pending requests can be cancelled; confirmed stays can be cancelled more than 48 hours before check-in.
             </p>
           </form>
 
           <aside className={`${hotelCardClass} order-1 space-y-4 p-5 lg:sticky lg:top-24 lg:order-2`}>
             <h2 className="font-serif text-xl font-semibold">Stay summary</h2>
-            <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-[#795d32]">
+            <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-hotel-border">
               {roomType.coverImage?.url
                 ? <LoadingImage src={roomType.coverImage.url} alt={roomType.name} fill sizes="(max-width: 1024px) 100vw, 20rem" className="object-cover" />
-                : <div className="grid size-full place-items-center bg-[#271b10] text-sm text-[#dbcaa7]">Room photo</div>}
+                : <div className="grid size-full place-items-center bg-hotel-soft text-sm text-hotel-muted">Room photo</div>}
             </div>
             <div className="flex items-start justify-between gap-3">
               <div><h3 className="font-serif text-lg font-semibold">{roomType.name}</h3>
-                <p className="text-sm text-[#dbcaa7]">{roomCount} {roomCount === 1 ? "room" : "rooms"}</p></div>
-              <p className="text-right text-sm text-[#f0ce7d]">{formatHotelMoney(roomType.basePrice)}<span className="block text-xs text-[#dbcaa7]">per room / night</span></p>
+                <p className="text-sm text-hotel-muted">{roomCount} {roomCount === 1 ? "room" : "rooms"}</p></div>
+              <p className="text-right text-sm text-hotel-accent">{formatHotelMoney(roomType.basePrice)}<span className="block text-xs text-hotel-muted">per room / night</span></p>
             </div>
-            <p className="text-sm text-[#dbcaa7]">{fmtDate(stay.checkIn)} – {fmtDate(stay.checkOut)} · {nights} {nights === 1 ? "night" : "nights"}</p>
-            <p className="text-sm text-[#dbcaa7]">{stay.adults} adults · {stay.children} children</p>
+            <p className="text-sm text-hotel-muted">{fmtDate(stay.checkIn)} – {fmtDate(stay.checkOut)} · {nights} {nights === 1 ? "night" : "nights"}</p>
+            <p className="text-sm text-hotel-muted">{stay.adults} adults · {stay.children} children</p>
             <HotelPriceSummary rate={roomType.basePrice} nights={nights} roomCount={roomCount} />
-            <p className="text-xs leading-relaxed text-[#dbcaa7]">Availability is rechecked when you submit. Final rates and total are confirmed by the hotel service.</p>
+            <p className="text-xs leading-relaxed text-hotel-muted">Availability is rechecked when you submit. Final rates and total are confirmed by the hotel service.</p>
           </aside>
         </div>
       </div>

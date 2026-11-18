@@ -10,6 +10,12 @@ import { formatHotelMoney } from "@/lib/hotelFormat";
 import { publicHotelApi, type PublicHotelRoomType } from "@/lib/publicHotelApi";
 import { hotelStayHref, hotelStayNights, MAX_PUBLIC_HOTEL_ROOMS, type HotelPublicStay } from "@/lib/hotelPublicUtils";
 import {
+  hotelCardClass,
+  hotelOutlineLinkClass,
+  hotelPageClass,
+  hotelPillLinkClass,
+} from "./hotelPublicStyles";
+import {
   HotelAmenityList,
   HotelCapacityWarning,
   HotelErrorNotice,
@@ -18,10 +24,6 @@ import {
   HotelRoomQuantity,
   HotelRoomTypeCard,
   HotelStaySearchForm,
-  hotelCardClass,
-  hotelOutlineLinkClass,
-  hotelPageClass,
-  hotelPillLinkClass,
 } from "./HotelPublicShared";
 
 function capacityFits(roomType: PublicHotelRoomType, stay: HotelPublicStay, roomCount: number) {
@@ -89,11 +91,11 @@ export function HotelRoomDetail({
       <>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm text-[#dbcaa7]">From</p>
-            <p className="font-serif text-2xl font-semibold text-[#f0ce7d]">{formatHotelMoney(roomType.basePrice)}</p>
-            <p className="text-xs text-[#dbcaa7]">per room, per night</p>
+            <p className="text-sm text-hotel-muted">From</p>
+            <p className="font-serif text-2xl font-semibold text-hotel-accent">{formatHotelMoney(roomType.basePrice)}</p>
+            <p className="text-xs text-hotel-muted">per room, per night</p>
           </div>
-          {isMobile && <Button variant="outline" aria-label="Close booking options" className="rounded-full border-[#795d32] text-[#f6f1e8]" onClick={() => setMobileBookingOpen(false)}><X /></Button>}
+          {isMobile && <Button variant="outline" aria-label="Close booking options" className="rounded-full border-hotel-border text-hotel-foreground" onClick={() => setMobileBookingOpen(false)}><X /></Button>}
         </div>
         <HotelStaySearchForm key={`${stay.checkIn}-${stay.checkOut}-${stay.adults}-${stay.children}`}
           initialStay={stay} onSearch={(next) => setStay((current) => ({ ...next, roomCount: current.roomCount }))}
@@ -103,7 +105,7 @@ export function HotelRoomDetail({
           {error && <HotelErrorNotice onRetry={() => setAttempt((value) => value + 1)}>{error}</HotelErrorNotice>}
           {!loading && !error && availableCount === 0 && <HotelErrorNotice>No rooms of this type are available for these dates.</HotelErrorNotice>}
           {!loading && !error && availableCount !== null && availableCount > 0 && (
-            <p className="text-sm text-[#dbcaa7]">{Math.min(availableCount, MAX_PUBLIC_HOTEL_ROOMS)} rooms left for these dates.</p>
+            <p className="text-sm text-hotel-muted">{Math.min(availableCount, MAX_PUBLIC_HOTEL_ROOMS)} rooms left for these dates.</p>
           )}
         </div>
         <div className="mt-4">
@@ -121,7 +123,7 @@ export function HotelRoomDetail({
           className={`${hotelPillLinkClass} mt-4 w-full ${loading || Boolean(error) || !availableCount || !capacityOk ? "pointer-events-none opacity-50" : ""}`}>
           Continue to booking
         </Link>
-        <p className="mt-3 text-center text-xs text-[#dbcaa7]">No account needed. Rooms are confirmed when your request is received.</p>
+        <p className="mt-3 text-center text-xs text-hotel-muted">No account needed. Rooms are confirmed when your request is received.</p>
       </>
     );
   }
@@ -137,14 +139,14 @@ export function HotelRoomDetail({
           <div>
             <HotelImageGallery roomType={{ ...roomType, images }} />
             <div className="mt-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#caa85b]">A considered stay</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-hotel-accent">A considered stay</p>
               <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
                 {roomType.name.split(" ").slice(0, -1).join(" ")}{" "}
-                <span className="italic font-medium text-[#e2b64f]">{roomType.name.split(" ").slice(-1)[0]}</span>
+                <span className="italic font-medium text-hotel-accent">{roomType.name.split(" ").slice(-1)[0]}</span>
               </h1>
-              <p className="mt-4 text-sm text-[#dbcaa7]">Up to {roomType.capacity.maxAdults} adults{roomType.capacity.maxChildren ? ` · ${roomType.capacity.maxChildren} children` : ""}</p>
+              <p className="mt-4 text-sm text-hotel-muted">Up to {roomType.capacity.maxAdults} adults{roomType.capacity.maxChildren ? ` · ${roomType.capacity.maxChildren} children` : ""}</p>
               <div className="mt-5"><HotelAmenityList amenities={roomType.amenities} /></div>
-              <div className="mt-6 space-y-4 leading-relaxed text-[#e4d7bf]">
+              <div className="mt-6 space-y-4 leading-relaxed text-hotel-foreground">
                 {roomType.description
                   ? roomType.description.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)
                   : <p>A welcoming room with considered comforts and a peaceful setting for your stay.</p>}
@@ -156,9 +158,9 @@ export function HotelRoomDetail({
           </aside>
         </div>
 
-        {suggested.length > 0 && <section className="mt-14 border-t border-[#795d32] pt-10">
+        {suggested.length > 0 && <section className="mt-14 border-t border-hotel-border pt-10">
           <div className="mb-5">
-            <h2 className="font-serif text-2xl font-semibold">You may also <span className="italic text-[#e2b64f]">like</span></h2>
+            <h2 className="font-serif text-2xl font-semibold">You may also <span className="italic text-hotel-accent">like</span></h2>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {suggested.slice(0, 3).map((item) => <HotelRoomTypeCard key={item.id} roomType={item} stay={stay} />)}
@@ -166,11 +168,11 @@ export function HotelRoomDetail({
         </section>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#bd954a] bg-[#120d0a]/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hotel-border bg-hotel-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="block truncate text-xs text-[#dbcaa7]">{roomCount} {roomCount === 1 ? "room" : "rooms"} · {nights} {nights === 1 ? "night" : "nights"}</span>
-            <strong className="font-serif text-lg text-[#f0ce7d]">{formatHotelMoney(total)}</strong>
+            <span className="block truncate text-xs text-hotel-muted">{roomCount} {roomCount === 1 ? "room" : "rooms"} · {nights} {nights === 1 ? "night" : "nights"}</span>
+            <strong className="font-serif text-lg text-hotel-accent">{formatHotelMoney(total)}</strong>
           </div>
           <Button className="min-h-11 shrink-0 rounded-full bg-[#dbb65f] px-5 text-[#120d0a] hover:bg-[#f0ce7d]" onClick={() => setMobileBookingOpen(true)}>Choose stay</Button>
         </div>

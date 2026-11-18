@@ -15,9 +15,8 @@ import {
   HotelRoomTypeCard,
   HotelSectionHeading,
   HotelStaySearchForm,
-  hotelOutlineLinkClass,
-  hotelPageClass,
 } from "@/components/hotel-public/HotelPublicShared";
+import { hotelOutlineLinkClass, hotelPageClass } from "@/components/hotel-public/hotelPublicStyles";
 import {
   getPublicCategories,
   getPublicChefs,
@@ -125,30 +124,30 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="home-hotel-search" className={`${hotelPageClass} border-b border-[#bd954a]/60 py-12 md:py-16`}>
+      <section id="home-hotel-search" className={`${hotelPageClass} border-b border-hotel-border/60 py-12 md:py-16`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <HotelSectionHeading before="Stay with" accent="us" subtitle="Find a room for your next visit. No account needed." />
-          <div className="rounded-[24px] border border-[#bd954a] bg-[#1a130e] p-4 sm:p-6">
+          <div className="rounded-[24px] border border-hotel-border bg-hotel-card p-4 sm:p-6">
             <HotelStaySearchForm initialStay={hotelStay} />
           </div>
 
           <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-serif text-2xl font-semibold">Featured <span className="italic text-[#e2b64f]">rooms</span></h2>
-              <p className="mt-1 text-sm text-[#dbcaa7]">Thoughtful spaces for a restorative stay.</p>
+              <h2 className="font-serif text-2xl font-semibold">Featured <span className="italic text-hotel-accent">rooms</span></h2>
+              <p className="mt-1 text-sm text-hotel-muted">Thoughtful spaces for a restorative stay.</p>
             </div>
             <Link href="/rooms" className={hotelOutlineLinkClass}>Explore all rooms</Link>
           </div>
           {hotelRoomTypesResult.failed
-            ? <p role="status" className="mt-4 rounded-2xl border border-[#795d32] bg-[#1a130e] p-4 text-sm text-[#dbcaa7]">Featured rooms are temporarily unavailable. You can still search dates above.</p>
+            ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. You can still search dates above.</p>
             : hotelRoomTypes.length
               ? <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
                   {hotelRoomTypes.slice(0, 4).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} />)}
                 </div>
-              : <p className="mt-4 rounded-2xl border border-[#795d32] bg-[#1a130e] p-4 text-sm text-[#dbcaa7]">Room details are being prepared. Check back soon.</p>}
+              : <p className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Room details are being prepared. Check back soon.</p>}
 
-          {featuredAmenities.length > 0 && <div className="mt-8 border-t border-[#795d32]/70 pt-6">
-            <h3 className="mb-3 text-sm font-medium uppercase tracking-[0.16em] text-[#caa85b]">Considered comforts</h3>
+          {featuredAmenities.length > 0 && <div className="mt-8 border-t border-hotel-border/70 pt-6">
+            <h3 className="mb-3 text-sm font-medium uppercase tracking-[0.16em] text-hotel-accent">Considered comforts</h3>
             <HotelAmenityList amenities={featuredAmenities} />
           </div>}
         </div>
@@ -163,9 +162,9 @@ export default async function HomePage() {
               <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
             </div>
             <h2 id="layout-heading" className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-              Explore <span className="font-serif italic font-medium text-[#e2b64f]">the restaurant</span>
+              Explore <span className="font-serif italic font-medium text-hotel-accent">the restaurant</span>
             </h2>
-            <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
+            <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
               <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
               <p className="premium-accent font-serif text-lg italic">View our dining room</p>
               <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
@@ -280,10 +279,10 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
             <Clock3 className="size-10 stroke-[1.7]" />
             <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
           </div>
-          <h2 id="hours-heading" className="font-serif text-4xl font-semibold tracking-tight text-[#f6f1e8] sm:text-5xl">
-            Opening <span className="font-serif italic font-medium text-[#e2b64f]">Hours</span>
+          <h2 id="hours-heading" className="font-serif text-4xl font-semibold tracking-tight text-hotel-foreground sm:text-5xl">
+            Opening <span className="font-serif italic font-medium text-hotel-accent">Hours</span>
           </h2>
-          <div className="mt-2 flex items-center justify-center gap-4 text-[#dbcaa7]">
+          <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
             <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
             <p className="premium-accent font-serif text-lg italic">Always here to serve you</p>
             <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />

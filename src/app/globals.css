@@ -23,6 +23,14 @@
   --premium-border: #b89043;
   --premium-tab: #fffdf8;
   --premium-hero-overlay: linear-gradient(90deg, rgba(248,243,233,0.48), rgba(248,243,233,0.28), rgba(248,243,233,0.08));
+  --hotel-background: #f8f3e9;
+  --hotel-card: #fffdf8;
+  --hotel-foreground: #2a2115;
+  --hotel-muted: #66573e;
+  --hotel-border: #b89043;
+  --hotel-soft: #efe4cd;
+  --hotel-accent: #8f5e12;
+  --hotel-danger: #b3261e;
   color-scheme: light;
 }
 
@@ -47,6 +55,14 @@ html[data-theme="dark"] {
   --premium-border: #bd8e32;
   --premium-tab: #11100d;
   --premium-hero-overlay: linear-gradient(90deg, rgba(5,6,6,0.93), rgba(5,6,6,0.72), rgba(5,6,6,0.3));
+  --hotel-background: #0b0a08;
+  --hotel-card: #1a130e;
+  --hotel-foreground: #f6f1e8;
+  --hotel-muted: #dbcaa7;
+  --hotel-border: #795d32;
+  --hotel-soft: #271b10;
+  --hotel-accent: #e2b64f;
+  --hotel-danger: #ff8a80;
   color-scheme: dark;
 }
 
@@ -63,6 +79,14 @@ html[data-theme="dark"] {
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-soft: var(--soft);
+  --color-hotel-background: var(--hotel-background);
+  --color-hotel-card: var(--hotel-card);
+  --color-hotel-foreground: var(--hotel-foreground);
+  --color-hotel-muted: var(--hotel-muted);
+  --color-hotel-border: var(--hotel-border);
+  --color-hotel-soft: var(--hotel-soft);
+  --color-hotel-accent: var(--hotel-accent);
+  --color-hotel-danger: var(--hotel-danger);
   --font-sans: var(--app-font-sans);
   --font-serif: var(--app-font-serif);
 }

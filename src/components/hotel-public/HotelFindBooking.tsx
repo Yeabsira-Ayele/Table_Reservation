@@ -16,8 +16,7 @@ import {
   hotelCardClass,
   hotelOutlineLinkClass,
   hotelPageClass,
-} from "./HotelPublicShared";
-
+} from "./hotelPublicStyles";
 const NOT_FOUND_MESSAGE = "We couldn't find a booking with those details";
 
 export function HotelFindBooking({ initialReference = "" }: { initialReference?: string }) {
@@ -108,23 +107,23 @@ export function HotelFindBooking({ initialReference = "" }: { initialReference?:
     <div className={`${hotelPageClass} min-h-[65vh] px-4 py-8 sm:px-6 sm:py-12`}>
       <div className="mx-auto max-w-2xl">
         <header className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#caa85b]">Your stay</p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">Find my <span className="italic text-[#e2b64f]">booking</span></h1>
-          <p className="mt-2 text-sm text-[#dbcaa7]">Enter the reference and phone number used when you booked.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Your stay</p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">Find my <span className="italic text-hotel-accent">booking</span></h1>
+          <p className="mt-2 text-sm text-hotel-muted">Enter the reference and phone number used when you booked.</p>
         </header>
 
         <form ref={formRef} onSubmit={(event) => void lookup(event)} noValidate className={`${hotelCardClass} space-y-4 p-5 sm:p-6`}>
           <Field label="Booking reference" htmlFor="hotel-booking-reference" error={referenceError}>
             <Input id="hotel-booking-reference" autoComplete="off" maxLength={255} required value={reference} disabled={lookupBusy || cancelBusy}
               aria-invalid={Boolean(referenceError)} aria-describedby={referenceError ? "hotel-booking-reference-error" : undefined}
-              className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+              className="border-hotel-border bg-hotel-background text-hotel-foreground"
               onChange={(event) => { setReference(event.target.value); setReferenceError(""); clearLookupState(); }} />
           </Field>
           <Field label="Phone number" htmlFor="hotel-booking-phone" error={phoneError}>
             <Input id="hotel-booking-phone" required type="tel" inputMode="tel" autoComplete="tel"
               placeholder="+251911000000" value={phone} aria-invalid={Boolean(phoneError)} disabled={lookupBusy || cancelBusy}
               aria-describedby={phoneError ? "hotel-booking-phone-error" : undefined}
-              className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+              className="border-hotel-border bg-hotel-background text-hotel-foreground"
               onChange={(event) => { setPhone(event.target.value); setPhoneError(""); clearLookupState(); }} />
           </Field>
           <Button type="submit" loading={lookupBusy} disabled={lookupBusy}
@@ -134,58 +133,58 @@ export function HotelFindBooking({ initialReference = "" }: { initialReference?:
         </form>
 
         {lookupBusy && <div role="status" aria-busy="true" className={`${hotelCardClass} mt-5 space-y-3 p-5`}>
-          <div className="h-5 w-40 animate-pulse rounded bg-[#795d32]/40" />
-          <div className="h-4 w-full animate-pulse rounded bg-[#795d32]/30" />
-          <div className="h-4 w-2/3 animate-pulse rounded bg-[#795d32]/30" />
+          <div className="h-5 w-40 animate-pulse rounded bg-hotel-border/40" />
+          <div className="h-4 w-full animate-pulse rounded bg-hotel-border/30" />
+          <div className="h-4 w-2/3 animate-pulse rounded bg-hotel-border/30" />
         </div>}
-        {notFound && <p role="status" className="mt-5 rounded-2xl border border-[#795d32] bg-[#1a130e] p-4 text-sm text-[#dbcaa7]">{NOT_FOUND_MESSAGE}</p>}
-        {lookupError && <div role="alert" className="mt-5 rounded-2xl border border-[#e6a092]/70 bg-[#401b14]/60 p-4 text-sm text-[#ffb9ad]">
+        {notFound && <p role="status" className="mt-5 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">{NOT_FOUND_MESSAGE}</p>}
+        {lookupError && <div role="alert" className="mt-5 rounded-2xl border border-hotel-danger/70 bg-hotel-danger/10 p-4 text-sm text-hotel-danger">
           <p>{lookupError}</p>
           <Button type="button" variant="outline" onClick={() => formRef.current?.requestSubmit()}
-            className="mt-3 min-h-10 rounded-full border-[#e6a092]/70 text-[#ffb9ad]">Try again</Button>
+            className="mt-3 min-h-10 rounded-full border-hotel-danger/70 text-hotel-danger">Try again</Button>
         </div>}
 
         {result && <section aria-label="Booking details" className={`${hotelCardClass} mt-5 p-5 sm:p-6`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-[#dbcaa7]">Reference</p>
-              <p className="mt-1 break-all font-serif text-xl font-semibold text-[#f0ce7d]">{result.bookingReference}</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-hotel-muted">Reference</p>
+              <p className="mt-1 break-all font-serif text-xl font-semibold text-hotel-accent">{result.bookingReference}</p>
             </div>
             <HotelBookingStatusBadge status={result.status} />
           </div>
-          <dl className="mt-5 grid gap-3 border-t border-[#795d32] pt-4 sm:grid-cols-2">
-            <div><dt className="text-xs text-[#dbcaa7]">Guest</dt><dd className="mt-1">{result.customer.name}</dd></div>
-            <div><dt className="text-xs text-[#dbcaa7]">Stay</dt><dd className="mt-1">{fmtDate(result.checkInDate)} – {fmtDate(result.checkOutDate)}</dd></div>
-            <div><dt className="text-xs text-[#dbcaa7]">Length</dt><dd className="mt-1">{nights} {nights === 1 ? "night" : "nights"}</dd></div>
-            <div><dt className="text-xs text-[#dbcaa7]">Guests</dt><dd className="mt-1">{result.adults} adults · {result.children} children</dd></div>
+          <dl className="mt-5 grid gap-3 border-t border-hotel-border pt-4 sm:grid-cols-2">
+            <div><dt className="text-xs text-hotel-muted">Guest</dt><dd className="mt-1">{result.customer.name}</dd></div>
+            <div><dt className="text-xs text-hotel-muted">Stay</dt><dd className="mt-1">{fmtDate(result.checkInDate)} – {fmtDate(result.checkOutDate)}</dd></div>
+            <div><dt className="text-xs text-hotel-muted">Length</dt><dd className="mt-1">{nights} {nights === 1 ? "night" : "nights"}</dd></div>
+            <div><dt className="text-xs text-hotel-muted">Guests</dt><dd className="mt-1">{result.adults} adults · {result.children} children</dd></div>
           </dl>
-          <div className="mt-5 border-t border-[#795d32] pt-4">
+          <div className="mt-5 border-t border-hotel-border pt-4">
             <h2 className="font-serif text-lg font-semibold">Rooms</h2>
             <ul className="mt-2 space-y-2">
               {result.rooms.map((room, index) => <li key={`${room.roomType.name}-${index}`} className="flex justify-between gap-3 text-sm">
                 <span>{room.roomType.name}</span>
-                <span className="shrink-0 text-[#dbcaa7]">{formatHotelMoney(room.nightlyRate)} / night</span>
+                <span className="shrink-0 text-hotel-muted">{formatHotelMoney(room.nightlyRate)} / night</span>
               </li>)}
             </ul>
-            <p className="mt-4 flex justify-between gap-3 border-t border-[#795d32] pt-3 font-semibold">
-              <span>Total for stay</span><span className="text-[#f0ce7d]">{formatHotelMoney(result.totalAmount)}</span>
+            <p className="mt-4 flex justify-between gap-3 border-t border-hotel-border pt-3 font-semibold">
+              <span>Total for stay</span><span className="text-hotel-accent">{formatHotelMoney(result.totalAmount)}</span>
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
             {result.canCancel && <Button type="button" variant="outline" onClick={() => { setCancelError(""); setCancelOpen(true); }}
-              className="min-h-11 rounded-full border-[#e6a092]/70 text-[#ffb9ad] hover:bg-[#e6a092]/10">Cancel booking</Button>}
+              className="min-h-11 rounded-full border-hotel-danger/70 text-hotel-danger hover:bg-hotel-danger/10">Cancel booking</Button>}
             <Link href="/rooms" className={`${hotelOutlineLinkClass} min-h-11`}>Explore rooms</Link>
           </div>
         </section>}
 
         <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this booking?"
           description="This action releases the rooms and cannot be undone."
-          className="border-[#bd954a] bg-[#1a130e] text-[#f6f1e8] backdrop:bg-black/70"
+          className="border-hotel-border bg-hotel-card text-hotel-foreground backdrop:bg-black/70"
           contentClassName="mt-6 space-y-3">
-          {cancelError && <p role="alert" className="text-sm text-[#ffb9ad]">{cancelError}</p>}
+          {cancelError && <p role="alert" className="text-sm text-hotel-danger">{cancelError}</p>}
           <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" disabled={cancelBusy} onClick={() => setCancelOpen(false)}
-              className="min-h-11 rounded-full border-[#795d32] text-[#f6f1e8]">Keep booking</Button>
+              className="min-h-11 rounded-full border-hotel-border text-hotel-foreground">Keep booking</Button>
             <Button type="button" loading={cancelBusy} disabled={cancelBusy} onClick={() => void cancelBooking()}
               className="min-h-11 rounded-full bg-[#8d3328] text-white hover:bg-[#a43c30]">Confirm cancellation</Button>
           </div>

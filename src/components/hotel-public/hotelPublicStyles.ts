@@ -1,0 +1,4 @@
+export const hotelPageClass = "min-h-[65vh] bg-hotel-background text-hotel-foreground";
+export const hotelCardClass = "rounded-[24px] border border-hotel-border/80 bg-hotel-card text-hotel-foreground shadow-[0_12px_35px_rgba(0,0,0,0.2)]";
+export const hotelPillLinkClass = "inline-flex min-h-11 items-center justify-center rounded-full border border-[#dbb65f] bg-[#dbb65f] px-5 py-2 text-sm font-semibold text-[#120d0a] transition hover:bg-[#f0ce7d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0ce7d]";
+export const hotelOutlineLinkClass = "inline-flex min-h-11 items-center justify-center rounded-full border border-hotel-border px-5 py-2 text-sm font-medium text-hotel-foreground transition hover:bg-hotel-border/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hotel-accent";

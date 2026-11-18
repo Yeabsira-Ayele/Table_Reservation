@@ -126,9 +126,9 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
   };
 
   return (
-    <header className={`sticky top-0 z-50 border-b backdrop-blur ${hotelPath ? "border-[#bd954a]/70 bg-[#120d0a]/95 text-[#f6f1e8]" : "border-border bg-background/95"}`}>
+    <header className={`sticky top-0 z-50 border-b backdrop-blur ${hotelPath ? "border-hotel-border/70 bg-hotel-background/95 text-hotel-foreground" : "border-border bg-background/95"}`}>
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className={`flex min-h-11 items-center gap-2 font-serif text-lg font-semibold ${hotelPath ? "text-[#f6f1e8]" : ""}`} aria-label={`${restaurantName} home`}>
+        <Link href="/" className={`flex min-h-11 items-center gap-2 font-serif text-lg font-semibold ${hotelPath ? "text-hotel-foreground" : ""}`} aria-label={`${restaurantName} home`}>
           {logoUrl && <Image src={logoUrl} alt="" width={36} height={36} sizes="36px" quality={90} className="size-9 rounded-full object-cover" />}
           <span className="max-w-[35vw] truncate">{restaurantName}</span>
         </Link>
@@ -144,7 +144,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
                 aria-current={active ? "page" : undefined}
                 className={`relative py-1 text-sm transition-colors hover:text-foreground ${
                   hotelPath
-                    ? active ? "text-[#f0ce7d]" : "text-[#dbcaa7] hover:text-[#f6f1e8]"
+                    ? active ? "text-hotel-accent" : "text-hotel-muted hover:text-hotel-foreground"
                     : active ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
@@ -162,7 +162,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
             type="button"
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={toggleTheme}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-[#795d32] bg-[#1a130e] text-[#f0ce7d]" : "border-border bg-background/80 text-foreground"}`}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : "border-border bg-background/80 text-foreground"}`}
           >
             {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
           </button>
@@ -177,14 +177,14 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
             type="button"
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={toggleTheme}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-[#795d32] bg-[#1a130e] text-[#f0ce7d]" : "border-border bg-background/80 text-foreground"}`}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : "border-border bg-background/80 text-foreground"}`}
           >
             {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
           </button>
 
           <button
             type="button"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-md lg:hidden ${hotelPath ? "text-[#f0ce7d] hover:bg-[#bd954a]/10" : "hover:bg-black/5"}`}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-md lg:hidden ${hotelPath ? "text-hotel-accent hover:bg-hotel-border/10" : "hover:bg-black/5"}`}
             onClick={() => setOpen((o) => !o)}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
@@ -211,11 +211,11 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
       <div
         id="mobile-menu"
         className={`grid transition-all duration-300 lg:hidden ${
-          open ? `grid-rows-[1fr] border-t ${hotelPath ? "border-[#bd954a]/50" : "border-border"}` : "grid-rows-[0fr]"
+          open ? `grid-rows-[1fr] border-t ${hotelPath ? "border-hotel-border/50" : "border-border"}` : "grid-rows-[0fr]"
         }`}
       >
         <div className="overflow-hidden">
-          <div className={`flex flex-col gap-1 px-4 py-3 ${hotelPath ? "bg-[#120d0a]" : ""}`}>
+          <div className={`flex flex-col gap-1 px-4 py-3 ${hotelPath ? "bg-hotel-background" : ""}`}>
             {links.map((l) => {
               const active = isActive(l.href);
               return (
@@ -226,7 +226,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
                   aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-black/5 ${
                     hotelPath
-                      ? active ? "font-medium text-[#f0ce7d]" : "text-[#dbcaa7]"
+                      ? active ? "font-medium text-hotel-accent" : "text-hotel-muted"
                       : active ? "font-medium text-foreground" : "text-muted-foreground"
                   }`}
                 >

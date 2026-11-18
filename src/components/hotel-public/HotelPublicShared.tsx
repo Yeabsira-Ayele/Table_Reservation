@@ -42,11 +42,11 @@ import {
   type HotelPublicStay,
 } from "@/lib/hotelPublicUtils";
 import type { PublicHotelAmenity, PublicHotelImage, PublicHotelRoomType } from "@/lib/publicHotelApi";
-
-export const hotelPageClass = "min-h-[65vh] bg-[#120d0a] text-[#f6f1e8]";
-export const hotelCardClass = "rounded-[24px] border border-[#bd954a]/80 bg-[#1a130e] text-[#f6f1e8] shadow-[0_12px_35px_rgba(0,0,0,0.2)]";
-export const hotelPillLinkClass = "inline-flex min-h-11 items-center justify-center rounded-full border border-[#dbb65f] bg-[#dbb65f] px-5 py-2 text-sm font-semibold text-[#120d0a] transition hover:bg-[#f0ce7d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0ce7d]";
-export const hotelOutlineLinkClass = "inline-flex min-h-11 items-center justify-center rounded-full border border-[#bd954a] px-5 py-2 text-sm font-medium text-[#f6f1e8] transition hover:bg-[#bd954a]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0ce7d]";
+import {
+  hotelCardClass,
+  hotelOutlineLinkClass,
+  hotelPillLinkClass,
+} from "./hotelPublicStyles";
 
 const AMENITY_ICONS = [
   ["wifi", Wifi],
@@ -108,9 +108,9 @@ export function HotelSectionHeading({
   return (
     <header className="mx-auto mb-8 max-w-2xl text-center">
       <h2 className="font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-        {before} <span className="italic font-medium text-[#e2b64f]">{accent}</span>{after && ` ${after}`}
+        {before} <span className="italic font-medium text-hotel-accent">{accent}</span>{after && ` ${after}`}
       </h2>
-      {subtitle && <p className="mt-3 text-sm leading-relaxed text-[#dbcaa7] sm:text-base">{subtitle}</p>}
+      {subtitle && <p className="mt-3 text-sm leading-relaxed text-hotel-muted sm:text-base">{subtitle}</p>}
     </header>
   );
 }
@@ -165,7 +165,7 @@ export function HotelStaySearchForm({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
         <Field label="Check-in" htmlFor={`${prefix}-check-in`}>
           <Input id={`${prefix}-check-in`} type="date" min={today} required value={activeStay.checkIn}
-            className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8] [color-scheme:dark]"
+            className="border-hotel-border bg-hotel-background text-hotel-foreground"
             onChange={(event) => setStay({
               ...activeStay,
               checkIn: event.target.value,
@@ -176,24 +176,24 @@ export function HotelStaySearchForm({
         </Field>
         <Field label="Check-out" htmlFor={`${prefix}-check-out`}>
           <Input id={`${prefix}-check-out`} type="date" min={activeStay.checkIn ? addHotelNights(activeStay.checkIn, 1) : undefined} required value={activeStay.checkOut}
-            className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8] [color-scheme:dark]"
+            className="border-hotel-border bg-hotel-background text-hotel-foreground"
             onChange={(event) => setStay({ ...activeStay, checkOut: event.target.value })} />
         </Field>
         <Field label="Adults" htmlFor={`${prefix}-adults`}>
           <Input id={`${prefix}-adults`} type="number" min={1} required value={activeStay.adults}
-            className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+            className="border-hotel-border bg-hotel-background text-hotel-foreground"
             onChange={(event) => setStay({ ...activeStay, adults: Number(event.target.value) })} />
         </Field>
         <Field label="Children" htmlFor={`${prefix}-children`}>
           <Input id={`${prefix}-children`} type="number" min={0} required value={activeStay.children}
-            className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+            className="border-hotel-border bg-hotel-background text-hotel-foreground"
             onChange={(event) => setStay({ ...activeStay, children: Number(event.target.value) })} />
         </Field>
         <Button type="submit" className="h-12 rounded-full bg-[#dbb65f] px-6 text-[#120d0a] hover:bg-[#f0ce7d]">
           {submitLabel}
         </Button>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-[#ff9b8e]">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-hotel-danger">{error}</p>}
     </form>
   );
 }
@@ -208,7 +208,7 @@ export function HotelAmenityList({
   className?: string;
 }) {
   const shown = limit ? amenities.slice(0, limit) : amenities;
-  if (!shown.length) return <p className="text-sm text-[#dbcaa7]">Amenities coming soon.</p>;
+  if (!shown.length) return <p className="text-sm text-hotel-muted">Amenities coming soon.</p>;
   return (
     <ul className={`flex flex-wrap gap-2 ${className}`}>
       {shown.map((amenity) => {
@@ -219,8 +219,8 @@ export function HotelAmenityList({
           ?? Sparkles;
         return (
           <li key={amenity.id} title={amenity.name}
-            className="inline-flex items-center gap-2 rounded-full border border-[#795d32] bg-[#120d0a]/55 px-3 py-1.5 text-xs text-[#e7d8ba]">
-            <Icon aria-hidden="true" className="size-4 text-[#e2b64f]" />
+            className="inline-flex items-center gap-2 rounded-full border border-hotel-border bg-hotel-soft px-3 py-1.5 text-xs text-hotel-muted">
+            <Icon aria-hidden="true" className="size-4 text-hotel-accent" />
             <span>{amenity.name}</span>
           </li>
         );
@@ -263,38 +263,38 @@ export function HotelRoomTypeCard({
         {roomType.coverImage?.url
           ? <LoadingImage src={roomType.coverImage.url} alt={roomType.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover transition duration-500 group-hover:scale-[1.03]" />
-          : <div className="grid size-full place-items-center bg-[#271b10] text-[#e2b64f]"><BedDouble className="size-12" /></div>}
-        <span className="absolute left-3 top-3 rounded-full border border-[#e2b64f]/70 bg-[#120d0a]/80 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-[#f0ce7d]">Room</span>
+          : <div className="grid size-full place-items-center bg-hotel-soft text-hotel-accent"><BedDouble className="size-12" /></div>}
+        <span className="absolute left-3 top-3 rounded-full border border-hotel-accent/70 bg-hotel-background/80 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-hotel-accent">Room</span>
       </Link>
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-serif text-xl font-semibold">{roomType.name}</h3>
-            <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-relaxed text-[#dbcaa7]">{roomType.description || "A calm, comfortable stay with thoughtful details."}</p>
+            <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-relaxed text-hotel-muted">{roomType.description || "A calm, comfortable stay with thoughtful details."}</p>
           </div>
           <p className="shrink-0 text-right">
-            <span className="block text-xs text-[#dbcaa7]">from</span>
-            <strong className="font-serif text-lg text-[#f0ce7d]">{formatHotelMoney(roomType.basePrice)}</strong>
-            <span className="block text-[11px] text-[#dbcaa7]">per night</span>
+            <span className="block text-xs text-hotel-muted">from</span>
+            <strong className="font-serif text-lg text-hotel-accent">{formatHotelMoney(roomType.basePrice)}</strong>
+            <span className="block text-[11px] text-hotel-muted">per night</span>
           </p>
         </div>
-        <p className="mt-3 text-xs text-[#dbcaa7]">Up to {roomType.capacity.maxAdults} adults{roomType.capacity.maxChildren ? ` · ${roomType.capacity.maxChildren} children` : ""}</p>
+        <p className="mt-3 text-xs text-hotel-muted">Up to {roomType.capacity.maxAdults} adults{roomType.capacity.maxChildren ? ` · ${roomType.capacity.maxChildren} children` : ""}</p>
         <HotelAmenityList amenities={roomType.amenities} limit={4} className="mt-4" />
         {checkingAvailability ? (
           <div className="mt-4"><LoadingStatus label="Checking dates" /></div>
         ) : availability ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#795d32]/70 pt-3 text-sm">
-            <span className="text-[#dbcaa7]">{availability.availableCount} {availability.availableCount === 1 ? "room" : "rooms"} left</span>
-            <span className="font-medium text-[#f0ce7d]">{formatHotelMoney(Number(availability.totalPrice) * (roomCount ?? 1))} · {nights} {nights === 1 ? "night" : "nights"}</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hotel-border/70 pt-3 text-sm">
+            <span className="text-hotel-muted">{availability.availableCount} {availability.availableCount === 1 ? "room" : "rooms"} left</span>
+            <span className="font-medium text-hotel-accent">{formatHotelMoney(Number(availability.totalPrice) * (roomCount ?? 1))} · {nights} {nights === 1 ? "night" : "nights"}</span>
           </div>
-        ) : <p className="mt-4 border-t border-[#795d32]/70 pt-3 text-sm text-[#dbcaa7]">From {formatHotelMoney(roomType.basePrice)} per night</p>}
+        ) : <p className="mt-4 border-t border-hotel-border/70 pt-3 text-sm text-hotel-muted">From {formatHotelMoney(roomType.basePrice)} per night</p>}
         {onRoomCountChange && <div className="mt-4">
           <HotelRoomQuantity id={`room-count-${roomType.id}`} value={roomCount ?? 1}
             max={roomCountMax ?? availability?.availableCount ?? 1} onChange={onRoomCountChange} />
           {capacityWarning && <HotelCapacityWarning adults={stay.adults} childCount={stay.children}
             maxAdults={roomType.capacity.maxAdults} maxChildren={roomType.capacity.maxChildren}
             roomCount={roomCount ?? 1} />}
-          {availability && <p className="mt-2 text-xs text-[#dbcaa7]">Up to {Math.min(MAX_PUBLIC_HOTEL_ROOMS, availability.availableCount)} rooms available for these dates.</p>}
+          {availability && <p className="mt-2 text-xs text-hotel-muted">Up to {Math.min(MAX_PUBLIC_HOTEL_ROOMS, availability.availableCount)} rooms available for these dates.</p>}
         </div>}
         <div className="mt-5 grid grid-cols-2 gap-2">
           <Link href={href} className={`${hotelOutlineLinkClass} px-2 text-center`}>View details</Link>
@@ -316,7 +316,7 @@ export function HotelImageGallery({ roomType }: { roomType: PublicHotelRoomType 
     .slice(0, 5);
   const [active, setActive] = useState(0);
   const mobileGallery = useRef<HTMLDivElement>(null);
-  if (!images.length) return <div className={`${hotelCardClass} grid aspect-[4/3] place-items-center text-[#e2b64f]`}><BedDouble className="size-16" /></div>;
+  if (!images.length) return <div className={`${hotelCardClass} grid aspect-[4/3] place-items-center text-hotel-accent`}><BedDouble className="size-16" /></div>;
 
   function updateActive(event: React.UIEvent<HTMLDivElement>) {
     const element = event.currentTarget;
@@ -340,7 +340,7 @@ export function HotelImageGallery({ roomType }: { roomType: PublicHotelRoomType 
               setActive(index);
               mobileGallery.current?.children.item(index)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
             }}
-            className={`relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-xl border transition md:w-auto ${active === index ? "border-[#f0ce7d] ring-1 ring-[#f0ce7d]" : "border-[#795d32]"}`}>
+            className={`relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-xl border transition md:w-auto ${active === index ? "border-hotel-accent ring-1 ring-hotel-accent" : "border-hotel-border"}`}>
             <LoadingImage src={image.url} alt="" fill sizes="96px" className="object-cover" />
           </button>
         ))}
@@ -367,15 +367,15 @@ export function HotelPriceSummary({
   const total = roomTotal * roomCount;
   return (
     <div className={`${hotelCardClass} space-y-3 p-4 ${className}`}>
-      <div className="flex justify-between gap-3 text-sm text-[#dbcaa7]">
+      <div className="flex justify-between gap-3 text-sm text-hotel-muted">
         <span>{roomLabel} · {formatHotelMoney(rate)} × {nights} {nights === 1 ? "night" : "nights"}</span>
         <span>{formatHotelMoney(roomTotal)}</span>
       </div>
-      {roomCount > 1 && <div className="flex justify-between gap-3 text-sm text-[#dbcaa7]">
+      {roomCount > 1 && <div className="flex justify-between gap-3 text-sm text-hotel-muted">
         <span>{roomCount} rooms</span><span>{formatHotelMoney(total)}</span>
       </div>}
-      <div className="flex justify-between gap-3 border-t border-[#795d32] pt-3 font-semibold">
-        <span>Total for stay</span><span className="text-[#f0ce7d]">{formatHotelMoney(total)}</span>
+      <div className="flex justify-between gap-3 border-t border-hotel-border pt-3 font-semibold">
+        <span>Total for stay</span><span className="text-hotel-accent">{formatHotelMoney(total)}</span>
       </div>
     </div>
   );
@@ -398,7 +398,7 @@ export function HotelCapacityWarning({
   const childrenCapacity = maxChildren * roomCount;
   const tooMany = adults > adultsCapacity || childCount > childrenCapacity || adults + childCount > adultsCapacity + childrenCapacity;
   return tooMany ? (
-    <p role="alert" className="rounded-2xl border border-[#e6a092]/70 bg-[#401b14]/60 p-3 text-sm text-[#ffb9ad]">
+    <p role="alert" className="rounded-2xl border border-hotel-danger/70 bg-hotel-danger/10 p-3 text-sm text-hotel-danger">
       These {roomCount} rooms fit up to {adultsCapacity} adults and {childrenCapacity} children. Choose more rooms or adjust your guests.
     </p>
   ) : null;
@@ -413,7 +413,7 @@ export function HotelPublicError({
   error: string;
   onRetry?: () => void;
 }) {
-  return <div className="[&_.text-muted-foreground]:!text-[#dbcaa7] [&_h1]:!text-[#f6f1e8]">
+  return <div className="[&_.text-muted-foreground]:!text-hotel-muted [&_h1]:!text-hotel-foreground">
     <StateMessage title={title} description={error}>
       {onRetry && <Button onClick={onRetry} className="rounded-full bg-[#dbb65f] text-[#120d0a] hover:bg-[#f0ce7d]">Try again</Button>}
     </StateMessage>
@@ -435,7 +435,7 @@ export function HotelRoomQuantity({
   return (
     <Field label="Number of rooms" htmlFor={id}>
       <Select id={id} value={value} disabled={limit === 0}
-        className="border-[#795d32] bg-[#120d0a] text-[#f6f1e8]"
+        className="border-hotel-border bg-hotel-background text-hotel-foreground"
         onChange={(event) => onChange(Number(event.target.value))}>
         {Array.from({ length: limit }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? "room" : "rooms"}</option>)}
       </Select>
@@ -444,7 +444,7 @@ export function HotelRoomQuantity({
 }
 
 export function HotelErrorNotice({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
-  return <div role="alert" className="rounded-xl border border-[#e6a092]/70 bg-[#401b14]/60 p-3 text-sm text-[#ffb9ad]">
+  return <div role="alert" className="rounded-xl border border-hotel-danger/70 bg-hotel-danger/10 p-3 text-sm text-hotel-danger">
     <p>{children}</p>
     {onRetry && <button type="button" className="mt-2 font-semibold underline underline-offset-2" onClick={onRetry}>Retry availability</button>}
   </div>;

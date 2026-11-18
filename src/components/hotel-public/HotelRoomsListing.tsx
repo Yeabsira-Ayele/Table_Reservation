@@ -12,12 +12,11 @@ import {
   type PublicHotelRoomType,
 } from "@/lib/publicHotelApi";
 import { hotelStayHref, hotelStayNights, type HotelPublicStay } from "@/lib/hotelPublicUtils";
+import { hotelOutlineLinkClass, hotelPageClass } from "./hotelPublicStyles";
 import {
   HotelPublicError,
   HotelRoomTypeCard,
   HotelStaySearchForm,
-  hotelOutlineLinkClass,
-  hotelPageClass,
 } from "./HotelPublicShared";
 
 export function HotelRoomsListing({
@@ -103,13 +102,13 @@ export function HotelRoomsListing({
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#caa85b]">The hotel</p>
-            <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">Find your <span className="italic font-medium text-[#e2b64f]">room</span></h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-hotel-accent">The hotel</p>
+            <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">Find your <span className="italic font-medium text-hotel-accent">room</span></h1>
           </div>
           <Link href={hotelStayHref("/#menu", stay)} className={`${hotelOutlineLinkClass} min-h-10 px-4`}>Dine with us <ArrowRight className="ml-1 size-4" /></Link>
         </div>
 
-        <section id="hotel-search" aria-label="Search room dates" className="rounded-[24px] border border-[#bd954a] bg-[#1a130e] p-4 sm:p-6">
+        <section id="hotel-search" aria-label="Search room dates" className="rounded-[24px] border border-hotel-border bg-hotel-card p-4 sm:p-6">
           <HotelStaySearchForm key={`${stay.checkIn}-${stay.checkOut}-${stay.adults}-${stay.children}`}
             initialStay={stay} onSearch={(nextStay) => { setStay(nextStay); setHasSearch(true); }}
             submitLabel={hasSearch ? "Update search" : "Check availability"} />
@@ -121,18 +120,18 @@ export function HotelRoomsListing({
         </div>}
 
         <div className="mt-8 grid gap-5 lg:grid-cols-[15rem_1fr]">
-          <aside className="h-fit rounded-[24px] border border-[#795d32] bg-[#1a130e] p-4">
+          <aside className="h-fit rounded-[24px] border border-hotel-border bg-hotel-card p-4">
             <h2 className="font-serif text-xl font-semibold">Refine your stay</h2>
-            <label htmlFor="hotel-price-sort" className="mb-1.5 mt-5 block text-sm text-[#dbcaa7]">Sort by price</label>
+            <label htmlFor="hotel-price-sort" className="mb-1.5 mt-5 block text-sm text-hotel-muted">Sort by price</label>
             <select id="hotel-price-sort" value={sort} onChange={(event) => setSort(event.target.value as "low" | "high")}
-              className="h-11 w-full rounded-xl border border-[#795d32] bg-[#120d0a] px-3 text-sm text-[#f6f1e8]">
+              className="h-11 w-full rounded-xl border border-hotel-border bg-hotel-background px-3 text-sm text-hotel-foreground">
               <option value="low">Price: low to high</option>
               <option value="high">Price: high to low</option>
             </select>
             <fieldset className="mt-6">
               <legend className="text-sm font-medium">Amenities</legend>
               <div className="mt-3 space-y-3">
-                {allAmenities.map((amenity) => <label key={amenity.id} className="flex items-center gap-2 text-sm text-[#dbcaa7]">
+                {allAmenities.map((amenity) => <label key={amenity.id} className="flex items-center gap-2 text-sm text-hotel-muted">
                   <input type="checkbox" checked={selectedAmenities.includes(amenity.id)}
                     onChange={(event) => setSelectedAmenities((current) => event.target.checked
                       ? [...current, amenity.id]
@@ -140,7 +139,7 @@ export function HotelRoomsListing({
                     className="size-4 accent-[#dbb65f]" />
                   {amenity.name}
                 </label>)}
-                {!allAmenities.length && <p className="text-sm text-[#dbcaa7]">No amenity filters available.</p>}
+                {!allAmenities.length && <p className="text-sm text-hotel-muted">No amenity filters available.</p>}
               </div>
             </fieldset>
           </aside>
@@ -149,14 +148,14 @@ export function HotelRoomsListing({
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-serif text-2xl font-semibold">{hasSearch ? "Available rooms" : "All rooms"}</h2>
-                {hasSearch && <p className="mt-1 text-sm text-[#dbcaa7]">{nights} {nights === 1 ? "night" : "nights"} · {stay.adults} adults · {stay.children} children</p>}
+                {hasSearch && <p className="mt-1 text-sm text-hotel-muted">{nights} {nights === 1 ? "night" : "nights"} · {stay.adults} adults · {stay.children} children</p>}
               </div>
-              {!loadingTypes && roomTypes && <span className="text-sm text-[#dbcaa7]">{filteredRoomTypes.length} room types</span>}
+              {!loadingTypes && roomTypes && <span className="text-sm text-hotel-muted">{filteredRoomTypes.length} room types</span>}
             </div>
-            {loadingTypes && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-[28rem] rounded-[24px] border border-[#795d32] bg-[#1a130e]" />)}</div>}
-            {!loadingTypes && filteredRoomTypes.length === 0 && <div className="rounded-[24px] border border-[#795d32] bg-[#1a130e] p-8 text-center">
+            {loadingTypes && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-[28rem] rounded-[24px] border border-hotel-border bg-hotel-card" />)}</div>}
+            {!loadingTypes && filteredRoomTypes.length === 0 && <div className="rounded-[24px] border border-hotel-border bg-hotel-card p-8 text-center">
               <h3 className="font-serif text-xl">No rooms match those filters</h3>
-              <p className="mt-2 text-sm text-[#dbcaa7]">Try clearing an amenity filter or adjusting your dates.</p>
+              <p className="mt-2 text-sm text-hotel-muted">Try clearing an amenity filter or adjusting your dates.</p>
             </div>}
             {!loadingTypes && filteredRoomTypes.length > 0 && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {filteredRoomTypes.map((roomType) => {
@@ -169,7 +168,7 @@ export function HotelRoomsListing({
                   disableBooking={hasSearch && Boolean(availabilityError)} />;
               })}
             </div>}
-            {typesError && roomTypes && <p role="status" className="mt-4 text-sm text-[#ffb9ad]">Some room information could not be refreshed: {typesError}</p>}
+            {typesError && roomTypes && <p role="status" className="mt-4 text-sm text-hotel-danger">Some room information could not be refreshed: {typesError}</p>}
           </section>
         </div>
       </div>

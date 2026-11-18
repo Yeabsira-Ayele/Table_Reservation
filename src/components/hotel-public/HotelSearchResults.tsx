@@ -11,12 +11,12 @@ import {
   type PublicHotelRoomType,
 } from "@/lib/publicHotelApi";
 import { hotelStayNights, type HotelPublicStay } from "@/lib/hotelPublicUtils";
+import { hotelPageClass } from "./hotelPublicStyles";
 import {
   HotelPublicError,
   HotelRoomTypeCard,
   HotelSectionHeading,
   HotelStaySearchForm,
-  hotelPageClass,
 } from "./HotelPublicShared";
 
 export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicStay }) {
@@ -82,18 +82,18 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <HotelSectionHeading before="Rooms for your" accent="stay" subtitle="Compare available room types and choose how many rooms you need." />
 
-        <section className="rounded-[24px] border border-[#bd954a] bg-[#1a130e] p-4 sm:p-6">
+        <section className="rounded-[24px] border border-hotel-border bg-hotel-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-[#dbcaa7]">Your stay</p>
+              <p className="text-sm text-hotel-muted">Your stay</p>
               <p className="mt-1 font-serif text-lg font-semibold">
-                {stay.checkIn} – {stay.checkOut} <span className="font-sans text-sm font-normal text-[#dbcaa7]">· {nights} {nights === 1 ? "night" : "nights"} · {stay.adults} adults · {stay.children} children</span>
+                {stay.checkIn} – {stay.checkOut} <span className="font-sans text-sm font-normal text-hotel-muted">· {nights} {nights === 1 ? "night" : "nights"} · {stay.adults} adults · {stay.children} children</span>
               </p>
             </div>
-            <Button type="button" variant="outline" className="rounded-full border-[#bd954a] text-[#f6f1e8] hover:bg-[#bd954a]/10"
+            <Button type="button" variant="outline" className="rounded-full border-hotel-border text-hotel-foreground hover:bg-hotel-border/10"
               onClick={() => setShowEditor((current) => !current)}>{showEditor ? "Close editor" : "Edit search"}</Button>
           </div>
-          {showEditor && <div className="mt-5 border-t border-[#795d32] pt-5">
+          {showEditor && <div className="mt-5 border-t border-hotel-border pt-5">
             <HotelStaySearchForm key={`${stay.checkIn}-${stay.checkOut}-${stay.adults}-${stay.children}`}
               initialStay={stay} onSearch={applySearch} submitLabel="Update results" />
           </div>}
@@ -101,17 +101,17 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
 
         <div className="mb-5 mt-8 flex flex-wrap items-end justify-between gap-3">
           <div><h1 className="font-serif text-2xl font-semibold">Available room types</h1>
-            <p className="mt-1 text-sm text-[#dbcaa7]">{stay.adults + stay.children} {stay.adults + stay.children === 1 ? "guest" : "guests"} · Rates include the full stay.</p>
+            <p className="mt-1 text-sm text-hotel-muted">{stay.adults + stay.children} {stay.adults + stay.children === 1 ? "guest" : "guests"} · Rates include the full stay.</p>
           </div>
-          {!loading && results && <p className="text-sm text-[#dbcaa7]">{availableRows.length} {availableRows.length === 1 ? "option" : "options"}</p>}
+          {!loading && results && <p className="text-sm text-hotel-muted">{availableRows.length} {availableRows.length === 1 ? "option" : "options"}</p>}
         </div>
 
         {error && <HotelPublicError title="Availability needs refreshing" error={error} onRetry={() => setAttempt((value) => value + 1)} />}
         {loading && <div className="mb-5"><LoadingStatus label="Finding available rooms" /></div>}
-        {loading && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-[34rem] rounded-[24px] border border-[#795d32] bg-[#1a130e]" />)}</div>}
-        {!loading && results?.length === 0 && <div className="rounded-[24px] border border-[#bd954a] bg-[#1a130e] px-5 py-12 text-center">
+        {loading && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-[34rem] rounded-[24px] border border-hotel-border bg-hotel-card" />)}</div>}
+        {!loading && results?.length === 0 && <div className="rounded-[24px] border border-hotel-border bg-hotel-card px-5 py-12 text-center">
           <h2 className="font-serif text-2xl">No rooms for these dates, try nearby dates</h2>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-[#dbcaa7]">Adjust your dates or guest count to see more options.</p>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-hotel-muted">Adjust your dates or guest count to see more options.</p>
           <Button className="mt-5 rounded-full bg-[#dbb65f] text-[#120d0a] hover:bg-[#f0ce7d]" onClick={() => setShowEditor(true)}>Edit search</Button>
         </div>}
         {!loading && results && availableRows.length > 0 && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -127,8 +127,8 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
                 stay.adults + stay.children > (roomType.capacity.maxAdults + roomType.capacity.maxChildren) * count} />;
           })}
         </div>}
-        {!loading && results && results.length > 0 && availableRows.length === 0 && <div className="rounded-[24px] border border-[#795d32] bg-[#1a130e] p-8 text-center">
-          <p className="text-sm text-[#dbcaa7]">Available room details could not be matched. Please refresh and try again.</p>
+        {!loading && results && results.length > 0 && availableRows.length === 0 && <div className="rounded-[24px] border border-hotel-border bg-hotel-card p-8 text-center">
+          <p className="text-sm text-hotel-muted">Available room details could not be matched. Please refresh and try again.</p>
         </div>}
       </div>
     </div>
