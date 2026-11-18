@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AdminRole, Prisma } from '@prisma/client';
@@ -17,6 +18,7 @@ import {
   UpdateHotelRoomTypeDto,
 } from './dto/room-type.dto.js';
 import { HotelRoomTypeStorageService } from './hotel-room-type-storage.service.js';
+import { publicRoomTypeWhere } from './public-room-type-visibility.js';
 
 const ROOM_TYPE_NOT_FOUND = 'Hotel room type not found';
 const IMAGE_NOT_FOUND = 'Room type image not found';
@@ -25,6 +27,8 @@ const MAX_ROOM_TYPE_IMAGES = 5;
 
 @Injectable()
 export class HotelRoomTypesService {
+  private readonly logger = new Logger(HotelRoomTypesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: HotelRoomTypeStorageService,
@@ -40,7 +44,7 @@ export class HotelRoomTypesService {
           select: { id: true, url: true, sortOrder: true },
         },
         amenities: { include: { amenity: true } },
-        _count: { select: { rooms: true } },
+        _count: { select: { rooms: true, images: true } },
       },
     });
     return rows.map(({ basePrice, images, amenities, _count, ...roomType }) => ({
@@ -49,6 +53,7 @@ export class HotelRoomTypesService {
       coverImage: images[0] ?? null,
       amenities: amenities.map(({ amenity }) => amenity),
       roomCount: _count.rooms,
+      hasImages: _count.images > 0,
     }));
   }
 
@@ -61,7 +66,7 @@ export class HotelRoomTypesService {
           select: { id: true, url: true, publicId: true, sortOrder: true },
         },
         amenities: { include: { amenity: true } },
-        _count: { select: { rooms: true } },
+        _count: { select: { rooms: true, images: true } },
       },
     });
     if (!roomType) throw new NotFoundException(ROOM_TYPE_NOT_FOUND);
@@ -71,22 +76,22 @@ export class HotelRoomTypesService {
       basePrice: basePrice.toFixed(2),
       amenities: amenities.map(({ amenity }) => amenity),
       roomCount: _count.rooms,
+      hasImages: _count.images > 0,
     };
   }
 
   async listPublic(amenityIds: string[] = []) {
-    const where: Prisma.RoomTypeWhereInput = {
-      images: { some: {} },
-      ...(amenityIds.length
+    const where = publicRoomTypeWhere(
+      amenityIds.length
         ? {
-            AND: amenityIds.map((amenityId) => ({
-              amenities: {
-                some: { amenityId, amenity: { isActive: true } },
-              },
-            })),
-          }
-        : {}),
-    };
+          AND: amenityIds.map((amenityId) => ({
+            amenities: {
+              some: { amenityId, amenity: { isActive: true } },
+            },
+          })),
+        }
+        : {},
+    );
     const rows = await this.prisma.roomType.findMany({
       where,
       orderBy: { name: 'asc' },
@@ -121,7 +126,7 @@ export class HotelRoomTypesService {
 
   async getPublic(id: string) {
     const roomType = await this.prisma.roomType.findFirst({
-      where: { id, images: { some: {} } },
+      where: publicRoomTypeWhere({ id }),
       select: {
         id: true,
         name: true,
@@ -303,7 +308,7 @@ export class HotelRoomTypesService {
 
   async deleteImage(adminId: number, roomTypeId: string, imageId: string) {
     await this.assertCanManage(adminId);
-    return this.prisma.$transaction(async (tx) => {
+    const deletedImage = await this.prisma.$transaction(async (tx) => {
       await this.lockRoomTypeImages(tx, roomTypeId);
       const image = await tx.roomTypeImage.findFirst({
         where: { id: imageId, roomTypeId },
@@ -315,7 +320,6 @@ export class HotelRoomTypesService {
         throw new ConflictException('A room type must keep at least one image');
       }
 
-      await this.storage.delete(image.publicId);
       await tx.roomTypeImage.delete({ where: { id: imageId } });
       const remaining = await tx.roomTypeImage.findMany({
         where: { roomTypeId },
@@ -332,8 +336,17 @@ export class HotelRoomTypesService {
         roomTypeId,
         publicId: image.publicId,
       });
-      return { id: imageId, deleted: true };
+      return { publicId: image.publicId, response: { id: imageId, deleted: true } };
     });
+
+    try {
+      await this.storage.delete(deletedImage.publicId);
+    } catch {
+      this.logger.error(
+        `Deleted room type image from the database, but cloud deletion failed: ${deletedImage.publicId}`,
+      );
+    }
+    return deletedImage.response;
   }
 
   async reorderImages(

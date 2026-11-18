@@ -70,4 +70,30 @@ describe('hotel availability date overlap rules', () => {
       }),
     );
   });
+
+  it('includes room types without images in public availability search', async () => {
+    const prisma = {
+      hotelRoom: { findMany: vi.fn().mockResolvedValue([]) },
+      roomType: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const service = new HotelAvailabilityService(prisma as never);
+
+    await service.findAvailableRoomTypes({
+      checkIn: '2099-11-23',
+      checkOut: '2099-11-25',
+      adults: 1,
+      children: 0,
+    });
+
+    expect(prisma.roomType.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          rooms: { some: expect.any(Object) },
+        }),
+      }),
+    );
+    const query = prisma.roomType.findMany.mock.calls[0][0];
+    expect(query.where).not.toHaveProperty('maxAdults');
+    expect(query.where).not.toHaveProperty('maxChildren');
+  });
 });

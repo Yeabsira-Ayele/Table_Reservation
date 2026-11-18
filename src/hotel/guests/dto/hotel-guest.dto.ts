@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsDateString,
   IsEmail,
@@ -27,10 +27,12 @@ export class HotelGuestsQueryDto {
   @MaxLength(100)
   search?: string;
 
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   skip = 0;
 
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)

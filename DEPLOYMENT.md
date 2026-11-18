@@ -13,6 +13,7 @@ Copy `.env.example` to `.env` (local) or set the same variables in your host's d
 | `COOKIE_SAMESITE` | `none` if frontend and API are on different sites (HTTPS required), else `lax` |
 | `NEXT_CACHE_REVALIDATION_URL` | Frontend server's `/api/internal/revalidate-public-content` URL |
 | `PUBLIC_CACHE_REVALIDATION_SECRET` | Shared server-only secret used to authenticate cache invalidation callbacks |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | One-time admin provisioning with `npm run seed:admin`; use a strong password |
 
 ## 2. Local setup
 ```bash
@@ -23,15 +24,26 @@ npm run seed                # admin@gmail.com / admin123 / name "admin"
 npm run start:dev
 ```
 
+`npm run seed` adds demo data and resets existing bookings and layout items.
+Run it only against a disposable development database. To provision or reset
+only an admin account without touching application data, set `ADMIN_NAME`,
+`ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run `npm run seed:admin`.
+
 ## 3. Production
 ```bash
 npm ci
 npx prisma generate
 npm run build
 npx prisma migrate deploy
-npm run seed        # once; then CHANGE the admin password
+npm run seed:admin  # once, with ADMIN_* set and DATABASE_URL targeting production
 npm run start:prod
 ```
+
+Do not run `npm run seed` in production: it uses the public demo credentials
+and deletes existing bookings and layout items. `seed:admin` creates or resets
+only the account matching `ADMIN_EMAIL`; run it again only when intentionally
+changing that account's password or active status.
+
 ### Deploy as a Node service on Render (no Docker)
 `render.yaml` in the repo root describes the service. Either create it with
 **New > Blueprint**, or make a **Web Service** by hand with runtime **Node** and:
@@ -44,8 +56,9 @@ npm run start:prod
 | Env vars | `DATABASE_URL`, `NODE_ENV=production`, `NODE_VERSION=22`, `CORS_ORIGINS`, `TRUST_PROXY=true`, `COOKIE_SAMESITE` |
 
 `start:render` applies pending migrations and then starts the API, so every
-deploy picks up new migrations. Run the seed once from your own machine, then
-change the admin password. Do not set `COOKIE_SECURE=false` in production.
+deploy picks up new migrations. Run `npm run seed:admin` once from your own
+machine with the production `DATABASE_URL` and `ADMIN_*` values configured. Do
+not set `COOKIE_SECURE=false` in production.
 The login rate limiter keeps its counters in memory, so run a single instance.
 Set `NEXT_CACHE_REVALIDATION_URL` and `PUBLIC_CACHE_REVALIDATION_SECRET` in the
 backend deployment, and set the same secret in the frontend deployment. The
@@ -70,7 +83,14 @@ The container applies migrations on start. Run the seed once separately.
 Sessions are stored in the `SESSIONS` table, so they survive restarts and work
 with multiple server instances.
 
+`GET /auth/me` returns 401 when no session cookie is present; the frontend
+redirects to the login page in that case. A 401 from `POST /auth/sign-in` means
+the admin is missing/inactive or the supplied credentials do not match. If
+sign-in returns 200 but `/auth/me` returns 401, check that the browser accepts
+the session cookie: use `COOKIE_SAMESITE=none` for cross-site HTTPS deployments
+and list the exact frontend origin in `CORS_ORIGINS`.
+
 ## 5. Security checklist
-- Change the seeded password (`admin123`) before going live.
+- Do not use the development seed account (`admin@gmail.com` / `admin123`) in production.
 - Use a strong database password; never commit `.env`.
 - Serve over HTTPS (session cookie is `Secure` + `HttpOnly`).

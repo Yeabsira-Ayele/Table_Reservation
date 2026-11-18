@@ -20,8 +20,27 @@ function build(adminOk = false) {
   const req: any = { ip: '10.0.0.1' };
   const attempt = (email = 'a@x.com') =>
     controller.signIn({ email, password: 'pw' }, req, res);
-  return { attempt, credentials, headers };
+  return { attempt, credentials, headers, controller };
 }
+
+describe('AuthController.me', () => {
+  it('returns the authenticated admin role for role-based dashboard controls', () => {
+    const { controller } = build();
+    expect(
+      controller.me({
+        id: '1',
+        name: 'Admin',
+        email: 'admin@example.com',
+        role: 'admin',
+      }),
+    ).toEqual({
+      id: '1',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+    });
+  });
+});
 
 describe('AuthController.signIn rate limit', () => {
   it('rejects the 6th attempt in the window with 429 and Retry-After, before checking the password', async () => {

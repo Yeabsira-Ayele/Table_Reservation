@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import type { AdminRole } from '@prisma/client';
 import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
 import { AdminLoginDto } from './admin-login.dto.js';
 import { CredentialsService } from './credentials.service.js';
@@ -75,7 +76,7 @@ export class AuthController {
 
 
   @Get('me')
-  me(@CurrentUser() user: { id: string; name: string; email: string }) {
-    return { id: user.id, name: user.name, email: user.email };
+  me(@CurrentUser() user: { id: string; name: string; email: string; role: AdminRole }) {
+    return { id: user.id, name: user.name, email: user.email, role: user.role };
   }
 }

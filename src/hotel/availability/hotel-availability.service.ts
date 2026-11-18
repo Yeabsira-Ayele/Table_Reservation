@@ -17,6 +17,7 @@ import {
   HotelAvailabilityQueryDto,
   HotelRoomBlocksQueryDto,
 } from './dto/availability.dto.js';
+import { publicRoomTypeWhere } from '../room-types/public-room-type-visibility.js';
 
 const INACTIVE_RESERVATION_STATUSES = [
   HotelReservationStatus.cancelled,
@@ -105,12 +106,10 @@ export class HotelAvailabilityService {
       },
     }));
     const roomTypes = await this.prisma.roomType.findMany({
-      where: {
-        maxAdults: { gte: input.adults },
-        maxChildren: { gte: input.children },
+      where: publicRoomTypeWhere({
         rooms: { some: availableRoomWhere },
         ...(amenityFilters.length ? { AND: amenityFilters } : {}),
-      },
+      }),
       orderBy: { name: 'asc' },
       include: {
         amenities: {

@@ -1,5 +1,10 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
-import { AdminRole, HotelReservationStatus, HotelRoomStatus } from '@prisma/client';
+import {
+  AdminRole,
+  HotelReservationStatus,
+  HotelRoomStatus,
+  Prisma,
+} from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HotelRoomsService } from './hotel-rooms.service.js';
 
@@ -21,7 +26,9 @@ describe('HotelRoomsService', () => {
   const prisma = {
     admin: { findUnique: vi.fn() },
     hotelRoom: { findMany: vi.fn(), findUnique: vi.fn() },
-    $transaction: vi.fn((callback: (transaction: typeof tx) => unknown) => callback(tx)),
+    $transaction: vi.fn(
+      (callback: (transaction: typeof tx) => unknown, _options?: unknown) => callback(tx),
+    ),
   };
   let service: HotelRoomsService;
 
@@ -103,7 +110,28 @@ describe('HotelRoomsService', () => {
         conflictingReservations: [reservation],
       }),
     });
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
     expect(tx.hotelRoom.update).not.toHaveBeenCalled();
+  });
+
+  it('returns a conflict when the serializable room status transaction fails', async () => {
+    prisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('serialization failure', {
+        code: 'P2034',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(
+      service.updateStatus(17, roomId, HotelRoomStatus.UNAVAILABLE),
+    ).rejects.toThrow('Room status or reservations changed concurrently');
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   });
 
   it('still blocks maintenance while a guest is checked in past the planned checkout date', async () => {

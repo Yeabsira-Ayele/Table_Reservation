@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { HotelAvailabilityService } from '../availability/hotel-availability.service.js';
+import { publicRoomTypeWhere } from '../room-types/public-room-type-visibility.js';
 import {
   CreatePublicHotelBookingDto,
   CreateHotelBookingDto,
@@ -195,26 +196,29 @@ export class HotelBookingsService {
   }
 
   async createPublic(dto: CreatePublicHotelBookingDto) {
-    const roomType = await this.prisma.roomType.findUnique({
-      where: { id: dto.roomTypeId },
+    const roomCount = dto.roomCount ?? 1;
+    if (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > 5) {
+      throw new BadRequestException('roomCount must be an integer between 1 and 5');
+    }
+
+    const roomType = await this.prisma.roomType.findFirst({
+      where: publicRoomTypeWhere({ id: dto.roomTypeId }),
       select: { maxAdults: true, maxChildren: true, basePrice: true },
     });
-    if (!roomType) throw new NotFoundException('Hotel room type not found');
-    this.assertCapacity([{ id: '', roomType }], dto.adults, dto.children ?? 0);
+    if (!roomType) {
+      throw new NotFoundException('Hotel room type not found');
+    }
 
     const availableRooms = await this.availability.findAvailableRooms({
       checkIn: dto.checkInDate,
       checkOut: dto.checkOutDate,
       roomTypeId: dto.roomTypeId,
     });
-    const room = availableRooms.find(
-      ({ roomType: capacity }) =>
-        dto.adults <= capacity.maxAdults &&
-        (dto.children ?? 0) <= capacity.maxChildren,
-    );
-    if (!room) {
-      throw new ConflictException('No suitable room of this type is available for these dates');
+    if (availableRooms.length < roomCount) {
+      throw new ConflictException('Not enough rooms of this type are available for these dates');
     }
+    const selectedRooms = availableRooms.slice(0, roomCount);
+    this.assertCapacity(selectedRooms, dto.adults, dto.children ?? 0);
 
     const reservation = await this.createInSerializableTransaction(null, {
       customer: dto.customer,
@@ -222,7 +226,7 @@ export class HotelBookingsService {
       checkOutDate: dto.checkOutDate,
       adults: dto.adults,
       children: dto.children ?? 0,
-      roomIds: [room.id],
+      roomIds: selectedRooms.map(({ id }) => id),
       specialRequests: dto.specialRequests,
       status: HotelReservationStatus.pending,
     });
@@ -268,10 +272,13 @@ export class HotelBookingsService {
             );
           }
 
-          await tx.hotelReservation.update({
-            where: { id: reservation.id },
+          const updated = await tx.hotelReservation.updateMany({
+            where: { id: reservation.id, status: reservation.status },
             data: { status: HotelReservationStatus.cancelled },
           });
+          if (updated.count === 0) {
+            throw new ConflictException('Booking status changed, refresh and retry');
+          }
           await this.audit(
             tx,
             null,
@@ -532,7 +539,13 @@ export class HotelBookingsService {
           `Cannot change booking status from ${existing.status} to ${status}`,
         );
       }
-      await tx.hotelReservation.update({ where: { id }, data: { status } });
+      const updated = await tx.hotelReservation.updateMany({
+        where: { id, status: existing.status },
+        data: { status },
+      });
+      if (updated.count === 0) {
+        throw new ConflictException('Booking status changed, refresh and retry');
+      }
       await this.audit(tx, adminId, action, id, {
         before: existing.status,
         after: status,
@@ -652,7 +665,10 @@ export class HotelBookingsService {
     checkOutDate: Date;
     status: HotelReservationStatus;
     totalAmount: Prisma.Decimal | string | null;
-    rooms: { room: { roomType: { name: string } } }[];
+    rooms: {
+      nightlyRate: Prisma.Decimal | string;
+      room: { roomType: { name: string } };
+    }[];
   }) {
     return {
       bookingReference: reservation.bookingReference,
@@ -660,7 +676,12 @@ export class HotelBookingsService {
       checkOutDate: this.dateString(reservation.checkOutDate),
       status: reservation.status,
       roomType: { name: reservation.rooms[0]?.room.roomType.name },
+      roomCount: reservation.rooms.length,
       totalAmount: this.formatMoney(reservation.totalAmount),
+      rooms: reservation.rooms.map(({ nightlyRate, room }) => ({
+        roomType: { name: room.roomType.name },
+        nightlyRate: this.formatMoney(nightlyRate),
+      })),
     };
   }
 
@@ -686,6 +707,11 @@ export class HotelBookingsService {
       adults: reservation.adults,
       children: reservation.children,
       status: reservation.status,
+      canCancel:
+        reservation.status === HotelReservationStatus.pending ||
+        (reservation.status === HotelReservationStatus.confirmed &&
+          reservation.checkInDate.getTime() - Date.now() >
+            CONFIRMED_CANCELLATION_HOURS * 60 * 60 * 1000),
       specialRequests: reservation.specialRequests,
       totalAmount: this.formatMoney(reservation.totalAmount),
       customer: {

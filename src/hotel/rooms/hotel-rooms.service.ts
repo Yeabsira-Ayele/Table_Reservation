@@ -189,50 +189,62 @@ export class HotelRoomsService {
 
   async updateStatus(adminId: number, id: string, status: HotelRoomStatus) {
     await this.assertCanManage(adminId);
-    return this.prisma.$transaction(async (tx) => {
-      await this.lockRoom(tx, id);
-      const existing = await tx.hotelRoom.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundException(ROOM_NOT_FOUND);
-      if (existing.status === status) return existing;
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await this.lockRoom(tx, id);
+          const existing = await tx.hotelRoom.findUnique({ where: { id } });
+          if (!existing) throw new NotFoundException(ROOM_NOT_FOUND);
+          if (existing.status === status) return existing;
 
-      if (
-        status === HotelRoomStatus.UNAVAILABLE ||
-        status === HotelRoomStatus.MAINTENANCE
-      ) {
-        const reservations = await tx.reservationRoom.findMany({
-          where: {
-            roomId: id,
-            reservation: {
-              is: this.upcomingReservationFilter(this.today()),
-            },
-          },
-          select: {
-            reservation: {
-              select: {
-                id: true,
-                bookingReference: true,
-                checkInDate: true,
-                checkOutDate: true,
-                status: true,
+          if (
+            status === HotelRoomStatus.UNAVAILABLE ||
+            status === HotelRoomStatus.MAINTENANCE
+          ) {
+            const reservations = await tx.reservationRoom.findMany({
+              where: {
+                roomId: id,
+                reservation: {
+                  is: this.upcomingReservationFilter(this.today()),
+                },
               },
-            },
-          },
-        });
-        if (reservations.length) {
-          throw new ConflictException({
-            message: ROOM_STATUS_CONFLICT_MESSAGE,
-            conflictingReservations: reservations.map(({ reservation }) => reservation),
-          });
-        }
-      }
+              select: {
+                reservation: {
+                  select: {
+                    id: true,
+                    bookingReference: true,
+                    checkInDate: true,
+                    checkOutDate: true,
+                    status: true,
+                  },
+                },
+              },
+            });
+            if (reservations.length) {
+              throw new ConflictException({
+                message: ROOM_STATUS_CONFLICT_MESSAGE,
+                conflictingReservations: reservations.map(({ reservation }) => reservation),
+              });
+            }
+          }
 
-      const room = await tx.hotelRoom.update({ where: { id }, data: { status } });
-      await this.audit(tx, adminId, 'hotel_room.status', id, {
-        before: existing.status,
-        after: room.status,
-      });
-      return room;
-    });
+          const room = await tx.hotelRoom.update({ where: { id }, data: { status } });
+          await this.audit(tx, adminId, 'hotel_room.status', id, {
+            before: existing.status,
+            after: room.status,
+          });
+          return room;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (this.isPrismaError(error, 'P2034')) {
+        throw new ConflictException(
+          'Room status or reservations changed concurrently; refresh and retry',
+        );
+      }
+      throw error;
+    }
   }
 
   async delete(adminId: number, id: string) {

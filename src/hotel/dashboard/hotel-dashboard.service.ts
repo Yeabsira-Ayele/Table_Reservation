@@ -94,8 +94,8 @@ export class HotelDashboardService {
         FROM hotel_reservations AS reservation
         WHERE (reservation.created_at AT TIME ZONE ${timeZone}) >= ${trendStart}::timestamp
           AND (reservation.created_at AT TIME ZONE ${timeZone}) < ${tomorrow}::timestamp
-        GROUP BY (reservation.created_at AT TIME ZONE ${timeZone})::date
-        ORDER BY (reservation.created_at AT TIME ZONE ${timeZone})::date
+        GROUP BY 1
+        ORDER BY 1
       `,
       this.prisma.$queryRaw<TopRoomTypeRow[]>`
         SELECT

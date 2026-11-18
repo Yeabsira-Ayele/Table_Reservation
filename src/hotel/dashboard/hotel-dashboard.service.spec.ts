@@ -38,7 +38,17 @@ describe('HotelDashboardService', () => {
   });
 
   it('returns dashboard counts and fills missing daily trend dates with zeroes', async () => {
-    const result = await service.getDashboard(1, 2);
+    const recentDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    prisma.$queryRaw
+      .mockReset()
+      .mockResolvedValueOnce([{ date: recentDate, count: 2 }])
+      .mockResolvedValueOnce([
+        { roomTypeId: 'type-id', name: 'Deluxe', count: 8 },
+      ]);
+
+    const result = await service.getDashboard(1, 30);
 
     expect(result).toMatchObject({
       totalRooms: 12,
@@ -52,9 +62,14 @@ describe('HotelDashboardService', () => {
       cancelledReservations: 6,
       topRoomTypes: [{ roomTypeId: 'type-id', name: 'Deluxe', count: 8 }],
     });
-    expect(result.trend).toHaveLength(2);
-    expect(result.trend.find(({ date }) => date === '2026-11-15')?.count).toBe(2);
+    expect(result.trend).toHaveLength(30);
+    expect(result.trend.find(({ date }) => date === recentDate)?.count).toBe(2);
     expect(result.trend.some(({ count }) => count === 0)).toBe(true);
+
+    const trendSql = prisma.$queryRaw.mock.calls[0][0]
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    expect(trendSql).toContain('GROUP BY 1 ORDER BY 1');
 
     const availableWhere = prisma.hotelRoom.count.mock.calls[1][0].where;
     expect(availableWhere.status).toBe(HotelRoomStatus.AVAILABLE);

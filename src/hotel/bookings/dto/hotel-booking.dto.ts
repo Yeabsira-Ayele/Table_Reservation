@@ -209,6 +209,13 @@ export class CreatePublicHotelBookingDto {
   @IsUUID('all')
   roomTypeId: string;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  roomCount = 1;
+
   @dateOnly()
   checkInDate: string;
 

@@ -67,3 +67,4 @@ prisma.config.old.ts
 *.zip
 prisma.zip
 tsconfig.build.tsbuildinfo
+.neon

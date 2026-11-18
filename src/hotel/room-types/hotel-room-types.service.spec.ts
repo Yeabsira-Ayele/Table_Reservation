@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { AdminRole } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HotelRoomTypesService } from './hotel-room-types.service.js';
@@ -76,6 +76,28 @@ describe('HotelRoomTypesService', () => {
     expect(tx.auditLog.create).toHaveBeenCalledOnce();
   });
 
+  it('adds hasImages to admin room type list and detail', async () => {
+    prisma.roomType.findMany.mockResolvedValue([
+      {
+        ...roomType,
+        images: [],
+        amenities: [],
+        _count: { rooms: 2, images: 0 },
+      },
+    ]);
+    prisma.roomType.findUnique.mockResolvedValueOnce({
+      ...roomType,
+      images: [],
+      amenities: [],
+      _count: { rooms: 2, images: 1 },
+    });
+
+    await expect(service.listAdmin()).resolves.toMatchObject([{ hasImages: false }]);
+    await expect(service.getAdmin(roomType.id)).resolves.toMatchObject({
+      hasImages: true,
+    });
+  });
+
   it('rejects a sixth image and removes the newly uploaded cloud image', async () => {
     prisma.roomType.findUnique.mockResolvedValue({ id: roomType.id });
     prisma.roomType.findFirst.mockResolvedValue(null);
@@ -136,7 +158,6 @@ describe('HotelRoomTypesService', () => {
     expect(prisma.roomType.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          images: { some: {} },
           AND: [
             {
               amenities: {
@@ -160,6 +181,26 @@ describe('HotelRoomTypesService', () => {
     );
   });
 
+  it('loads public room type details without requiring an image', async () => {
+    prisma.roomType.findFirst.mockResolvedValue({
+      ...roomType,
+      images: [],
+      amenities: [],
+    });
+
+    await expect(service.getPublic(roomType.id)).resolves.toMatchObject({
+      basePrice: '100.00',
+      capacity: { maxAdults: 2, maxChildren: 0 },
+      images: [],
+      amenities: [],
+    });
+    expect(prisma.roomType.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: roomType.id },
+      }),
+    );
+  });
+
   it('refuses to delete the last image before touching cloud storage', async () => {
     tx.roomTypeImage.findFirst.mockResolvedValue({
       id: 'a8e86111-28dd-4b9b-a7ec-9a7f69a1210d',
@@ -178,5 +219,47 @@ describe('HotelRoomTypesService', () => {
 
     expect(storage.delete).not.toHaveBeenCalled();
     expect(tx.roomTypeImage.delete).not.toHaveBeenCalled();
+  });
+
+  it('commits the image row and audit before attempting cloud deletion', async () => {
+    const publicId = 'hotel/room-types/remove-after-commit';
+    const events: string[] = [];
+    const imageId = 'a8e86111-28dd-4b9b-a7ec-9a7f69a1210d';
+    tx.roomTypeImage.findFirst.mockResolvedValue({
+      id: imageId,
+      publicId,
+      sortOrder: 0,
+    });
+    tx.roomTypeImage.count.mockResolvedValue(2);
+    tx.roomTypeImage.delete.mockImplementation(async () => {
+      events.push('database-delete');
+      return {};
+    });
+    tx.roomTypeImage.findMany.mockResolvedValue([]);
+    tx.auditLog.create.mockImplementation(async () => {
+      events.push('audit');
+      return {};
+    });
+    prisma.$transaction.mockImplementationOnce(async (callback) => {
+      const result = await callback(tx);
+      events.push('commit');
+      return result;
+    });
+    storage.delete.mockImplementation(async () => {
+      events.push('cloud-delete');
+      throw new Error('cloud unavailable');
+    });
+    const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    try {
+      await expect(service.deleteImage(17, roomType.id, imageId)).resolves.toEqual({
+        id: imageId,
+        deleted: true,
+      });
+      expect(events).toEqual(['database-delete', 'audit', 'commit', 'cloud-delete']);
+      expect(errorLog).toHaveBeenCalledWith(expect.stringContaining(publicId));
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 });

@@ -4,6 +4,7 @@ import {
   SessionCookieProvider,
   type SessionRecord,
 } from '@nestjs/authentication';
+import type { AdminRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -11,7 +12,8 @@ export class SessionAuth extends SessionCookieProvider<{
   id: string;
   name: string;
   email: string;
-  roles: string[];
+  role: AdminRole;
+  roles: AdminRole[];
 }> {
   constructor(
     private readonly prisma: PrismaService,
@@ -29,6 +31,7 @@ export class SessionAuth extends SessionCookieProvider<{
         name: true,
         email: true,
         is_active: true,
+        role: true,
       },
     });
 
@@ -40,7 +43,8 @@ export class SessionAuth extends SessionCookieProvider<{
       id: String(admin.admin_id),
       name: admin.name,
       email: admin.email,
-      roles: ['admin'],
+      role: admin.role,
+      roles: [admin.role],
     };
   }
 }
