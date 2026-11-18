@@ -22,7 +22,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
       </header>
 
       {chefs.length ? (
-        <ul className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="mx-7 grid auto-rows-fr items-stretch gap-x-6 gap-y-5 sm:mx-10 sm:grid-cols-2 xl:grid-cols-3">
           {chefs.map((chef) => (
             <li
               key={chef.chef_id}

@@ -5,15 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AirVent,
+  Bath,
   BedDouble,
+  Building2,
   CarFront,
+  Clock3,
+  ConciergeBell,
   Coffee,
+  DoorOpen,
   Dumbbell,
+  Laptop,
+  ShieldCheck,
+  ShowerHead,
+  Snowflake,
+  Sofa,
   Sparkles,
   Tv,
   Utensils,
   Waves,
   Wifi,
+  Wine,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -38,6 +49,28 @@ export const hotelPillLinkClass = "inline-flex min-h-11 items-center justify-cen
 export const hotelOutlineLinkClass = "inline-flex min-h-11 items-center justify-center rounded-full border border-[#bd954a] px-5 py-2 text-sm font-medium text-[#f6f1e8] transition hover:bg-[#bd954a]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0ce7d]";
 
 const AMENITY_ICONS = [
+  ["wifi", Wifi],
+  ["snowflake", Snowflake],
+  ["tv", Tv],
+  ["wine", Wine],
+  ["bed", BedDouble],
+  ["shower", ShowerHead],
+  ["shower-head", ShowerHead],
+  ["bathtub", Bath],
+  ["coffee", Coffee],
+  ["shield-check", ShieldCheck],
+  ["building", Building2],
+  ["door-open", DoorOpen],
+  ["laptop", Laptop],
+  ["sparkles", Sparkles],
+  ["clock", Clock3],
+  ["utensils", Utensils],
+  ["sofa", Sofa],
+  ["waves", Waves],
+  ["concierge-bell", ConciergeBell],
+] as const;
+
+const AMENITY_ICON_MATCHERS = [
   { match: /wifi|internet/, icon: Wifi },
   { match: /pool|beach|water/, icon: Waves },
   { match: /breakfast|coffee|tea/, icon: Coffee },
@@ -46,7 +79,7 @@ const AMENITY_ICONS = [
   { match: /fitness|gym/, icon: Dumbbell },
   { match: /restaurant|dining/, icon: Utensils },
   { match: /television|tv/, icon: Tv },
-  { match: /bed|room/, icon: BedDouble },
+  { match: /bed/, icon: BedDouble },
 ];
 
 function subscribeToHotelDate(onChange: () => void) {
@@ -180,7 +213,10 @@ export function HotelAmenityList({
     <ul className={`flex flex-wrap gap-2 ${className}`}>
       {shown.map((amenity) => {
         const searchText = `${amenity.icon ?? ""} ${amenity.name}`.toLowerCase();
-        const Icon = AMENITY_ICONS.find(({ match }) => match.test(searchText))?.icon ?? Sparkles;
+        const iconKey = amenity.icon?.toLowerCase().trim();
+        const Icon = AMENITY_ICONS.find(([key]) => key === iconKey)?.[1]
+          ?? AMENITY_ICON_MATCHERS.find(({ match }) => match.test(searchText))?.icon
+          ?? Sparkles;
         return (
           <li key={amenity.id} title={amenity.name}
             className="inline-flex items-center gap-2 rounded-full border border-[#795d32] bg-[#120d0a]/55 px-3 py-1.5 text-xs text-[#e7d8ba]">

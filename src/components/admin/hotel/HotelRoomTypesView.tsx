@@ -124,7 +124,7 @@ export function HotelRoomTypesView() {
         await hotelApi.replaceRoomTypeAmenities(id, form.amenityIds);
         setEditingId(id);
         setImages(created.images ?? []);
-        setNotice("Room type created. Add at least one photo so it can appear on the public website.");
+        setNotice("Room type created. It is visible publicly with a placeholder until you add a photo.");
       }
       await loadLists();
       if (id) {
@@ -232,7 +232,7 @@ export function HotelRoomTypesView() {
             <table className="w-full min-w-[50rem] text-left text-sm">
               <thead><tr className="border-b border-border text-muted-foreground">
                 <th className="py-3 pr-4">Cover</th><th className="py-3 pr-4">Name</th><th className="py-3 pr-4">Price / night</th>
-                <th className="py-3 pr-4">Capacity</th><th className="py-3 pr-4">Rooms</th><th className="py-3 pr-4">Amenities</th><th className="py-3 pr-4">Public listing</th><th className="py-3">Edit</th>
+                <th className="py-3 pr-4">Capacity</th><th className="py-3 pr-4">Rooms</th><th className="py-3 pr-4">Amenities</th><th className="py-3 pr-4">Photos</th><th className="py-3">Edit</th>
               </tr></thead>
               <tbody>
                 {roomTypes.map((roomType) => (
@@ -245,7 +245,7 @@ export function HotelRoomTypesView() {
                     <td className="py-3 pr-4">{roomType.maxAdults} adults · {roomType.maxChildren} children</td>
                     <td className="py-3 pr-4">{roomType.roomCount}</td>
                     <td className="py-3 pr-4">{roomType.amenities.length}</td>
-                    <td className="py-3 pr-4"><Badge tone={roomType.hasImages ? "success" : "muted"}>{roomType.hasImages ? "Visible" : "Needs photo"}</Badge></td>
+                    <td className="py-3 pr-4"><Badge tone={roomType.hasImages ? "success" : "muted"}>{roomType.hasImages ? "Has photo" : "No photo"}</Badge></td>
                     <td className="py-3"><Button size="sm" variant="outline" onClick={() => void loadDetails(roomType.id).catch((cause: unknown) => setError(humanizeApiError(cause)))}>Edit</Button></td>
                   </tr>
                 ))}
