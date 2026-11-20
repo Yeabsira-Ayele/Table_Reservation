@@ -9,6 +9,8 @@ import {
   BedDouble,
   Building2,
   CarFront,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   ConciergeBell,
   Coffee,
@@ -317,35 +319,55 @@ export function HotelImageGallery({ roomType }: { roomType: PublicHotelRoomType 
   const [active, setActive] = useState(0);
   const mobileGallery = useRef<HTMLDivElement>(null);
   if (!images.length) return <div className={`${hotelCardClass} grid aspect-[4/3] place-items-center text-hotel-accent`}><BedDouble className="size-16" /></div>;
+  const activeIndex = Math.min(active, images.length - 1);
 
   function updateActive(event: React.UIEvent<HTMLDivElement>) {
     const element = event.currentTarget;
     setActive(Math.round(element.scrollLeft / element.clientWidth));
   }
 
+  function showImage(index: number) {
+    setActive(index);
+    mobileGallery.current?.children.item(index)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }
+
   return (
     <div className="space-y-3">
-      <div ref={mobileGallery} onScroll={updateActive} className={`${hotelCardClass} flex snap-x snap-mandatory overflow-x-auto scroll-smooth md:hidden`}>
-        {images.map((image, index) => <div key={image.id} className="relative aspect-[4/3] min-w-full snap-center">
-          <LoadingImage src={image.url} alt={`${roomType.name} photo ${index + 1}`} fill sizes="100vw" className="object-cover" />
-        </div>)}
-      </div>
-      <div className={`${hotelCardClass} relative hidden aspect-[4/3] overflow-hidden md:block`}>
-        <LoadingImage src={images[active]?.url ?? images[0].url} alt={`${roomType.name} photo ${active + 1}`} fill sizes="(max-width: 1280px) 60vw, 720px" priority className="object-cover" />
+      <div className="relative">
+        <div ref={mobileGallery} onScroll={updateActive} className={`${hotelCardClass} flex snap-x snap-mandatory overflow-x-auto scroll-smooth md:hidden`}>
+          {images.map((image, index) => <div key={image.id} className="relative aspect-[4/3] min-w-full snap-center">
+            <LoadingImage src={image.url} alt={`${roomType.name} photo ${index + 1}`} fill sizes="100vw" className="object-cover" />
+          </div>)}
+        </div>
+        <div className={`${hotelCardClass} relative hidden aspect-[4/3] overflow-hidden md:block`}>
+          <LoadingImage src={images[activeIndex].url} alt={`${roomType.name} photo ${activeIndex + 1}`} fill sizes="(max-width: 1280px) 60vw, 720px" priority className="object-cover" />
+        </div>
+        {images.length > 1 && <>
+          <button type="button" aria-label="Previous photo" disabled={activeIndex === 0}
+            onClick={() => showImage(activeIndex - 1)}
+            className="absolute left-3 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-hotel-border bg-hotel-background/85 text-hotel-foreground shadow-lg transition hover:bg-hotel-background disabled:cursor-not-allowed disabled:opacity-40">
+            <ChevronLeft aria-hidden="true" className="size-5" />
+          </button>
+          <button type="button" aria-label="Next photo" disabled={activeIndex === images.length - 1}
+            onClick={() => showImage(activeIndex + 1)}
+            className="absolute right-3 top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-hotel-border bg-hotel-background/85 text-hotel-foreground shadow-lg transition hover:bg-hotel-background disabled:cursor-not-allowed disabled:opacity-40">
+            <ChevronRight aria-hidden="true" className="size-5" />
+          </button>
+          <span className="absolute bottom-3 right-3 z-10 rounded-full border border-hotel-border bg-hotel-background/85 px-3 py-1 text-xs font-medium text-hotel-foreground shadow">
+            {activeIndex + 1}/{images.length}
+          </span>
+        </>}
       </div>
       {images.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1 md:grid md:grid-cols-5">
         {images.map((image, index) => (
-          <button key={image.id} type="button" aria-label={`Show photo ${index + 1}`} aria-pressed={active === index}
-            onClick={() => {
-              setActive(index);
-              mobileGallery.current?.children.item(index)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-            }}
-            className={`relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-xl border transition md:w-auto ${active === index ? "border-hotel-accent ring-1 ring-hotel-accent" : "border-hotel-border"}`}>
+          <button key={image.id} type="button" aria-label={`Show photo ${index + 1}`} aria-pressed={activeIndex === index}
+            onClick={() => showImage(index)}
+            className={`relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-xl border transition md:w-auto ${activeIndex === index ? "border-hotel-accent ring-1 ring-hotel-accent" : "border-hotel-border"}`}>
             <LoadingImage src={image.url} alt="" fill sizes="96px" className="object-cover" />
           </button>
         ))}
       </div>}
-      <p className="sr-only" aria-live="polite">Photo {active + 1} of {images.length}</p>
+      <p className="sr-only" aria-live="polite">Photo {activeIndex + 1} of {images.length}</p>
     </div>
   );
 }

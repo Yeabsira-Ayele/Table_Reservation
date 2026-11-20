@@ -88,16 +88,16 @@ export default async function HomePage() {
           quality={90}
           className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
         />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-background/90 via-background/65 to-background/10" />
+        <div aria-hidden="true" className="public-hero-overlay absolute inset-0 -z-10" />
 
         <div className="flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-16 sm:px-8 md:py-20 lg:px-12">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-foreground">Reservations</p>
-            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-foreground sm:text-6xl md:text-7xl lg:text-8xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-white">Reservations</p>
+            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-white sm:text-6xl md:text-7xl lg:text-8xl">
               {restaurantName}
             </h1>
-            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-foreground opacity-80 md:text-lg">{profile.description}</p>}
-            {profileResult.failed && <p role="status" className="mt-4 text-sm text-foreground opacity-80">Restaurant details are temporarily unavailable.</p>}
+            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-white opacity-80 md:text-lg">{profile.description}</p>}
+            {profileResult.failed && <p role="status" className="mt-4 text-sm text-white opacity-80">Restaurant details are temporarily unavailable.</p>}
             <div className="hero-cta-row mt-8 flex flex-wrap gap-2">
               <Link href="/book" className={`hero-cta hero-cta-primary ${ctaSize}`}>
                 <CalendarDays aria-hidden="true" className="hero-cta-icon" />

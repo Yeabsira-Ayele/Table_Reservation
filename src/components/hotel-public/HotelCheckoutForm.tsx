@@ -70,6 +70,10 @@ export function HotelCheckoutForm({
   const nights = hotelStayNights(stay);
   const fits = capacityFits(roomType, stay, roomCount);
   const phoneValid = isValidPhoneNumber(phone);
+  const roomImage = roomType.images?.slice()
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .find((image) => Boolean(image.url.trim())) ?? roomType.coverImage;
+  const [failedRoomImageUrl, setFailedRoomImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -274,8 +278,9 @@ export function HotelCheckoutForm({
           <aside className={`${hotelCardClass} order-1 space-y-4 p-5 lg:sticky lg:top-24 lg:order-2`}>
             <h2 className="font-serif text-xl font-semibold">Stay summary</h2>
             <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-hotel-border">
-              {roomType.coverImage?.url
-                ? <LoadingImage src={roomType.coverImage.url} alt={roomType.name} fill sizes="(max-width: 1024px) 100vw, 20rem" className="object-cover" />
+              {roomImage?.url && roomImage.url.trim() && failedRoomImageUrl !== roomImage.url
+                ? <LoadingImage src={roomImage.url} alt={roomType.name} fill sizes="(max-width: 1024px) 100vw, 20rem" className="object-cover"
+                    onError={() => setFailedRoomImageUrl(roomImage.url)} />
                 : <div className="grid size-full place-items-center bg-hotel-soft text-sm text-hotel-muted">Room photo</div>}
             </div>
             <div className="flex items-start justify-between gap-3">

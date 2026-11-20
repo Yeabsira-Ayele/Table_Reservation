@@ -22,7 +22,7 @@
   --premium-card: #fffdf8;
   --premium-border: #b89043;
   --premium-tab: #fffdf8;
-  --premium-hero-overlay: linear-gradient(90deg, rgba(248,243,233,0.48), rgba(248,243,233,0.28), rgba(248,243,233,0.08));
+  --premium-hero-overlay: linear-gradient(90deg, rgba(0,0,0,0.93), rgba(0,0,0,0.72), rgba(0,0,0,0.3));
   --hotel-background: #f8f3e9;
   --hotel-card: #fffdf8;
   --hotel-foreground: #2a2115;
@@ -54,7 +54,7 @@ html[data-theme="dark"] {
   --premium-card: linear-gradient(145deg, #221c13, #0c0b09 72%);
   --premium-border: #bd8e32;
   --premium-tab: #11100d;
-  --premium-hero-overlay: linear-gradient(90deg, rgba(5,6,6,0.93), rgba(5,6,6,0.72), rgba(5,6,6,0.3));
+  --premium-hero-overlay: linear-gradient(90deg, rgba(0,0,0,0.93), rgba(0,0,0,0.72), rgba(0,0,0,0.3));
   --hotel-background: #0b0a08;
   --hotel-card: #1a130e;
   --hotel-foreground: #f6f1e8;
