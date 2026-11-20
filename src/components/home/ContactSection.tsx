@@ -59,15 +59,6 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
       aria-labelledby="contact-heading"
       className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20"
     >
-      <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
-        <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
-      </svg>
-      <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
-        <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
-        <path d="M280 0C218 30 193 82 182 151M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-
       <div className="relative z-10 mx-auto max-w-7xl px-4">
         <header className="mb-9 text-center md:mb-12">
           <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-premium-accent">

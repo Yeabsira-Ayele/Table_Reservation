@@ -262,7 +262,7 @@ export function HotelRoomTypeCard({
   const bookingHref = includeStayInLinks ? hotelStayHref(`/rooms/${roomType.id}/book`, selectedStay) : `/rooms/${roomType.id}/book`;
   const bookDisabled = availability?.availableCount === 0 || checkingAvailability || capacityWarning || disableBooking;
   return (
-    <article className={`${hotelCardClass} flex h-full flex-col overflow-hidden`}>
+    <article className={`${hotelCardClass} flex h-full flex-col overflow-hidden ${compact ? "min-w-0" : ""}`}>
       <Link href={href} aria-label={`View ${roomType.name}`} className={`group relative block overflow-hidden ${compact ? "aspect-[16/10]" : "aspect-[4/3]"}`}>
         {roomType.coverImage?.url
           ? <LoadingImage src={roomType.coverImage.url} alt={roomType.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

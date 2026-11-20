@@ -132,7 +132,7 @@ export default async function HomePage() {
           {hotelRoomTypesResult.failed
             ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. Please try again later.</p>
             : hotelRoomTypes.length
-              ? <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              ? <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {hotelRoomTypes.slice(0, 3).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} compact />)}
                 </div>
               : <p className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Room details are being prepared. Check back soon.</p>}
@@ -170,19 +170,6 @@ export default async function HomePage() {
       <HoursSection hours={hours} failed={hoursResult.failed} />
 
       <section id="menu" aria-labelledby="menu-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
-          <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
-          <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
-          <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-        <svg aria-hidden="true" viewBox="0 0 240 220" className="pointer-events-none absolute -bottom-12 -right-8 hidden w-64 rotate-12 text-premium-border/30 sm:block">
-          <path d="M248 28C170 58 128 117 44 214" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M207 58C225 92 218 123 215 145C194 129 181 109 188 78M177 85C186 126 172 152 162 170C146 146 141 123 157 97M145 116C148 154 129 179 115 195C106 169 109 147 126 123M229 45C245 73 242 95 238 111C222 94 214 77 218 57" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
         <div className={`relative z-10 ${containerClass} max-w-7xl`}>
           {categoriesResult.failed || foodResult.failed
             ? <InlineFailure section="menu" />
@@ -191,15 +178,6 @@ export default async function HomePage() {
       </section>
 
       <section id="chefs" aria-labelledby="chefs-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
-          <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
-          <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
-          <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
         <div className={`relative z-10 ${containerClass} max-w-7xl`}>
           {chefsResult.failed
             ? <p role="alert" className="text-center text-muted-foreground">The chef profiles could not be loaded right now. Please try again later.</p>
@@ -225,14 +203,6 @@ async function TestimonialsSection() {
   const result = await loadSection(getPublicTestimonials());
   return (
     <section id="testimonials" aria-labelledby="guest-stories-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-      <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
-        <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
-      </svg>
-      <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
-        <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
-        <path d="M280 0C218 30 193 82 182 151M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
       <div className={`relative z-10 ${containerClass} max-w-7xl`}>
         <GuestStories testimonials={result.data ?? []} failed={result.failed} />
       </div>
@@ -246,7 +216,7 @@ function TestimonialsFallback() {
       <div className={containerClass}>
         <h2 id="guest-stories-loading-heading" className="mb-6 text-center font-serif text-4xl font-semibold">Guest Stories</h2>
         <div className="mb-6 flex justify-center"><LoadingStatus label="Loading guest stories" /></div>
-        <div className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-2xl" />)}
         </div>
       </div>
@@ -284,7 +254,7 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
           <InlineFailure section="opening hours" />
         ) : (
           <div className="premium-card mx-auto max-w-5xl rounded-[28px] border border-premium-border p-4 shadow-[0_0_0_1px_rgba(210,166,76,0.22),0_0_30px_rgba(210,166,76,0.08)] md:p-6">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {orderedHours.map((day) => {
                 const dayName = DAYS[day.day_of_week] ?? `Day ${day.day_of_week}`;
                 const timeText = day.is_closed ? "Closed" : `${day.open_time} – ${day.close_time}`;
