@@ -38,6 +38,26 @@ describe('PublicCacheInvalidationService', () => {
     expect(response.setHeader).not.toHaveBeenCalled();
   });
 
+  it('invalidates public room metadata after a successful room catalog write', async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(init.body).toBe('{"tags":["public:hotel-room-types"]}');
+      return new Response(null, { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const response = { setHeader: vi.fn() };
+
+    await expect(
+      service.afterSuccessfulWrite(
+        ['public:hotel-room-types'],
+        response,
+        async () => ({ id: 'room-type-id' }),
+      ),
+    ).resolves.toEqual({ id: 'room-type-id' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(response.setHeader).not.toHaveBeenCalled();
+  });
+
   it('does not invalidate or change response when the write fails', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

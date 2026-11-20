@@ -9,10 +9,13 @@ import {
   Patch,
   Post,
   Put,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../../cache-invalidation/public-cache-invalidation.service.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ALLOWED_IMAGE_MIME,
@@ -39,7 +42,10 @@ function adminId(user: AuthUser): number {
 
 @Controller('admin/hotel/room-types')
 export class HotelRoomTypesController {
-  constructor(private readonly roomTypes: HotelRoomTypesService) {}
+  constructor(
+    private readonly roomTypes: HotelRoomTypesService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   @Get()
   list() {
@@ -52,8 +58,14 @@ export class HotelRoomTypesController {
   }
 
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateHotelRoomTypeDto) {
-    return this.roomTypes.create(adminId(user), dto);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateHotelRoomTypeDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.create(adminId(user), dto),
+    );
   }
 
   @Patch(':id')
@@ -61,8 +73,11 @@ export class HotelRoomTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateHotelRoomTypeDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.roomTypes.update(adminId(user), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.update(adminId(user), id, dto),
+    );
   }
 
   @Put(':id/amenities')
@@ -70,8 +85,11 @@ export class HotelRoomTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ReplaceHotelRoomTypeAmenitiesDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.roomTypes.replaceAmenities(adminId(user), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.replaceAmenities(adminId(user), id, dto),
+    );
   }
 
   @Post(':id/images')
@@ -88,8 +106,11 @@ export class HotelRoomTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @UploadedFile() file: ImageUpload | undefined,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.roomTypes.addImage(adminId(user), id, file);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.addImage(adminId(user), id, file),
+    );
   }
 
   @Delete(':id/images/:imageId')
@@ -97,8 +118,11 @@ export class HotelRoomTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('imageId', new ParseUUIDPipe()) imageId: string,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.roomTypes.deleteImage(adminId(user), id, imageId);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.deleteImage(adminId(user), id, imageId),
+    );
   }
 
   @Patch(':id/images/reorder')
@@ -106,7 +130,10 @@ export class HotelRoomTypesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ReorderHotelRoomTypeImagesDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.roomTypes.reorderImages(adminId(user), id, dto.imageIds);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.roomTypes.reorderImages(adminId(user), id, dto.imageIds),
+    );
   }
 }

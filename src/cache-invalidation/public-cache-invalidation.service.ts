@@ -7,7 +7,8 @@ export type PublicContentCacheTag =
   | 'public:menu'
   | 'public:chefs'
   | 'public:testimonials'
-  | 'public:layout';
+  | 'public:layout'
+  | 'public:hotel-room-types';
 
 const INVALIDATION_HEADER = 'X-Public-Cache-Invalidation';
 const RETRY_DELAYS_MS = [100, 250] as const;

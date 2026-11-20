@@ -228,7 +228,7 @@ export class HotelBookingsService {
       children: dto.children ?? 0,
       roomIds: selectedRooms.map(({ id }) => id),
       specialRequests: dto.specialRequests,
-      status: HotelReservationStatus.pending,
+      status: HotelReservationStatus.confirmed,
     });
     return this.presentPublicCreatedReservation(reservation);
   }
@@ -512,46 +512,71 @@ export class HotelBookingsService {
     action: string,
   ) {
     await this.assertCanWrite(adminId);
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.hotelReservation.findUnique({
-        where: { id },
-        select: { id: true, status: true },
-      });
-      if (!existing) throw new NotFoundException(BOOKING_NOT_FOUND);
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.hotelReservation.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              status: true,
+              checkInDate: true,
+              checkOutDate: true,
+              rooms: { select: { roomId: true } },
+            },
+          });
+          if (!existing) throw new NotFoundException(BOOKING_NOT_FOUND);
 
-      const allowed: Record<HotelReservationStatus, HotelReservationStatus[]> = {
-        [HotelReservationStatus.pending]: [
-          HotelReservationStatus.confirmed,
-          HotelReservationStatus.cancelled,
-        ],
-        [HotelReservationStatus.confirmed]: [
-          HotelReservationStatus.checked_in,
-          HotelReservationStatus.cancelled,
-          HotelReservationStatus.no_show,
-        ],
-        [HotelReservationStatus.checked_in]: [HotelReservationStatus.checked_out],
-        [HotelReservationStatus.checked_out]: [],
-        [HotelReservationStatus.cancelled]: [],
-        [HotelReservationStatus.no_show]: [],
-      };
-      if (!allowed[existing.status].includes(status)) {
-        throw new BadRequestException(
-          `Cannot change booking status from ${existing.status} to ${status}`,
-        );
+          const allowed: Record<HotelReservationStatus, HotelReservationStatus[]> = {
+            [HotelReservationStatus.pending]: [
+              HotelReservationStatus.confirmed,
+              HotelReservationStatus.cancelled,
+            ],
+            [HotelReservationStatus.confirmed]: [
+              HotelReservationStatus.checked_in,
+              HotelReservationStatus.cancelled,
+              HotelReservationStatus.no_show,
+            ],
+            [HotelReservationStatus.checked_in]: [HotelReservationStatus.checked_out],
+            [HotelReservationStatus.checked_out]: [],
+            [HotelReservationStatus.cancelled]: [],
+            [HotelReservationStatus.no_show]: [],
+          };
+          if (!allowed[existing.status].includes(status)) {
+            throw new BadRequestException(
+              `Cannot change booking status from ${existing.status} to ${status}`,
+            );
+          }
+          if (status === HotelReservationStatus.confirmed) {
+            await this.availability.assertRoomsAvailable(
+              tx,
+              existing.rooms.map(({ roomId }) => roomId),
+              this.dateString(existing.checkInDate),
+              this.dateString(existing.checkOutDate),
+              id,
+            );
+          }
+          const updated = await tx.hotelReservation.updateMany({
+            where: { id, status: existing.status },
+            data: { status },
+          });
+          if (updated.count === 0) {
+            throw new ConflictException('Booking status changed, refresh and retry');
+          }
+          await this.audit(tx, adminId, action, id, {
+            before: existing.status,
+            after: status,
+          });
+          return this.getFromTransaction(tx, id);
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (this.isPrismaError(error, 'P2034')) {
+        throw new ConflictException('Booking availability changed concurrently; retry the request');
       }
-      const updated = await tx.hotelReservation.updateMany({
-        where: { id, status: existing.status },
-        data: { status },
-      });
-      if (updated.count === 0) {
-        throw new ConflictException('Booking status changed, refresh and retry');
-      }
-      await this.audit(tx, adminId, action, id, {
-        before: existing.status,
-        after: status,
-      });
-      return this.getFromTransaction(tx, id);
-    });
+      throw error;
+    }
   }
 
   private async findRoomsWithRates(

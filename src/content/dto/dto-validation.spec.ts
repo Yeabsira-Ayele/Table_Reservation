@@ -94,6 +94,11 @@ describe('opening hours DTO', () => {
     await bad(UpdateOpeningHoursDto, { days: days({ 2: { close_time: '9pm' } }) });
     await bad(UpdateOpeningHoursDto, { days: days({ 2: { open_time: undefined } }) }); // open day needs times
   });
+  it('rejects database-generated ids on updates', async () => {
+    await bad(UpdateOpeningHoursDto, {
+      days: days().map((day) => ({ ...day, id: day.day_of_week + 1 })),
+    });
+  });
 });
 
 describe('upload DTO', () => {

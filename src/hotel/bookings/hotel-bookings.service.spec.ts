@@ -146,6 +146,23 @@ describe('HotelBookingsService', () => {
     expect(tx.hotelReservation.update).not.toHaveBeenCalled();
   });
 
+  it('rechecks room availability before an admin confirms a pending reservation', async () => {
+    tx.hotelReservation.updateMany.mockResolvedValueOnce({ count: 1 });
+    await service.confirm(7, reservationId);
+
+    expect(availability.assertRoomsAvailable).toHaveBeenCalledWith(
+      tx,
+      [roomId],
+      '2099-12-01',
+      '2099-12-03',
+      reservationId,
+    );
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  });
+
   it('excludes the current booking when rechecking availability during an edit', async () => {
     tx.hotelReservation.findUnique.mockResolvedValueOnce({
       id: reservationId,
@@ -211,6 +228,16 @@ describe('HotelBookingsService', () => {
       email: null,
     });
     tx.hotelReservation.create.mockResolvedValue({ id: reservationId });
+    tx.hotelReservation.findUnique.mockResolvedValueOnce({
+      bookingReference: 'HTL123',
+      checkInDate: new Date('2099-12-01T00:00:00.000Z'),
+      checkOutDate: new Date('2099-12-03T00:00:00.000Z'),
+      status: HotelReservationStatus.confirmed,
+      totalAmount: new Prisma.Decimal('500.00'),
+      rooms: [
+        { nightlyRate: new Prisma.Decimal('250.00'), room: { roomType: { name: 'Standard' } } },
+      ],
+    });
 
     const response = await service.createPublic({
       roomTypeId: 'type-id',
@@ -231,11 +258,18 @@ describe('HotelBookingsService', () => {
         where: { id: 'type-id' },
       }),
     );
+    expect(tx.hotelReservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ status: HotelReservationStatus.confirmed }),
+    });
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
     expect(response).toEqual({
       bookingReference: 'HTL123',
       checkInDate: '2099-12-01',
       checkOutDate: '2099-12-03',
-      status: HotelReservationStatus.pending,
+      status: HotelReservationStatus.confirmed,
       roomType: { name: 'Standard' },
       roomCount: 1,
       totalAmount: '500.00',
@@ -243,6 +277,31 @@ describe('HotelBookingsService', () => {
     });
     expect(JSON.stringify(response)).not.toContain(roomId);
     expect(JSON.stringify(response)).not.toContain('101');
+  });
+
+  it('rejects a public booking when another reservation commits during its availability check', async () => {
+    prisma.roomType.findFirst.mockResolvedValue({
+      maxAdults: 2,
+      maxChildren: 1,
+      basePrice: new Prisma.Decimal('250.00'),
+    });
+    availability.findAvailableRooms.mockResolvedValue([
+      { id: roomId, roomType: { maxAdults: 2, maxChildren: 1 } },
+    ]);
+    prisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Concurrent transaction conflict', {
+        code: 'P2034',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(service.createPublic({
+      roomTypeId: 'type-id',
+      checkInDate: '2099-12-01',
+      checkOutDate: '2099-12-03',
+      adults: 2,
+      customer: { name: 'Guest', phone: '+1234567890' },
+    })).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('creates one public booking with multiple rooms when a room type has enough capacity', async () => {
@@ -284,7 +343,7 @@ describe('HotelBookingsService', () => {
       bookingReference: 'HTL123',
       checkInDate: new Date('2099-12-01T00:00:00.000Z'),
       checkOutDate: new Date('2099-12-03T00:00:00.000Z'),
-      status: HotelReservationStatus.pending,
+      status: HotelReservationStatus.confirmed,
       totalAmount: new Prisma.Decimal('1000.00'),
       rooms: [
         { nightlyRate: new Prisma.Decimal('250.00'), room: { roomType: { name: 'Standard' } } },

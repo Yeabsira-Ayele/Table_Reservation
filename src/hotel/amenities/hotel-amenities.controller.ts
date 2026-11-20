@@ -9,8 +9,11 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
+import { PublicCacheInvalidationService } from '../../cache-invalidation/public-cache-invalidation.service.js';
 import {
   CreateHotelAmenityDto,
   ListHotelAmenitiesQueryDto,
@@ -30,7 +33,10 @@ function adminId(user: AuthUser): number {
 
 @Controller('admin/hotel/amenities')
 export class HotelAmenitiesController {
-  constructor(private readonly amenities: HotelAmenitiesService) {}
+  constructor(
+    private readonly amenities: HotelAmenitiesService,
+    private readonly publicCache: PublicCacheInvalidationService,
+  ) {}
 
   @Get()
   list(@Query() query: ListHotelAmenitiesQueryDto) {
@@ -38,8 +44,14 @@ export class HotelAmenitiesController {
   }
 
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateHotelAmenityDto) {
-    return this.amenities.create(adminId(user), dto);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateHotelAmenityDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.amenities.create(adminId(user), dto),
+    );
   }
 
   @Patch(':id')
@@ -47,12 +59,21 @@ export class HotelAmenitiesController {
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateHotelAmenityDto,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.amenities.update(adminId(user), id, dto);
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.amenities.update(adminId(user), id, dto),
+    );
   }
 
   @Delete(':id')
-  deactivate(@CurrentUser() user: AuthUser, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.amenities.deactivate(adminId(user), id);
+  deactivate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
+      this.amenities.deactivate(adminId(user), id),
+    );
   }
 }
