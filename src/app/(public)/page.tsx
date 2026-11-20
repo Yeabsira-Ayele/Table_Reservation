@@ -46,9 +46,9 @@ const containerClass = "mx-auto max-w-6xl px-4";
 
 /* Size-only overrides for the existing .hero-cta styles (colors/design stay yours). */
 const ctaSize =
-  "!min-h-12 !h-12 !w-auto !min-w-0 !gap-2 !px-2.5 !py-1.5 !text-sm " +
+  "!min-h-12 !h-12 !w-auto !min-w-0 !gap-2 !px-2.5 !py-1.5 !text-[0.7438rem] " +
   "[&_.hero-cta-icon]:!size-5 [&_.hero-cta-divider]:!h-4 " +
-  "[&_.hero-cta-label]:!text-sm [&_.hero-cta-arrow-badge]:!size-6 [&_.hero-cta-arrow]:!size-4";
+  "[&_.hero-cta-label]:!text-[0.7438rem] [&_.hero-cta-arrow-badge]:!size-6 [&_.hero-cta-arrow]:!size-4";
   
 export default async function HomePage() {
   await connection();
@@ -84,16 +84,18 @@ export default async function HomePage() {
           priority
           sizes="100vw"
           quality={90}
-          className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
+          className="absolute inset-0 -z-20 size-full object-cover object-[58%_center] brightness-110 dark:brightness-100"
         />
+        {/* Light mode: theme brown (#322111) overlay */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#322111]/75 via-[#322111]/40 to-[#322111]/5 dark:hidden" />
         <div className="flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-16 sm:px-8 md:py-20 lg:px-12">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-premium-foreground">Reservations</p>
-            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-premium-foreground sm:text-6xl md:text-7xl lg:text-8xl">
+            <p className="text-[0.7438rem] font-semibold uppercase tracking-[0.32em] !text-white">Reservations</p>
+            <h1 className="mt-5 font-serif text-[2.55rem] font-semibold leading-[0.94] tracking-[-0.04em] text-white sm:text-[3.1875rem] md:text-[3.825rem] lg:text-[5.1rem]">
               {restaurantName}
             </h1>
-            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-premium-muted md:text-lg">{profile.description}</p>}
-            {profileResult.failed && <p role="status" className="mt-4 text-sm text-premium-muted">Restaurant details are temporarily unavailable.</p>}
+            {profile?.description && <p className="mt-6 max-w-xl text-[0.85rem] leading-relaxed !text-white md:text-[0.9562rem]">{profile.description}</p>}
+            {profileResult.failed && <p role="status" className="mt-4 text-[0.7438rem] !text-white">Restaurant details are temporarily unavailable.</p>}
             <div className="hero-cta-row mt-8 flex flex-wrap gap-2">
               <Link href="/book" className={`hero-cta hero-cta-primary ${ctaSize}`}>
                 <CalendarDays aria-hidden="true" className="hero-cta-icon" />
@@ -129,12 +131,12 @@ export default async function HomePage() {
                 <BedDouble className="size-10 stroke-[1.7]" />
                 <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
               </div>
-              <h2 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+              <h2 className="font-serif text-[1.9125rem] font-semibold tracking-tight sm:text-[2.55rem]">
                 Featured <span className="font-serif italic font-medium text-hotel-accent">rooms</span>
               </h2>
               <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
                 <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
-                <p className="font-serif text-lg italic text-premium-accent">Thoughtful spaces for a restorative stay.</p>
+                <p className="font-serif text-[0.9562rem] italic text-premium-accent">Thoughtful spaces for a restorative stay.</p>
                 <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
               </div>
             </header>
@@ -143,15 +145,15 @@ export default async function HomePage() {
             </div>
           </div>
           {hotelRoomTypesResult.failed
-            ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. Please try again later.</p>
+            ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-[0.7438rem] text-hotel-muted">Featured rooms are temporarily unavailable. Please try again later.</p>
             : hotelRoomTypes.length
               ? <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {hotelRoomTypes.slice(0, 3).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} compact />)}
                 </div>
-              : <p className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Room details are being prepared. Check back soon.</p>}
+              : <p className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-[0.7438rem] text-hotel-muted">Room details are being prepared. Check back soon.</p>}
 
           {featuredAmenities.length > 0 && <div className="mt-8 border-t border-hotel-border/70 pt-6">
-            <h3 className="mb-3 text-sm font-medium uppercase tracking-[0.16em] text-hotel-accent">Considered comforts</h3>
+            <h3 className="mb-3 text-[0.7438rem] font-medium uppercase tracking-[0.16em] text-hotel-accent">Considered comforts</h3>
             <HotelAmenityList amenities={featuredAmenities} />
           </div>}
         </div>
@@ -165,12 +167,12 @@ export default async function HomePage() {
               <MapPinned className="size-10 stroke-[1.7]" />
               <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
             </div>
-            <h2 id="layout-heading" className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h2 id="layout-heading" className="font-serif text-[1.9125rem] font-semibold tracking-tight sm:text-[2.55rem]">
               Explore <span className="font-serif italic font-medium text-hotel-accent">the restaurant</span>
             </h2>
             <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
               <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
-              <p className="premium-accent font-serif text-lg italic">View our dining room</p>
+              <p className="premium-accent font-serif text-[0.9562rem] italic">View our dining room</p>
               <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
             </div>
           </header>
@@ -205,8 +207,6 @@ export default async function HomePage() {
       <ContactSection
         profile={profile}
         profileFailed={profileResult.failed}
-        hours={hours}
-        hoursFailed={hoursResult.failed}
       />
     </div>
   );
@@ -227,7 +227,7 @@ function TestimonialsFallback() {
   return (
     <section aria-labelledby="guest-stories-loading-heading" aria-busy="true" className="premium-section scroll-mt-20 py-14 md:py-20">
       <div className={containerClass}>
-        <h2 id="guest-stories-loading-heading" className="mb-6 text-center font-serif text-4xl font-semibold">Guest Stories</h2>
+        <h2 id="guest-stories-loading-heading" className="mb-6 text-center font-serif text-[1.9125rem] font-semibold">Guest Stories</h2>
         <div className="mb-6 flex justify-center"><LoadingStatus label="Loading guest stories" /></div>
         <div className="grid min-w-0 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-2xl" />)}
@@ -253,12 +253,12 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
             <Clock3 className="size-10 stroke-[1.7]" />
             <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
           </div>
-          <h2 id="hours-heading" className="font-serif text-4xl font-semibold tracking-tight text-hotel-foreground sm:text-5xl">
+          <h2 id="hours-heading" className="font-serif text-[1.9125rem] font-semibold tracking-tight text-hotel-foreground sm:text-[2.55rem]">
             Opening <span className="font-serif italic font-medium text-hotel-accent">Hours</span>
           </h2>
           <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
             <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
-            <p className="premium-accent font-serif text-lg italic">Always here to serve you</p>
+            <p className="premium-accent font-serif text-[0.9562rem] italic">Always here to serve you</p>
             <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
           </div>
         </header>
@@ -281,10 +281,10 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-premium-border bg-premium-background text-premium-accent shadow-[0_0_0_1px_rgba(210,166,76,0.16)] lg:h-10 lg:w-10">
                         <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
                       </div>
-                      <span className="truncate text-xl font-medium text-[var(--premium-foreground)] md:text-2xl lg:overflow-visible lg:text-clip lg:text-base lg:whitespace-nowrap">{dayName}</span>
+                      <span className="truncate text-[1.0625rem] font-medium text-[var(--premium-foreground)] md:text-[1.275rem] lg:overflow-visible lg:text-clip lg:text-[0.85rem] lg:whitespace-nowrap">{dayName}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base lg:shrink-0 lg:gap-1 lg:px-3 lg:text-sm lg:whitespace-nowrap">
+                    <div className="flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-[0.7438rem] font-semibold text-primary-foreground shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-[0.85rem] lg:shrink-0 lg:gap-1 lg:px-3 lg:text-[0.7438rem] lg:whitespace-nowrap">
                       <Clock3 className="h-4 w-4 md:h-5 md:w-5 lg:h-4 lg:w-4" strokeWidth={2.2} />
                       <span>{timeText}</span>
                     </div>

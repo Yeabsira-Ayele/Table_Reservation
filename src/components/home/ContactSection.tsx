@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import {
-  Clock3,
   Mail,
   MapPin,
   MessageCircle,
@@ -17,16 +15,14 @@ import { useState, type FormEvent } from "react";
 import { LoadingStatus, Spinner } from "@/components/ui/loading";
 import { humanizeApiError } from "@/lib/api";
 import { submitContactMessage } from "@/lib/contentApi";
-import type { OpeningHour, RestaurantProfile } from "@/lib/contentApi";
+import type { RestaurantProfile } from "@/lib/contentApi";
 
 type ContactSectionProps = {
   profile: RestaurantProfile | null;
   profileFailed: boolean;
-  hours: OpeningHour[] | null;
-  hoursFailed: boolean;
 };
 
-export function ContactSection({ profile, profileFailed, hours, hoursFailed }: ContactSectionProps) {
+export function ContactSection({ profile, profileFailed }: ContactSectionProps) {
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loadedMapUrl, setLoadedMapUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -172,21 +168,6 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
               </a>
             )}
 
-            <div className="premium-card col-span-full flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
-              <Clock3 aria-hidden="true" className="size-5 shrink-0 text-premium-accent" />
-              <span>
-                {hoursFailed
-                  ? "Opening hours are temporarily unavailable."
-                  : hours?.length
-                    ? "Check our weekly schedule for today’s opening hours."
-                    : "Opening hours have not been posted yet."}
-              </span>
-              {!hoursFailed && !!hours?.length && (
-                <Link href="#hours" className="ml-auto shrink-0 font-medium text-premium-accent underline underline-offset-4 hover:text-primary">
-                  View hours
-                </Link>
-              )}
-            </div>
           </div>
 
           <form
