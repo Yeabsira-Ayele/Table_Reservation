@@ -8,6 +8,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
+import { useAdminFeedback } from "@/providers/AdminFeedbackProvider";
 import { ApiError, humanizeApiError } from "@/lib/api";
 import { hotelApi, type HotelArrivalDeparture, type HotelCalendar, type HotelRoom, type HotelRoomBlock, type HotelRoomType } from "@/lib/hotelApi";
 import { isValidHotelDateRange } from "@/lib/hotelFormat";
@@ -184,6 +185,7 @@ function CalendarView({ month, onMonthChange }: { month: string; onMonthChange: 
 }
 
 export function HotelAvailabilityView() {
+  const { confirm, notify } = useAdminFeedback();
   const [checkIn, setCheckIn] = useState(todayInRestaurant());
   const [checkOut, setCheckOut] = useState("");
   const [roomTypeId, setRoomTypeId] = useState("");
@@ -293,16 +295,21 @@ export function HotelAvailabilityView() {
   }
 
   async function removeBlock(block: HotelRoomBlock) {
-    if (!window.confirm("Remove this room block?")) return;
+    if (!await confirm({
+      title: "Remove room block?",
+      message: "Remove this room block?",
+      confirmLabel: "Remove block",
+      variant: "destructive",
+    })) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       await hotelApi.deleteRoomBlock(block.id);
       await refreshBlocks();
-      setNotice("Room block removed.");
+      notify("success", "Room block removed.");
     } catch (cause) {
-      setError(humanizeApiError(cause));
+      notify("error", humanizeApiError(cause));
     } finally {
       setBusy(false);
     }

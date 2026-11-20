@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
+import { useAdminFeedback } from "@/providers/AdminFeedbackProvider";
 import { humanizeApiError } from "@/lib/api";
 import { hotelApi, uploadHotelRoomTypeImage, type HotelAmenity, type HotelRoomType } from "@/lib/hotelApi";
 import { formatHotelMoney, HotelManagerOnly, HotelNotice } from "./HotelShared";
@@ -36,6 +37,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const VALID_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function HotelRoomTypesView() {
+  const { confirm, notify } = useAdminFeedback();
   const role = useAdminRole();
   const canManage = role === "owner" || role === "admin";
   const [roomTypes, setRoomTypes] = useState<HotelRoomType[] | null>(null);
@@ -173,7 +175,12 @@ export function HotelRoomTypesView() {
 
   async function deleteImage(imageId: string) {
     if (!editingId || images.length <= 1 || uploading) return;
-    if (!window.confirm("Delete this room type photo?")) return;
+    if (!await confirm({
+      title: "Delete room photo?",
+      message: "Delete this room type photo?",
+      confirmLabel: "Delete",
+      variant: "destructive",
+    })) return;
     setError(null);
     setNotice(null);
     try {
@@ -181,9 +188,9 @@ export function HotelRoomTypesView() {
       const details = await hotelApi.getRoomType(editingId);
       setImages(details.images ?? []);
       await loadLists();
-      setNotice("Photo deleted.");
+      notify("success", "Photo deleted.");
     } catch (cause) {
-      setError(humanizeApiError(cause));
+      notify("error", humanizeApiError(cause));
     }
   }
 

@@ -75,7 +75,10 @@ export function BookingConfirmation() {
         <dt className="text-muted-foreground">Booked units</dt>
         <dd>{booking.items.map((entry) => entry.item.name).join(", ")}</dd>
       </dl>
-      <Link href="/" className={buttonVariants({ size: "lg", full: true })}>Book another table</Link>
+      <div className="mx-auto grid max-w-md gap-3 sm:grid-cols-2">
+        <Link href="/book" className={buttonVariants({ size: "lg", full: true })}>Book Another Table</Link>
+        <Link href="/" className={buttonVariants({ variant: "outline", size: "lg", full: true })}>Back to Home</Link>
+      </div>
     </Card>
   );
 }

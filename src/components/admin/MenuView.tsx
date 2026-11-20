@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { humanizeApiError } from '@/lib/api';
+import { useAdminFeedback } from '@/providers/AdminFeedbackProvider';
 import {
   createFoodCategory, createFoodItem, deleteFoodCategory, deleteFoodItem,
   getFoodCategories, getFoodItems, setFoodItemAvailability, updateFoodCategory,
@@ -28,6 +29,7 @@ type DishForm = {
 const EMPTY_DISH: DishForm = { category_id: 0, name: '', description: '', photo_url: '', price: '', sort_order: 0 };
 
 export function MenuView() {
+  const { confirm, notify } = useAdminFeedback();
   const [categories, setCategories] = useState<FoodCategory[] | null>(null);
   const [items, setItems] = useState<FoodItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,16 +95,22 @@ export function MenuView() {
   }
 
   async function removeCategory(category: FoodCategory) {
-    if (!window.confirm(`Delete category "${category.name}"?`)) return;
     if (busy) return;
+    if (!await confirm({
+      title: 'Delete category?',
+      message: `Delete category "${category.name}"?`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    })) return;
     setBusyAction('item');
     setError(null);
+    setNotice(null);
     try {
       await deleteFoodCategory(category.category_id);
       await load();
-      setNotice('Category deleted.');
+      notify('success', 'Category deleted.');
     } catch (cause) {
-      setError(humanizeApiError(cause));
+      notify('error', humanizeApiError(cause));
     } finally {
       setBusyAction(null);
     }
@@ -170,17 +178,23 @@ export function MenuView() {
   }
 
   async function removeDish(item: FoodItem) {
-    if (!window.confirm(`Delete "${item.name}"?`)) return;
     if (busy) return;
+    if (!await confirm({
+      title: 'Delete dish?',
+      message: `Delete "${item.name}"?`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    })) return;
     setBusyAction('item');
     setError(null);
+    setNotice(null);
     try {
       await deleteFoodItem(item.food_id);
       await load();
       if (editingDish === item.food_id) resetDish();
-      setNotice('Dish deleted.');
+      notify('success', 'Dish deleted.');
     } catch (cause) {
-      setError(humanizeApiError(cause));
+      notify('error', humanizeApiError(cause));
     } finally {
       setBusyAction(null);
     }

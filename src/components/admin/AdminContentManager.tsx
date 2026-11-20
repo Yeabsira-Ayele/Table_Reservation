@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StateMessage } from '@/components/ui/state-message';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { humanizeApiError } from '@/lib/api';
+import { useAdminFeedback } from '@/providers/AdminFeedbackProvider';
 import {
   createChef, deleteChef, getChefs, setChefActive, updateChef,
   createTestimonial, deleteTestimonial, getTestimonials, setTestimonialPublished, updateTestimonial,
@@ -48,6 +49,7 @@ function toEntry(kind: Kind, row: Chef | Testimonial): Entry {
 }
 
 export function AdminContentManager({ kind }: { kind: Kind }) {
+  const { confirm, notify } = useAdminFeedback();
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -155,8 +157,13 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
   }
 
   async function remove(row: Entry) {
-    if (!window.confirm(`Delete ${row.name}? This cannot be undone.`)) return;
     if (busy) return;
+    if (!await confirm({
+      title: `Delete ${kind === 'chefs' ? 'chef' : 'testimonial'}?`,
+      message: `Delete ${row.name}? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    })) return;
     setBusyAction('row-action');
     setError(null);
     setNotice(null);
@@ -165,9 +172,9 @@ export function AdminContentManager({ kind }: { kind: Kind }) {
       else await deleteTestimonial(row.id);
       await load();
       if (editingId === row.id) reset();
-      setNotice(`${row.name} deleted.`);
+      notify('success', `${row.name} deleted.`);
     } catch (cause) {
-      setError(humanizeApiError(cause));
+      notify('error', humanizeApiError(cause));
     } finally {
       setBusyAction(null);
     }

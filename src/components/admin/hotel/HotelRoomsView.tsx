@@ -8,6 +8,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateMessage } from "@/components/ui/state-message";
 import { useAdminRole } from "@/components/admin/AuthGate";
+import { useAdminFeedback } from "@/providers/AdminFeedbackProvider";
 import { ApiError, humanizeApiError } from "@/lib/api";
 import { hotelApi, type HotelBookingStatus, type HotelRoom, type HotelRoomStatus, type HotelRoomType } from "@/lib/hotelApi";
 import { HotelBookingStatusBadge, HotelNotice, HotelRoomStatusBadge } from "./HotelShared";
@@ -15,6 +16,7 @@ import { HotelBookingStatusBadge, HotelNotice, HotelRoomStatusBadge } from "./Ho
 const TAKE = 50;
 
 export function HotelRoomsView() {
+  const { confirm, notify } = useAdminFeedback();
   const role = useAdminRole();
   const canManageRooms = role === "owner" || role === "admin";
   const [rooms, setRooms] = useState<HotelRoom[] | null>(null);
@@ -133,7 +135,12 @@ export function HotelRoomsView() {
   }
 
   async function remove(room: HotelRoom) {
-    if (!window.confirm(`Delete room ${room.roomNumber}?`)) return;
+    if (!await confirm({
+      title: "Delete room?",
+      message: `Delete room ${room.roomNumber}?`,
+      confirmLabel: "Delete",
+      variant: "destructive",
+    })) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -141,10 +148,10 @@ export function HotelRoomsView() {
       await hotelApi.deleteRoom(room.id);
       setAllSearchResults(null);
       await load();
-      setNotice(`Room ${room.roomNumber} deleted.`);
+      notify("success", `Room ${room.roomNumber} deleted.`);
     } catch (cause) {
       const message = humanizeApiError(cause);
-      setError(message.includes("Set it to UNAVAILABLE")
+      notify("error", message.includes("Set it to UNAVAILABLE")
         ? `${message} Use the status control to set this room unavailable instead.`
         : message);
     } finally {
