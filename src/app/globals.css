@@ -87,6 +87,12 @@ html[data-theme="dark"] {
   --color-hotel-soft: var(--hotel-soft);
   --color-hotel-accent: var(--hotel-accent);
   --color-hotel-danger: var(--hotel-danger);
+  --color-premium-background: var(--premium-background);
+  --color-premium-foreground: var(--premium-foreground);
+  --color-premium-muted: var(--premium-muted);
+  --color-premium-accent: var(--premium-accent);
+  --color-premium-border: var(--premium-border);
+  --color-premium-tab: var(--premium-tab);
   --font-sans: var(--app-font-sans);
   --font-serif: var(--app-font-serif);
 }
@@ -101,45 +107,25 @@ body {
   font-family: var(--font-sans);
 }
 
-.landing-page {
-  --background: #17110b;
-  --card: #231a12;
-  --foreground: #fff8ec;
-  --muted-foreground: #cdbb9e;
-  --border: #4a3b26;
-  --primary: #e7b454;
-  --primary-foreground: #322111;
-  --accent: #e7b454;
-  --on-status: #17110b;
-  --success: #78c995;
-  --danger: #ff8a80;
-  --soft: #2e2316;
-  --premium-background: #0b0a08;
-  --premium-foreground: #ffffff;
-  --premium-muted: #ffffff;
-  --premium-accent: #ffffff;
-  --premium-card: linear-gradient(145deg, #221c13, #0c0b09 72%);
-  --premium-border: #bd8e32;
-  --premium-tab: #11100d;
-  --premium-hero-overlay: linear-gradient(90deg, rgba(0,0,0,0.93), rgba(0,0,0,0.72), rgba(0,0,0,0.3));
-  --hotel-background: #0b0a08;
-  --hotel-card: #1a130e;
-  --hotel-foreground: #ffffff;
-  --hotel-muted: #ffffff;
-  --hotel-border: #795d32;
-  --hotel-soft: #271b10;
-  --hotel-accent: #ffffff;
-  --hotel-danger: #ff8a80;
-  color-scheme: dark;
+.landing-page .premium-image-placeholder {
+  background: radial-gradient(circle at 35% 30%, var(--premium-accent), var(--premium-background) 68%);
+  color: var(--premium-accent);
 }
 
-.landing-page * {
-  color: #ffffff !important;
+.landing-page .premium-map-placeholder {
+  border-color: var(--premium-border);
+  background:
+    radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--premium-accent) 20%, transparent), transparent 30%),
+    linear-gradient(135deg, var(--premium-background), var(--background));
 }
 
-.landing-page ::placeholder {
-  color: #ffffff !important;
-  opacity: 0.72;
+.landing-page .premium-section p[role="alert"],
+.landing-page .premium-card p[role="alert"] {
+  color: var(--danger) !important;
+}
+
+.landing-page .premium-card p[role="status"] {
+  color: var(--premium-accent) !important;
 }
 
 h1, h2, h3, h4, h5, h6 {

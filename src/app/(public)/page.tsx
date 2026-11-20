@@ -76,7 +76,7 @@ export default async function HomePage() {
 
   return (
     <div className="landing-page">
-      <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] scroll-mt-20 overflow-hidden border-b border-[#d7ad58]/60">
+      <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] scroll-mt-20 overflow-hidden border-b border-premium-border/60">
         <Image
           src={profile?.photo_url || "/images/restaurant-hero.png"}
           alt=""
@@ -88,12 +88,12 @@ export default async function HomePage() {
         />
         <div className="flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-16 sm:px-8 md:py-20 lg:px-12">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-white">Reservations</p>
-            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-white sm:text-6xl md:text-7xl lg:text-8xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.32em] text-premium-foreground">Reservations</p>
+            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[0.94] tracking-[-0.04em] text-premium-foreground sm:text-6xl md:text-7xl lg:text-8xl">
               {restaurantName}
             </h1>
-            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-white opacity-80 md:text-lg">{profile.description}</p>}
-            {profileResult.failed && <p role="status" className="mt-4 text-sm text-white opacity-80">Restaurant details are temporarily unavailable.</p>}
+            {profile?.description && <p className="mt-6 max-w-xl text-base leading-relaxed text-premium-muted md:text-lg">{profile.description}</p>}
+            {profileResult.failed && <p role="status" className="mt-4 text-sm text-premium-muted">Restaurant details are temporarily unavailable.</p>}
             <div className="hero-cta-row mt-8 flex flex-wrap gap-2">
               <Link href="/book" className={`hero-cta hero-cta-primary ${ctaSize}`}>
                 <CalendarDays aria-hidden="true" className="hero-cta-icon" />
@@ -147,7 +147,7 @@ export default async function HomePage() {
       <section aria-labelledby="layout-heading" className={`premium-section relative isolate overflow-hidden ${sectionClass}`}>
         <div className={`relative z-10 ${containerClass}`}>
           <header className="mb-9 text-center md:mb-10">
-            <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-[#d9a83b]">
+            <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-premium-accent">
               <span className="h-px w-20 bg-gradient-to-r from-transparent to-current sm:w-36" />
               <MapPinned className="size-10 stroke-[1.7]" />
               <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
@@ -156,9 +156,9 @@ export default async function HomePage() {
               Explore <span className="font-serif italic font-medium text-hotel-accent">the restaurant</span>
             </h2>
             <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
-              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
+              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
               <p className="premium-accent font-serif text-lg italic">View our dining room</p>
-              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
+              <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
             </div>
           </header>
           <div className="h-[420px] overflow-hidden rounded-2xl border border-border bg-card md:h-[560px]">
@@ -170,16 +170,16 @@ export default async function HomePage() {
       <HoursSection hours={hours} failed={hoursResult.failed} />
 
       <section id="menu" aria-labelledby="menu-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
           <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
-        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
           <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
           <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
           <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
-        <svg aria-hidden="true" viewBox="0 0 240 220" className="pointer-events-none absolute -bottom-12 -right-8 hidden w-64 rotate-12 text-[#b58a36]/30 sm:block">
+        <svg aria-hidden="true" viewBox="0 0 240 220" className="pointer-events-none absolute -bottom-12 -right-8 hidden w-64 rotate-12 text-premium-border/30 sm:block">
           <path d="M248 28C170 58 128 117 44 214" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M207 58C225 92 218 123 215 145C194 129 181 109 188 78M177 85C186 126 172 152 162 170C146 146 141 123 157 97M145 116C148 154 129 179 115 195C106 169 109 147 126 123M229 45C245 73 242 95 238 111C222 94 214 77 218 57" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
@@ -191,18 +191,18 @@ export default async function HomePage() {
       </section>
 
       <section id="chefs" aria-labelledby="chefs-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+        <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
           <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
-        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+        <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
           <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
           <path d="M280 0C218 30 193 82 182 151" fill="none" stroke="currentColor" strokeWidth="1.5" />
           <path d="M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
         <div className={`relative z-10 ${containerClass} max-w-7xl`}>
           {chefsResult.failed
-            ? <p role="alert" className="text-center text-[#e2d6c1]">The chef profiles could not be loaded right now. Please try again later.</p>
+            ? <p role="alert" className="text-center text-muted-foreground">The chef profiles could not be loaded right now. Please try again later.</p>
             : <ChefGrid chefs={chefs ?? []} />}
         </div>
       </section>
@@ -225,11 +225,11 @@ async function TestimonialsSection() {
   const result = await loadSection(getPublicTestimonials());
   return (
     <section id="testimonials" aria-labelledby="guest-stories-heading" className="premium-section relative isolate scroll-mt-20 overflow-hidden py-14 md:py-20">
-      <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-[#b58a36]/30 sm:block">
+      <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -left-12 -top-14 hidden w-64 text-premium-border/30 sm:block">
         <path d="M-8 178C54 138 61 74 164 5" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M27 150C7 116 11 89 13 70C34 84 47 103 43 135M54 119C43 79 53 53 61 35C79 57 86 79 73 107M85 88C79 52 95 26 107 10C119 35 118 57 103 80M5 165C-12 137-11 116-8 100C10 115 20 132 18 153" fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
-      <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-[#d8a83d]/35 sm:block">
+      <svg aria-hidden="true" viewBox="0 0 280 230" className="pointer-events-none absolute -right-10 -top-12 hidden w-72 text-premium-accent/35 sm:block">
         <path d="M26-30C89 53 151-3 238 26C182 78 223 122 285 157" fill="none" stroke="currentColor" strokeWidth="9" />
         <path d="M280 0C218 30 193 82 182 151M239 36C218 24 204 15 195 2M219 56C194 45 178 31 169 16M202 81C176 68 163 52 155 36M192 109C168 94 156 78 150 62M187 137C165 123 154 108 150 92" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
@@ -262,10 +262,10 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
   const orderedHours = [...(hours ?? [])].sort((a, b) => a.day_of_week - b.day_of_week);
 
   return (
-    <section id="hours" aria-labelledby="hours-heading" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-[#d2a64c]/60 py-14 md:py-20">
+    <section id="hours" aria-labelledby="hours-heading" className="premium-section relative scroll-mt-20 overflow-hidden border-y border-premium-border/60 py-14 md:py-20">
       <div className="relative z-10 mx-auto max-w-6xl px-4">
         <header className="mb-10 text-center md:mb-10">
-          <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-[#d9a83b]">
+          <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-premium-accent">
             <span className="h-px w-20 bg-gradient-to-r from-transparent to-current sm:w-36" />
             <Clock3 className="size-10 stroke-[1.7]" />
             <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
@@ -274,16 +274,16 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
             Opening <span className="font-serif italic font-medium text-hotel-accent">Hours</span>
           </h2>
           <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
-            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#d6a53a]" />
+            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
             <p className="premium-accent font-serif text-lg italic">Always here to serve you</p>
-            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#d6a53a]" />
+            <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
           </div>
         </header>
 
         {failed ? (
           <InlineFailure section="opening hours" />
         ) : (
-          <div className="premium-card mx-auto max-w-5xl rounded-[28px] border border-[#d2a64c] p-4 shadow-[0_0_0_1px_rgba(210,166,76,0.22),0_0_30px_rgba(210,166,76,0.08)] md:p-6">
+          <div className="premium-card mx-auto max-w-5xl rounded-[28px] border border-premium-border p-4 shadow-[0_0_0_1px_rgba(210,166,76,0.22),0_0_30px_rgba(210,166,76,0.08)] md:p-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {orderedHours.map((day) => {
                 const dayName = DAYS[day.day_of_week] ?? `Day ${day.day_of_week}`;
@@ -292,16 +292,16 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
                 return (
                   <div
                     key={day.day_of_week}
-                    className="premium-card flex items-center justify-between gap-3 rounded-[20px] border border-[#d2a64c] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5"
+                    className="premium-card flex items-center justify-between gap-3 rounded-[20px] border border-premium-border px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d2a64c] bg-card text-[#d2a64c] shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-premium-border bg-premium-background text-premium-accent shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
                         <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
                       </div>
                       <span className="truncate text-xl font-medium text-[var(--premium-foreground)] md:text-2xl">{dayName}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-full border border-[#d2a64c] bg-[#d7ad58] px-4 py-2 text-sm font-semibold text-[#100e0e] shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base">
+                    <div className="flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base">
                       <Clock3 className="h-4 w-4 md:h-5 md:w-5" strokeWidth={2.2} />
                       <span>{timeText}</span>
                     </div>
