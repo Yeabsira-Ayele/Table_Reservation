@@ -5,6 +5,7 @@ export const PUBLIC_CACHE_TAGS = {
   chefs: "public:chefs",
   testimonials: "public:testimonials",
   layout: "public:layout",
+  hotelRoomTypes: "public:hotel-room-types",
 } as const;
 
 export type PublicCacheTag = (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS];

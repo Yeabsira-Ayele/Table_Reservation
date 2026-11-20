@@ -19,7 +19,13 @@ import {
   HotelStaySearchForm,
 } from "./HotelPublicShared";
 
-export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicStay }) {
+export function HotelSearchResults({
+  initialStay,
+  initialRoomTypes,
+}: {
+  initialStay: HotelPublicStay;
+  initialRoomTypes: PublicHotelRoomType[] | null;
+}) {
   const [stay, setStay] = useState(initialStay);
   const [showEditor, setShowEditor] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -32,7 +38,7 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
     error: string | null;
   }>({ key: "", roomTypes: null, results: null, error: null });
   const responseIsCurrent = response.key === requestKey;
-  const roomTypes = responseIsCurrent ? response.roomTypes : null;
+  const roomTypes = responseIsCurrent ? response.roomTypes : initialRoomTypes;
   const results = responseIsCurrent ? response.results : null;
   const error = responseIsCurrent ? response.error : null;
   const loading = !responseIsCurrent;
@@ -40,7 +46,9 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
   useEffect(() => {
     let active = true;
     Promise.all([
-      publicHotelApi.getRoomTypes(),
+      attempt === 0 && initialRoomTypes
+        ? Promise.resolve(initialRoomTypes)
+        : publicHotelApi.getRoomTypes(),
       publicHotelApi.searchAvailability({
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
@@ -60,7 +68,7 @@ export function HotelSearchResults({ initialStay }: { initialStay: HotelPublicSt
         if (active) setResponse({ key: requestKey, roomTypes: null, results: null, error: humanizeApiError(cause) });
       });
     return () => { active = false; };
-  }, [attempt, stay.checkIn, stay.checkOut, stay.adults, stay.children, stay.roomCount, requestKey]);
+  }, [attempt, initialRoomTypes, stay.checkIn, stay.checkOut, stay.adults, stay.children, stay.roomCount, requestKey]);
 
   const typeById = useMemo(() => new Map((roomTypes ?? []).map((roomType) => [roomType.id, roomType])), [roomTypes]);
   const availableRows = useMemo(() => (results ?? [])

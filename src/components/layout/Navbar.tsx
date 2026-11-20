@@ -1,22 +1,21 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { MoonStar, SunMedium } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { preserveHotelSearch as buildHotelSearchHref } from "@/lib/hotelPublicUtils";
+import { ThemeToggle } from "./ThemeToggle";
 
 const links = [
   { href: "/", label: "Home" },
   { href: "/#restaurant", label: "Restaurant" },
-  { href: "/#hours", label: "Hours" },
+  { href: "/#hours", label: "Opening Hours" },
   { href: "/#menu", label: "Menu" },
   { href: "/#chefs", label: "Chefs" },
   { href: "/#testimonials", label: "Testimonials" },
   { href: "/#contact", label: "Contact" },
   { href: "/rooms", label: "Rooms", preserveStay: true },
-  { href: "/rooms#hotel-search", label: "Book a room", preserveStay: true },
 ];
 
 const sectionIds = links
@@ -28,34 +27,12 @@ const bookClass =
 const hotelBookClass =
   "inline-flex h-10 items-center justify-center rounded-full border border-[#e2b64f] bg-[#dbb65f] px-5 text-sm font-semibold text-[#120d0a] transition-colors hover:bg-[#f0ce7d]";
 
-function subscribeToTheme(callback: () => void) {
-  window.addEventListener("restaurant-theme-change", callback);
-  return () => window.removeEventListener("restaurant-theme-change", callback);
-}
-
-function getTheme() {
-  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-}
-
 export default function Navbar({ restaurantName, logoUrl }: { restaurantName: string; logoUrl: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [activeHash, setActiveHash] = useState("");
-  const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => "light");
   const hotelPath = pathname === "/rooms" || pathname.startsWith("/rooms/");
-
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", nextTheme);
-    document.documentElement.style.colorScheme = nextTheme;
-    try {
-      localStorage.setItem("restaurant-theme", nextTheme);
-    } catch {
-      // Theme changes still apply for this page when storage is unavailable.
-    }
-    window.dispatchEvent(new Event("restaurant-theme-change"));
-  };
 
   useEffect(() => {
     if (pathname !== "/") return;
@@ -158,29 +135,15 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
             );
           })}
 
-          <button
-            type="button"
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            onClick={toggleTheme}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : "border-border bg-background/80 text-foreground"}`}
-          >
-            {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
-          </button>
+          <ThemeToggle className={hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : undefined} />
 
           <Link href="/book" className={hotelPath ? hotelBookClass : bookClass}>
             Book a table
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
-          <button
-            type="button"
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            onClick={toggleTheme}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-accent/10 ${hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : "border-border bg-background/80 text-foreground"}`}
-          >
-            {theme === "dark" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
-          </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <ThemeToggle className={hotelPath ? "border-hotel-border bg-hotel-card text-hotel-accent" : undefined} />
 
           <button
             type="button"

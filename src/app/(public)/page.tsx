@@ -13,8 +13,6 @@ import { SharedRestaurantViewerSlot } from "@/components/SharedRestaurantViewer"
 import {
   HotelAmenityList,
   HotelRoomTypeCard,
-  HotelSectionHeading,
-  HotelStaySearchForm,
 } from "@/components/hotel-public/HotelPublicShared";
 import { hotelOutlineLinkClass, hotelPageClass } from "@/components/hotel-public/hotelPublicStyles";
 import {
@@ -77,8 +75,8 @@ export default async function HomePage() {
   const featuredAmenities = [...amenitiesById.values()].slice(0, 6);
 
   return (
-    <>
-      <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] overflow-hidden border-b border-[#d7ad58]/60">
+    <div className="landing-page">
+      <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] scroll-mt-20 overflow-hidden border-b border-[#d7ad58]/60">
         <Image
           src={profile?.photo_url || "/images/restaurant-hero.png"}
           alt=""
@@ -88,8 +86,6 @@ export default async function HomePage() {
           quality={90}
           className="absolute inset-0 -z-20 size-full object-cover object-[58%_center]"
         />
-        <div aria-hidden="true" className="public-hero-overlay absolute inset-0 -z-10" />
-
         <div className="flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-16 sm:px-8 md:py-20 lg:px-12">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[0.32em] text-white">Reservations</p>
@@ -107,13 +103,13 @@ export default async function HomePage() {
                   <ArrowRight className="hero-cta-arrow" />
                 </span>
               </Link>
-              <Link href="/#menu" className={`hero-cta hero-cta-secondary !text-foreground ${ctaSize}`}>
+              <Link href="/#menu" className={`hero-cta hero-cta-secondary ${ctaSize}`}>
                 <Utensils aria-hidden="true" className="hero-cta-icon" />
                 <span aria-hidden="true" className="hero-cta-divider" />
                 <span className="hero-cta-label">View menu</span>
                 <ArrowRight aria-hidden="true" className="hero-cta-arrow" />
               </Link>
-              <Link href="/rooms#hotel-search" className={`hero-cta hero-cta-secondary !text-foreground ${ctaSize}`}>
+              <Link href="/rooms#hotel-search" className={`hero-cta hero-cta-secondary ${ctaSize}`}>
                 <BedDouble aria-hidden="true" className="hero-cta-icon" />
                 <span aria-hidden="true" className="hero-cta-divider" />
                 <span className="hero-cta-label">Stay with us</span>
@@ -124,14 +120,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="home-hotel-search" className={`${hotelPageClass} border-b border-hotel-border/60 py-12 md:py-16`}>
+      <section id="home-hotel-search" className={`${hotelPageClass} border-b border-hotel-border/60 py-10 md:py-12`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <HotelSectionHeading before="Stay with" accent="us" subtitle="Find a room for your next visit. No account needed." />
-          <div className="rounded-[24px] border border-hotel-border bg-hotel-card p-4 sm:p-6">
-            <HotelStaySearchForm initialStay={hotelStay} />
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="font-serif text-2xl font-semibold">Featured <span className="italic text-hotel-accent">rooms</span></h2>
               <p className="mt-1 text-sm text-hotel-muted">Thoughtful spaces for a restorative stay.</p>
@@ -139,10 +130,10 @@ export default async function HomePage() {
             <Link href="/rooms" className={hotelOutlineLinkClass}>Explore all rooms</Link>
           </div>
           {hotelRoomTypesResult.failed
-            ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. You can still search dates above.</p>
+            ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. Please try again later.</p>
             : hotelRoomTypes.length
-              ? <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                  {hotelRoomTypes.slice(0, 4).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} />)}
+              ? <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {hotelRoomTypes.slice(0, 3).map((roomType) => <HotelRoomTypeCard key={roomType.id} roomType={roomType} stay={hotelStay} includeStayInLinks={false} compact />)}
                 </div>
               : <p className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Room details are being prepared. Check back soon.</p>}
 
@@ -226,7 +217,7 @@ export default async function HomePage() {
         hours={hours}
         hoursFailed={hoursResult.failed}
       />
-    </>
+    </div>
   );
 }
 
@@ -255,7 +246,7 @@ function TestimonialsFallback() {
       <div className={containerClass}>
         <h2 id="guest-stories-loading-heading" className="mb-6 text-center font-serif text-4xl font-semibold">Guest Stories</h2>
         <div className="mb-6 flex justify-center"><LoadingStatus label="Loading guest stories" /></div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((item) => <Skeleton key={item} className="h-72 rounded-2xl" />)}
         </div>
       </div>
@@ -293,7 +284,7 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
           <InlineFailure section="opening hours" />
         ) : (
           <div className="premium-card mx-auto max-w-5xl rounded-[28px] border border-[#d2a64c] p-4 shadow-[0_0_0_1px_rgba(210,166,76,0.22),0_0_30px_rgba(210,166,76,0.08)] md:p-6">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {orderedHours.map((day) => {
                 const dayName = DAYS[day.day_of_week] ?? `Day ${day.day_of_week}`;
                 const timeText = day.is_closed ? "Closed" : `${day.open_time} – ${day.close_time}`;

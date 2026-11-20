@@ -41,12 +41,12 @@ describe('POST /api/internal/revalidate-public-content', () => {
       new Request('http://localhost/api/internal/revalidate-public-content', {
         method: 'POST',
         headers: { authorization: 'Bearer test-secret' },
-        body: JSON.stringify({ tags: ['public:menu', 'public:menu', 'public:layout'] }),
+        body: JSON.stringify({ tags: ['public:menu', 'public:menu', 'public:hotel-room-types'] }),
       }),
     );
 
     expect(response.status).toBe(200);
     expect(revalidateTag).toHaveBeenNthCalledWith(1, 'public:menu', { expire: 0 });
-    expect(revalidateTag).toHaveBeenNthCalledWith(2, 'public:layout', { expire: 0 });
+    expect(revalidateTag).toHaveBeenNthCalledWith(2, 'public:hotel-room-types', { expire: 0 });
   });
 });

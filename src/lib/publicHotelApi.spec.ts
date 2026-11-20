@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
@@ -11,16 +11,45 @@ describe("public hotel booking API", () => {
     apiMock.mockResolvedValue({});
   });
 
-  it("reads public room data without caching", async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("caches public room metadata on the server and keeps availability live", async () => {
     await publicHotelApi.getRoomTypes();
     await publicHotelApi.getRoomType("room-type/id");
+    await publicHotelApi.searchAvailability({
+      checkIn: "2026-11-20",
+      checkOut: "2026-11-21",
+      adults: 2,
+      children: 0,
+    });
 
-    expect(apiMock).toHaveBeenNthCalledWith(1, "/hotel/room-types", { cache: "no-store" });
+    const cache = { next: { revalidate: 60, tags: ["public:hotel-room-types"] } };
+    expect(apiMock).toHaveBeenNthCalledWith(1, "/hotel/room-types", cache);
     expect(apiMock).toHaveBeenNthCalledWith(
       2,
       "/hotel/room-types/room-type%2Fid",
-      { cache: "no-store" },
+      cache,
     );
+    expect(apiMock).toHaveBeenNthCalledWith(3, "/hotel/availability", {
+      method: "POST",
+      body: JSON.stringify({
+        checkIn: "2026-11-20",
+        checkOut: "2026-11-21",
+        adults: 2,
+        children: 0,
+      }),
+      cache: "no-store",
+    });
+  });
+
+  it("keeps browser room type refreshes uncached", async () => {
+    vi.stubGlobal("window", {});
+
+    await publicHotelApi.getRoomTypes();
+
+    expect(apiMock).toHaveBeenCalledWith("/hotel/room-types", { cache: "no-store" });
   });
 
   it("uses the public booking endpoints for create, lookup, and cancellation", async () => {

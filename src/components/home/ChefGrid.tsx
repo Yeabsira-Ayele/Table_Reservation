@@ -22,11 +22,11 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
       </header>
 
       {chefs.length ? (
-        <ul className="mx-7 grid auto-rows-fr items-stretch gap-x-6 gap-y-5 sm:mx-10 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid min-w-0 auto-rows-fr items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
           {chefs.map((chef) => (
             <li
               key={chef.chef_id}
-              className="premium-card group relative isolate flex h-full flex-col overflow-hidden rounded-[2rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-6"
+              className="premium-card group relative isolate flex h-full min-w-0 flex-col overflow-hidden rounded-[2rem] border p-4 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-5 xl:p-6"
             >
               <svg aria-hidden="true" viewBox="0 0 100 180" className="pointer-events-none absolute left-2 top-12 -z-10 h-32 w-16 text-[#d3a33c]/35 sm:h-40 sm:w-20">
                 <path d="M8 172C35 128 43 76 81 10M23 139C8 123 7 107 7 93C22 101 31 114 28 130M39 106C28 88 31 71 35 58C49 70 54 84 47 100M56 74C48 58 54 42 61 29C72 44 74 58 65 70" fill="none" stroke="currentColor" strokeWidth="3" />
@@ -35,7 +35,7 @@ export function ChefGrid({ chefs }: { chefs: PublicChef[] }) {
                 <path d="M8 172C35 128 43 76 81 10M23 139C8 123 7 107 7 93C22 101 31 114 28 130M39 106C28 88 31 71 35 58C49 70 54 84 47 100M56 74C48 58 54 42 61 29C72 44 74 58 65 70" fill="none" stroke="currentColor" strokeWidth="3" />
               </svg>
 
-              <div className="relative mx-auto mt-1 aspect-square w-[min(68%,12rem)] overflow-hidden rounded-full border-[4px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)] sm:w-[min(72%,13rem)]">
+              <div className="relative mx-auto mt-1 aspect-square w-[min(68%,10rem)] overflow-hidden rounded-full border-[4px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)] md:w-[min(72%,12rem)]">
                 {chef.photo_url ? (
                   <LoadingImage
                     src={chef.photo_url}

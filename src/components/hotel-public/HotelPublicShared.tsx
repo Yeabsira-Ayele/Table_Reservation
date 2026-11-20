@@ -242,6 +242,7 @@ export function HotelRoomTypeCard({
   capacityWarning = false,
   includeStayInLinks = true,
   disableBooking = false,
+  compact = false,
 }: {
   roomType: PublicHotelRoomType;
   stay: HotelPublicStay;
@@ -253,6 +254,7 @@ export function HotelRoomTypeCard({
   capacityWarning?: boolean;
   includeStayInLinks?: boolean;
   disableBooking?: boolean;
+  compact?: boolean;
 }) {
   const nights = hotelStayNights(stay);
   const selectedStay = { ...stay, roomCount: roomCount ?? stay.roomCount };
@@ -261,14 +263,14 @@ export function HotelRoomTypeCard({
   const bookDisabled = availability?.availableCount === 0 || checkingAvailability || capacityWarning || disableBooking;
   return (
     <article className={`${hotelCardClass} flex h-full flex-col overflow-hidden`}>
-      <Link href={href} aria-label={`View ${roomType.name}`} className="group relative block aspect-[4/3] overflow-hidden">
+      <Link href={href} aria-label={`View ${roomType.name}`} className={`group relative block overflow-hidden ${compact ? "aspect-[16/10]" : "aspect-[4/3]"}`}>
         {roomType.coverImage?.url
           ? <LoadingImage src={roomType.coverImage.url} alt={roomType.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover transition duration-500 group-hover:scale-[1.03]" />
           : <div className="grid size-full place-items-center bg-hotel-soft text-hotel-accent"><BedDouble className="size-12" /></div>}
         <span className="absolute left-3 top-3 rounded-full border border-hotel-accent/70 bg-hotel-background/80 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-hotel-accent">Room</span>
       </Link>
-      <div className="flex flex-1 flex-col p-5">
+      <div className={`flex flex-1 flex-col ${compact ? "p-4" : "p-5"}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-serif text-xl font-semibold">{roomType.name}</h3>
@@ -298,7 +300,7 @@ export function HotelRoomTypeCard({
             roomCount={roomCount ?? 1} />}
           {availability && <p className="mt-2 text-xs text-hotel-muted">Up to {Math.min(MAX_PUBLIC_HOTEL_ROOMS, availability.availableCount)} rooms available for these dates.</p>}
         </div>}
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <div className={`${compact ? "mt-4" : "mt-5"} grid grid-cols-2 gap-2`}>
           <Link href={href} className={`${hotelOutlineLinkClass} px-2 text-center`}>View details</Link>
           <Link href={bookingHref} aria-disabled={bookDisabled}
             onClick={(event) => { if (bookDisabled) event.preventDefault(); }}

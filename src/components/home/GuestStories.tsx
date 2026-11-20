@@ -49,12 +49,12 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
         </p>
       ) : testimonials.length ? (
         <>
-          <div className="relative px-7 sm:px-10">
-            <ul key={currentIndex} className="content-transition grid items-stretch gap-x-6 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="relative px-6 sm:px-8">
+            <ul key={currentIndex} className="content-transition grid min-w-0 items-stretch gap-x-4 gap-y-16 md:grid-cols-2 xl:grid-cols-3 xl:gap-x-6">
               {visibleStories.map((person, slot) => (
                 <li
                   key={person.testimonial_id}
-                  className={`premium-card group relative mt-14 flex min-h-[21rem] flex-col items-center rounded-[1.7rem] border px-5 pb-5 pt-[4.25rem] text-center shadow-[0_16px_38px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-1 hover:border-[#edbd55] hover:shadow-[0_20px_44px_rgba(0,0,0,0.35)] ${slot > 0 ? "hidden sm:flex" : ""} ${slot > 1 ? "hidden lg:flex" : ""} ${visibleStories.length === 1 ? "mx-auto w-full max-w-md" : ""}`}
+                  className={`premium-card group relative mt-14 flex min-h-[21rem] min-w-0 flex-col items-center rounded-[1.7rem] border px-4 pb-5 pt-[4.25rem] text-center shadow-[0_16px_38px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-1 hover:border-[#edbd55] hover:shadow-[0_20px_44px_rgba(0,0,0,0.35)] sm:px-5 ${slot > 0 ? "hidden md:flex" : ""} ${slot > 1 ? "hidden xl:flex" : ""} ${visibleStories.length === 1 ? "mx-auto w-full max-w-md" : ""}`}
                 >
                   <div className="absolute left-1/2 top-0 z-10 size-28 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-[4px] border-[#e0ae42] bg-[#241b0e] p-1 shadow-[0_0_0_3px_rgba(224,174,66,0.16),0_8px_24px_rgba(0,0,0,0.5)]">
                     {person.photo_url ? (
@@ -73,7 +73,7 @@ export function GuestStories({ testimonials, failed }: GuestStoriesProps) {
                   </div>
 
                   <Quote aria-hidden="true" className="absolute left-6 top-8 size-8 fill-[#dca638]/25 text-[#e5ad3e]" />
-                  <p className="flex-1 whitespace-pre-line pt-3 font-serif text-base italic leading-relaxed sm:text-lg">
+                  <p className="flex-1 break-words whitespace-pre-line pt-3 font-serif text-base italic leading-relaxed sm:text-lg">
                     {person.description}
                   </p>
                   <div aria-hidden="true" className="relative mt-5 h-px w-full max-w-52 bg-gradient-to-r from-transparent via-[#d6a53a] to-transparent">

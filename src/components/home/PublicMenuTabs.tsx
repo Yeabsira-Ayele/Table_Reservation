@@ -53,13 +53,13 @@ export default function PublicMenuTabs({
         ))}
       </div>
       {categories.map((category) => category.category_id === categoryId && (
-        <ul key={category.category_id} id={`menu-panel-${category.category_id}`} role="tabpanel" aria-labelledby={`menu-tab-${category.category_id}`} className="mx-7 content-transition grid auto-rows-fr items-stretch gap-x-6 gap-y-5 sm:mx-10 sm:grid-cols-2 xl:grid-cols-3">
+        <ul key={category.category_id} id={`menu-panel-${category.category_id}`} role="tabpanel" aria-labelledby={`menu-tab-${category.category_id}`} className="content-transition grid min-w-0 auto-rows-fr items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
           {filtered.map((item) => (
-            <li key={item.food_id} className="premium-card group relative isolate h-full overflow-hidden rounded-[2rem] border p-5 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-6">
+            <li key={item.food_id} className="premium-card group relative isolate h-full min-w-0 overflow-hidden rounded-[2rem] border p-4 shadow-[0_18px_42px_rgba(0,0,0,0.18)] transition duration-300 hover:-translate-y-1 hover:border-[#e1b54c] hover:shadow-[0_22px_48px_rgba(0,0,0,0.3)] sm:p-5 xl:p-6">
               <svg aria-hidden="true" viewBox="0 0 100 180" className="pointer-events-none absolute left-1 top-2 -z-10 h-40 w-20 text-[#d3a33c]/20">
                 <path d="M8 172C35 128 43 76 81 10M23 139C8 123 7 107 7 93C22 101 31 114 28 130M39 106C28 88 31 71 35 58C49 70 54 84 47 100M56 74C48 58 54 42 61 29C72 44 74 58 65 70" fill="none" stroke="currentColor" strokeWidth="3" />
               </svg>
-              <div className="relative mx-auto mt-1 aspect-square w-[min(76%,15.5rem)] overflow-hidden rounded-full border-[5px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)]">
+              <div className="relative mx-auto mt-1 aspect-square w-[min(70%,12rem)] overflow-hidden rounded-full border-[5px] border-[#d6a53a] bg-[#21190d] p-1 shadow-[0_0_0_3px_rgba(214,165,58,0.16),0_12px_30px_rgba(0,0,0,0.4)] sm:w-[min(72%,13rem)]">
                 {item.photo_url ? (
                   <LoadingImage src={item.photo_url} alt={item.name} fill sizes="(max-width: 640px) 72vw, (max-width: 1280px) 38vw, 260px" className="rounded-full object-cover transition duration-500 group-hover:scale-105" />
                 ) : (

@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { PUBLIC_CACHE_TAGS } from "@/lib/publicCacheTags";
 
 export interface PublicHotelAmenity {
   id: string;
@@ -89,11 +90,17 @@ function amenityQuery(amenityIds?: string[]) {
   return `?${query.toString()}`;
 }
 
+function roomTypeCacheOptions() {
+  return typeof window === "undefined"
+    ? { next: { revalidate: 60, tags: [PUBLIC_CACHE_TAGS.hotelRoomTypes] } }
+    : { cache: "no-store" as const };
+}
+
 export const publicHotelApi = {
   getRoomTypes: (amenityIds?: string[]) =>
-    api<PublicHotelRoomType[]>(`/hotel/room-types${amenityQuery(amenityIds)}`, { cache: "no-store" }),
+    api<PublicHotelRoomType[]>(`/hotel/room-types${amenityQuery(amenityIds)}`, roomTypeCacheOptions()),
   getRoomType: (id: string) =>
-    api<PublicHotelRoomType>(`/hotel/room-types/${encodeURIComponent(id)}`, { cache: "no-store" }),
+    api<PublicHotelRoomType>(`/hotel/room-types/${encodeURIComponent(id)}`, roomTypeCacheOptions()),
   searchAvailability: (body: PublicHotelAvailabilityRequest) =>
     api<PublicHotelAvailabilityRoomType[]>("/hotel/availability", {
       method: "POST",

@@ -22,9 +22,11 @@ import {
 export function HotelRoomsListing({
   initialStay,
   hasInitialSearch,
+  initialRoomTypes,
 }: {
   initialStay: HotelPublicStay;
   hasInitialSearch: boolean;
+  initialRoomTypes: PublicHotelRoomType[] | null;
 }) {
   const [stay, setStay] = useState(initialStay);
   const [hasSearch, setHasSearch] = useState(hasInitialSearch);
@@ -35,7 +37,7 @@ export function HotelRoomsListing({
     attempt: number;
     data: PublicHotelRoomType[] | null;
     error: string | null;
-  }>({ attempt: -1, data: null, error: null });
+  }>({ attempt: initialRoomTypes ? 0 : -1, data: initialRoomTypes, error: null });
   const [availabilityState, setAvailabilityState] = useState<{
     key: string;
     data: PublicHotelAvailabilityRoomType[] | null;
@@ -52,12 +54,13 @@ export function HotelRoomsListing({
   const loadingAvailability = hasSearch && availabilityState.key !== availabilityKey;
 
   useEffect(() => {
+    if (attempt === 0 && initialRoomTypes) return;
     let active = true;
     publicHotelApi.getRoomTypes()
       .then((rows) => { if (active) setRoomTypesState({ attempt, data: rows, error: null }); })
       .catch((cause: unknown) => { if (active) setRoomTypesState({ attempt, data: null, error: humanizeApiError(cause) }); });
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, initialRoomTypes]);
 
   useEffect(() => {
     if (!hasSearch) return;
