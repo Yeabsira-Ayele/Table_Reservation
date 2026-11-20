@@ -93,7 +93,17 @@ function publicApi<T>(path: string, tags: string[]): Promise<T> {
 
 export const getOpeningHours = () => api<OpeningHour[]>('/admin/opening-hours');
 export const updateOpeningHours = (days: OpeningHour[]) =>
-  api<OpeningHour[]>('/admin/opening-hours', { method: 'PUT', body: JSON.stringify({ days }) });
+  api<OpeningHour[]>('/admin/opening-hours', {
+    method: 'PUT',
+    body: JSON.stringify({
+      days: days.map(({ day_of_week, is_closed, open_time, close_time }) => ({
+        day_of_week,
+        is_closed,
+        open_time,
+        close_time,
+      })),
+    }),
+  });
 
 export const getFoodCategories = () => api<FoodCategory[]>('/admin/food-categories');
 export const createFoodCategory = (name: string) =>

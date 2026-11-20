@@ -10,6 +10,7 @@ import {
   getPublicHours,
   getPublicProfile,
   getPublicTestimonials,
+  updateOpeningHours,
 } from './contentApi';
 import { PUBLIC_CACHE_TAGS } from './publicCacheTags';
 
@@ -46,6 +47,37 @@ describe('public content cache tags', () => {
     });
     expect(api).toHaveBeenNthCalledWith(6, '/testimonials', {
       next: { revalidate: 60, tags: [PUBLIC_CACHE_TAGS.testimonials] },
+    });
+  });
+
+  describe('opening hours updates', () => {
+    beforeEach(() => {
+      api.mockReset();
+      api.mockResolvedValue([]);
+    });
+
+    it('sends only the fields accepted by the update DTO', async () => {
+      const days = [0, 1, 2, 3, 4, 5, 6].map((day_of_week) => ({
+        id: day_of_week + 1,
+        day_of_week,
+        is_closed: false,
+        open_time: '10:00',
+        close_time: '18:00',
+      }));
+
+      await updateOpeningHours(days);
+
+      expect(api).toHaveBeenCalledWith('/admin/opening-hours', {
+        method: 'PUT',
+        body: JSON.stringify({
+          days: days.map(({ day_of_week, is_closed, open_time, close_time }) => ({
+            day_of_week,
+            is_closed,
+            open_time,
+            close_time,
+          })),
+        }),
+      });
     });
   });
 });
