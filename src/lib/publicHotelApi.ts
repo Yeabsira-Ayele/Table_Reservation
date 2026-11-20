@@ -58,7 +58,7 @@ export interface PublicHotelBookingResult {
   bookingReference: string;
   checkInDate: string;
   checkOutDate: string;
-  status: "pending";
+  status: "pending" | "confirmed";
   roomType: { name: string };
   roomCount: number;
   totalAmount: string | null;

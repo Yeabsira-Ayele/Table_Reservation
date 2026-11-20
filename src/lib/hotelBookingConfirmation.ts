@@ -71,7 +71,7 @@ export function parseHotelBookingConfirmation(
     typeof booking.bookingReference !== "string" ||
     typeof booking.checkInDate !== "string" ||
     typeof booking.checkOutDate !== "string" ||
-    booking.status !== "pending" ||
+    (booking.status !== "pending" && booking.status !== "confirmed") ||
     !Number.isInteger(booking.roomCount) ||
     !Array.isArray(booking.rooms) ||
     booking.rooms.length !== booking.roomCount ||

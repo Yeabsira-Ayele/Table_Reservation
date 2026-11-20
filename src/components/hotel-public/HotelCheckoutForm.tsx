@@ -156,7 +156,7 @@ export function HotelCheckoutForm({
         router.push("/rooms/confirmation");
       } catch {
         setBooking(result);
-        setFormError("Your booking was submitted, but this browser could not save the confirmation details. Keep the reference below and the phone number you used.");
+        setFormError("Your booking was confirmed, but this browser could not save the confirmation details. Keep the reference below and the phone number you used.");
       }
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -175,8 +175,10 @@ export function HotelCheckoutForm({
   if (booking) return (
     <div className={`${hotelPageClass} min-h-[65vh] px-4 py-10 sm:px-6 sm:py-14`}>
       <div className={`${hotelCardClass} mx-auto max-w-2xl p-6 sm:p-8`}>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Request received</p>
-        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-hotel-accent">pending</span></h2>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">
+          {booking.status === "confirmed" ? "Booking confirmed" : "Booking request received"}
+        </p>
+        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-hotel-accent">{booking.status}</span></h2>
         <p className="mt-3 text-sm leading-relaxed text-hotel-muted">{formError}</p>
         <div className="mt-6 rounded-2xl border border-hotel-border bg-hotel-background p-4">
           <p className="text-sm text-hotel-muted">Booking reference</p>
@@ -268,10 +270,10 @@ export function HotelCheckoutForm({
             </div>}
             <Button type="submit" loading={busy} disabled={busy || availabilityLoading || Boolean(availabilityError) || !availableCount || roomCount > (availableCount ?? 0) || !fits}
               className="h-12 w-full rounded-full bg-[#dbb65f] text-[#120d0a] hover:bg-[#f0ce7d]">
-              {busy ? "Sending request" : "Request this stay"}
+              {busy ? "Booking your stay" : "Book this stay"}
             </Button>
             <p className="text-center text-xs leading-relaxed text-hotel-muted">
-              Your request starts as pending. Pending requests can be cancelled; confirmed stays can be cancelled more than 48 hours before check-in.
+              Availability is checked when you book. If rooms are available, your stay is confirmed immediately. Confirmed stays can be cancelled more than 48 hours before check-in.
             </p>
           </form>
 

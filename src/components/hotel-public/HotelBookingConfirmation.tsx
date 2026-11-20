@@ -64,6 +64,7 @@ export function HotelBookingConfirmation() {
   }
 
   const { booking, guestName, roomType, adults, children } = parsed.confirmation;
+  const isConfirmed = booking.status === "confirmed";
   const nights = hotelStayNights({ checkIn: booking.checkInDate, checkOut: booking.checkOutDate });
   const referenceHref = `/rooms/find?reference=${encodeURIComponent(booking.bookingReference)}`;
 
@@ -82,8 +83,12 @@ export function HotelBookingConfirmation() {
         <div className="mb-4 grid size-12 place-items-center rounded-full border border-hotel-border bg-[#dbb65f] text-[#120d0a]">
           <Check aria-hidden="true" className="size-6" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Booking request received</p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">Your stay is <span className="italic text-hotel-accent">pending</span></h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">
+          {isConfirmed ? "Booking confirmed" : "Booking request received"}
+        </p>
+        <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
+          Your stay is <span className="italic text-hotel-accent">{booking.status}</span>
+        </h1>
         <p className="mt-3 text-sm leading-relaxed text-hotel-muted">
           Save this reference and the phone number you used. You’ll need both to find or manage your booking.
         </p>
