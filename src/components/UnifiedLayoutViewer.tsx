@@ -135,7 +135,9 @@ export function UnifiedLayoutRenderer({
 
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0, 0);
-    controls.enableDamping = true;
+    controls.enableDamping = false;
+    const onWheel = (event: WheelEvent) => event.stopImmediatePropagation();
+    canvas.addEventListener('wheel', onWheel, { capture: true, passive: true });
     const defaultMaxPolarAngle = Math.PI / 2.05;
     controls.maxPolarAngle = defaultMaxPolarAngle;
 
@@ -388,6 +390,7 @@ export function UnifiedLayoutRenderer({
       visibilityObserver.disconnect();
       document.removeEventListener('visibilitychange', onDocumentVisibilityChange);
       controls.removeEventListener('change', onControlChange);
+      canvas.removeEventListener('wheel', onWheel, true);
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
