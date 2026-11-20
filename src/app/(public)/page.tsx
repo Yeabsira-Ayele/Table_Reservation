@@ -122,12 +122,25 @@ export default async function HomePage() {
 
       <section id="home-hotel-search" className={`${hotelPageClass} border-b border-hotel-border/60 py-10 md:py-12`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-2xl font-semibold">Featured <span className="italic text-hotel-accent">rooms</span></h2>
-              <p className="mt-1 text-sm text-hotel-muted">Thoughtful spaces for a restorative stay.</p>
+          <div className="relative">
+            <header className="text-center">
+              <div aria-hidden="true" className="mb-1 flex items-center justify-center gap-5 text-premium-accent">
+                <span className="h-px w-20 bg-gradient-to-r from-transparent to-current sm:w-36" />
+                <BedDouble className="size-10 stroke-[1.7]" />
+                <span className="h-px w-20 bg-gradient-to-l from-transparent to-current sm:w-36" />
+              </div>
+              <h2 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+                Featured <span className="font-serif italic font-medium text-hotel-accent">rooms</span>
+              </h2>
+              <div className="mt-2 flex items-center justify-center gap-4 text-hotel-muted">
+                <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-premium-accent" />
+                <p className="font-serif text-lg italic text-premium-accent">Thoughtful spaces for a restorative stay.</p>
+                <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-premium-accent" />
+              </div>
+            </header>
+            <div className="mt-4 flex justify-end lg:absolute lg:right-0 lg:top-1/2 lg:mt-0 lg:-translate-y-1/2">
+              <Link href="/rooms" className={hotelOutlineLinkClass}>Explore all rooms</Link>
             </div>
-            <Link href="/rooms" className={hotelOutlineLinkClass}>Explore all rooms</Link>
           </div>
           {hotelRoomTypesResult.failed
             ? <p role="status" className="mt-4 rounded-2xl border border-hotel-border bg-hotel-card p-4 text-sm text-hotel-muted">Featured rooms are temporarily unavailable. Please try again later.</p>
@@ -262,17 +275,17 @@ function HoursSection({ hours, failed }: { hours: OpeningHour[] | null; failed: 
                 return (
                   <div
                     key={day.day_of_week}
-                    className="premium-card flex items-center justify-between gap-3 rounded-[20px] border border-premium-border px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5"
+                    className="premium-card flex items-center justify-between gap-3 rounded-[20px] border border-premium-border px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-5 lg:gap-1 lg:px-3"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-premium-border bg-premium-background text-premium-accent shadow-[0_0_0_1px_rgba(210,166,76,0.16)]">
+                    <div className="flex min-w-0 items-center gap-3 lg:gap-2">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-premium-border bg-premium-background text-premium-accent shadow-[0_0_0_1px_rgba(210,166,76,0.16)] lg:h-10 lg:w-10">
                         <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
                       </div>
-                      <span className="truncate text-xl font-medium text-[var(--premium-foreground)] md:text-2xl">{dayName}</span>
+                      <span className="truncate text-xl font-medium text-[var(--premium-foreground)] md:text-2xl lg:overflow-visible lg:text-clip lg:text-base lg:whitespace-nowrap">{dayName}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base">
-                      <Clock3 className="h-4 w-4 md:h-5 md:w-5" strokeWidth={2.2} />
+                    <div className="flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(215,173,88,0.18)] md:text-base lg:shrink-0 lg:gap-1 lg:px-3 lg:text-sm lg:whitespace-nowrap">
+                      <Clock3 className="h-4 w-4 md:h-5 md:w-5 lg:h-4 lg:w-4" strokeWidth={2.2} />
                       <span>{timeText}</span>
                     </div>
                   </div>
