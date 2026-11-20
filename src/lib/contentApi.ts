@@ -60,6 +60,21 @@ export interface RestaurantProfile {
   configured?: boolean;
 }
 
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  status: 'unread' | 'read';
+  createdAt: string;
+}
+
+export interface NewContactMessage {
+  name: string;
+  email: string;
+  message: string;
+}
+
 export interface PublicFoodItem {
   food_id: number;
   name: string;
@@ -156,3 +171,17 @@ export const getPublicChefs = () =>
   publicApi<PublicChef[]>('/chefs', [PUBLIC_CACHE_TAGS.chefs]);
 export const getPublicTestimonials = () =>
   publicApi<PublicTestimonial[]>('/testimonials', [PUBLIC_CACHE_TAGS.testimonials]);
+
+export const submitContactMessage = (value: NewContactMessage) =>
+  api<{ id: string; createdAt: string }>('/contact-messages', {
+    method: 'POST',
+    body: JSON.stringify(value),
+  });
+
+export const getContactMessages = () => api<ContactMessage[]>('/admin/contact-messages');
+
+export const updateContactMessageStatus = (id: string, status: ContactMessage['status']) =>
+  api<ContactMessage>(`/admin/contact-messages/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });

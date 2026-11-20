@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { Button } from "@/components/ui/button";
 import { useAdminRole } from "@/components/admin/AuthGate";
 
-const RESTAURANT_LINKS = [
+const RESTAURANT_LINKS: Array<{ href: string; label: string; privileged?: boolean }> = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/customers", label: "Customers" },
@@ -18,6 +18,7 @@ const RESTAURANT_LINKS = [
   { href: "/admin/menu", label: "Menu" },
   { href: "/admin/chefs", label: "Chefs" },
   { href: "/admin/testimonials", label: "Testimonials" },
+  { href: "/admin/contact-messages", label: "Contact messages", privileged: true },
   { href: "/admin/profile", label: "Restaurant profile" },
   { href: "/admin/settings", label: "Settings" },
 ];
@@ -74,7 +75,7 @@ export function AdminNav() {
 
     return (
       <>
-        {renderLinks(RESTAURANT_LINKS)}
+        {renderLinks(RESTAURANT_LINKS.filter(({ privileged }) => !privileged || canManageTypes))}
         <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hotel</p>
         {hotelLinks}
       </>

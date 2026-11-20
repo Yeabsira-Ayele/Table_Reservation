@@ -10,6 +10,9 @@ import {
   getPublicHours,
   getPublicProfile,
   getPublicTestimonials,
+  getContactMessages,
+  submitContactMessage,
+  updateContactMessageStatus,
   updateOpeningHours,
 } from './contentApi';
 import { PUBLIC_CACHE_TAGS } from './publicCacheTags';
@@ -18,6 +21,38 @@ describe('public content cache tags', () => {
   beforeEach(() => {
     api.mockReset();
     api.mockResolvedValue([]);
+  });
+
+  describe('contact message API', () => {
+    beforeEach(() => {
+      api.mockReset();
+    });
+
+    it('submits messages through the backend', async () => {
+      const message = { name: 'Ada', email: 'ada@example.com', message: 'Hello' };
+      api.mockResolvedValue({ id: 'id-1', createdAt: '2026-01-01T00:00:00.000Z' });
+
+      await submitContactMessage(message);
+
+      expect(api).toHaveBeenCalledWith('/contact-messages', {
+        method: 'POST',
+        body: JSON.stringify(message),
+      });
+    });
+
+    it('uses the protected admin endpoints to list messages and update their status', async () => {
+      const row = { id: 'id-1', name: 'Ada', email: 'ada@example.com', message: 'Hello', status: 'read', createdAt: '2026-01-01T00:00:00.000Z' };
+      api.mockResolvedValueOnce([row]).mockResolvedValueOnce(row);
+
+      await expect(getContactMessages()).resolves.toEqual([row]);
+      await expect(updateContactMessageStatus(row.id, 'read')).resolves.toEqual(row);
+
+      expect(api).toHaveBeenNthCalledWith(1, '/admin/contact-messages');
+      expect(api).toHaveBeenNthCalledWith(2, '/admin/contact-messages/id-1/status', {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'read' }),
+      });
+    });
   });
 
   it('tags each public read with only its related content tag', async () => {

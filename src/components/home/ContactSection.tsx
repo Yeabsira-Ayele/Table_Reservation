@@ -8,10 +8,15 @@ import {
   MessageCircle,
   Phone,
   Send,
+  CheckCircle2,
+  X,
+  XCircle,
   UserRound,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { LoadingStatus } from "@/components/ui/loading";
+import { LoadingStatus, Spinner } from "@/components/ui/loading";
+import { humanizeApiError } from "@/lib/api";
+import { submitContactMessage } from "@/lib/contentApi";
 import type { OpeningHour, RestaurantProfile } from "@/lib/contentApi";
 
 type ContactSectionProps = {
@@ -24,15 +29,18 @@ type ContactSectionProps = {
 export function ContactSection({ profile, profileFailed, hours, hoursFailed }: ContactSectionProps) {
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loadedMapUrl, setLoadedMapUrl] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const mapQuery = profile?.latitude != null && profile.longitude != null
     ? `${profile.latitude},${profile.longitude}`
     : profile?.address;
   const mapHref = mapQuery ? `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}` : null;
   const mapEmbedHref = mapQuery ? `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed` : null;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    if (submitting) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const message = String(formData.get("message") ?? "").trim();
@@ -42,15 +50,17 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
       return;
     }
 
-    if (!profile?.email) {
-      setNotice({ type: "error", text: "The restaurant has not configured a contact email yet." });
-      return;
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      await submitContactMessage({ name, email, message });
+      form.reset();
+      setNotice({ type: "success", text: "Thanks! Your message has been saved for the restaurant team." });
+    } catch (cause) {
+      setNotice({ type: "error", text: humanizeApiError(cause) });
+    } finally {
+      setSubmitting(false);
     }
-
-    const subject = `Website enquiry from ${name}`;
-    const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
-    window.location.href = `mailto:${profile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    setNotice({ type: "success", text: "Your email app should open with the message ready to send." });
   }
 
   return (
@@ -235,31 +245,38 @@ export function ContactSection({ profile, profileFailed, hours, hoursFailed }: C
               </label>
             </div>
 
-            {!profile?.email && (
-              <p className="mt-3 text-sm text-premium-accent">
-                {profileFailed ? "The contact email could not be loaded." : "A contact email has not been configured yet."}
-              </p>
-            )}
-            {notice && (
-              <p role={notice.type === "error" ? "alert" : "status"} className={`mt-3 text-sm ${notice.type === "error" ? "text-danger" : "text-premium-accent"}`}>
-                {notice.text}
-              </p>
-            )}
-
             <button
               type="submit"
-              disabled={!profile?.email}
+              disabled={submitting}
               className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d59b27] via-[#f1c35b] to-[#d59b27] px-5 font-serif text-lg font-semibold text-[#17120a] shadow-[0_5px_18px_rgba(214,165,58,0.22)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-premium-background disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Send aria-hidden="true" className="size-5" />
-              Send Message
+              {submitting ? <><Spinner /><span>Sending message…</span></> : <><Send aria-hidden="true" className="size-5" />Send Message</>}
             </button>
             <p className="mt-3 text-center text-xs leading-relaxed text-premium-muted">
-              Sending opens your email app so you can review and send the message.
+              Your message will be saved for the restaurant team to review.
             </p>
           </form>
         </div>
       </div>
+      {notice && (
+        <div className="fixed bottom-4 right-4 z-[100] w-[min(24rem,calc(100vw-2rem))]">
+          <div
+            role={notice.type === "error" ? "alert" : "status"}
+            aria-live={notice.type === "error" ? "assertive" : "polite"}
+            className={`flex items-start gap-3 rounded-xl border bg-card p-4 text-sm text-foreground shadow-lg ${
+              notice.type === "success" ? "border-success/50" : "border-danger/50"
+            }`}
+          >
+            {notice.type === "success"
+              ? <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
+              : <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-danger" />}
+            <p className="min-w-0 flex-1">{notice.text}</p>
+            <button type="button" aria-label="Dismiss notification" onClick={() => setNotice(null)} className="rounded p-1 text-muted-foreground hover:bg-soft hover:text-foreground">
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
