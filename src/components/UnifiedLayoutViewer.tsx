@@ -17,6 +17,11 @@ import {
 } from '@/three/UnifiedLayout';
 import { disposeModelResources } from '@/three/disposeModelResources';
 import { applyRestaurantLighting } from '@/three/lighting';
+import {
+  createRestaurantCameraViewController,
+  type RestaurantCameraViewController,
+  type RestaurantViewMode,
+} from '@/three/cameraView';
 import type { BookingPeopleLayer } from '@/three/BookingPeopleLayer';
 
 interface UnifiedLayoutRendererProps {
@@ -29,6 +34,7 @@ interface UnifiedLayoutRendererProps {
   availabilityPending?: boolean;
   selectedUnitIds?: string[];
   seatedGuestCounts?: Readonly<Record<string, number>>;
+  viewMode?: RestaurantViewMode;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
@@ -47,6 +53,7 @@ export function UnifiedLayoutRenderer({
   availabilityPending = false,
   selectedUnitIds = [],
   seatedGuestCounts,
+  viewMode = '3d',
   emptyStateText = 'No published floor plan.',
   onUnitClick,
   onItemClick,
@@ -66,6 +73,7 @@ export function UnifiedLayoutRenderer({
     availabilityPending,
     selectedUnitIds,
     seatedGuestCounts,
+    viewMode,
     onUnitClick,
     onItemClick,
     onItemPositionChange,
@@ -76,6 +84,7 @@ export function UnifiedLayoutRenderer({
   });
   const layoutGroupRef = useRef<THREE.Group | null>(null);
   const labelsRef = useRef<THREE.Sprite[]>([]);
+  const cameraViewControllerRef = useRef<RestaurantCameraViewController | null>(null);
   const scheduleRenderRef = useRef<() => void>(() => {});
   const syncBookingLayerRef = useRef<(counts: Readonly<Record<string, number>> | undefined) => void>(() => {});
 
@@ -88,6 +97,7 @@ export function UnifiedLayoutRenderer({
       availabilityPending,
       selectedUnitIds,
       seatedGuestCounts,
+      viewMode,
       onUnitClick,
       onItemClick,
       onItemPositionChange,
@@ -126,7 +136,19 @@ export function UnifiedLayoutRenderer({
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0, 0);
     controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2.05;
+    const defaultMaxPolarAngle = Math.PI / 2.05;
+    controls.maxPolarAngle = defaultMaxPolarAngle;
+
+    const cameraViewController = createRestaurantCameraViewController(
+      camera,
+      controls,
+      room,
+      () => latestPropsRef.current.layout.items,
+      defaultMaxPolarAngle,
+      () => scheduleRenderRef.current(),
+    );
+    cameraViewControllerRef.current = cameraViewController;
+    if (current.viewMode === 'top') cameraViewController.setViewMode('top');
 
     let layoutGroup: THREE.Group | null = null;
     const buildLayout = () => {
@@ -206,6 +228,7 @@ export function UnifiedLayoutRenderer({
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      cameraViewController.resize();
       scheduleRender();
     };
     const observer = new ResizeObserver(resize);
@@ -372,6 +395,7 @@ export function UnifiedLayoutRenderer({
       canvas.removeEventListener('pointercancel', onPointerCancel);
       controls.enabled = true;
       controls.dispose();
+      cameraViewControllerRef.current = null;
       layoutGroupRef.current = null;
       labelsRef.current = [];
       scheduleRenderRef.current = () => {};
@@ -391,6 +415,10 @@ export function UnifiedLayoutRenderer({
       canvasRef.current = null;
     };
   }, [catalog, itemById, layout]);
+
+  useEffect(() => {
+    cameraViewControllerRef.current?.setViewMode(viewMode);
+  }, [viewMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -438,6 +466,7 @@ interface UnifiedLayoutViewerProps {
   availabilityPending?: boolean;
   selectedUnitIds?: string[];
   seatedGuestCounts?: Readonly<Record<string, number>>;
+  viewMode?: RestaurantViewMode;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
   onItemClick?: (itemId: string) => void;
@@ -463,6 +492,7 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           availabilityPending={props.availabilityPending}
           selectedUnitIds={props.selectedUnitIds}
           seatedGuestCounts={props.seatedGuestCounts}
+          viewMode={props.viewMode}
           emptyStateText={props.emptyStateText}
           onUnitClick={props.onUnitClick}
           onBookingPeopleError={props.onBookingPeopleError}

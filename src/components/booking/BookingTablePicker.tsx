@@ -108,6 +108,7 @@ export function BookingTablePicker({
       <div className="mt-4 h-[340px] overflow-hidden rounded-xl border border-border md:h-[420px]">
         <SharedRestaurantViewerSlot
           className="h-full"
+          enableViewModes
           interactiveUnits
           unitStates={availableStates}
           availabilityPending={!availability || availabilityLoading}

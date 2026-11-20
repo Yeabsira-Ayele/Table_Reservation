@@ -11,11 +11,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Box, LayoutGrid } from "lucide-react";
 import { LoadingStatus } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 import { useLiveLayout } from "@/hooks/useLiveLayout";
 import { useCatalog } from "@/providers/CatalogProvider";
 import type { UnitStates } from "@/hooks/useUnitInteraction";
 import type { Catalog, LayoutDocument } from "@/types/table";
+import type { RestaurantViewMode } from "@/three/cameraView";
 
 type LayoutRenderer = typeof import("@/components/UnifiedLayoutViewer").UnifiedLayoutRenderer;
 
@@ -25,6 +28,7 @@ export interface SharedRestaurantViewerOptions {
   availabilityPending?: boolean;
   selectedUnitIds?: string[];
   seatedGuestCounts?: Readonly<Record<string, number>>;
+  viewMode?: RestaurantViewMode;
   emptyStateText?: string;
   onUnitClick?: (itemId: string) => void;
 }
@@ -158,6 +162,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
           availabilityPending={activeSlot?.options.availabilityPending}
           selectedUnitIds={activeSlot?.options.selectedUnitIds}
           seatedGuestCounts={activeSlot?.options.seatedGuestCounts}
+          viewMode={activeSlot?.options.viewMode ?? "3d"}
           emptyStateText={activeSlot?.options.emptyStateText ?? "No published floor plan."}
           onUnitClick={activeSlot?.options.onUnitClick}
           onBookingPeopleError={setPeopleError}
@@ -178,7 +183,8 @@ export function SharedRestaurantViewerSlot({
   seatedGuestCounts,
   emptyStateText = "No published floor plan.",
   onUnitClick,
-}: SharedRestaurantViewerOptions & { className?: string }) {
+  enableViewModes = false,
+}: SharedRestaurantViewerOptions & { className?: string; enableViewModes?: boolean }) {
   const context = useContext(SharedViewerContext);
   if (!context) throw new Error("SharedRestaurantViewerSlot must be used within SharedRestaurantViewerProvider.");
   const {
@@ -199,6 +205,7 @@ export function SharedRestaurantViewerSlot({
   } = context;
 
   const id = useId();
+  const [viewMode, setViewMode] = useState<RestaurantViewMode>("3d");
   const hostRef = useRef<HTMLDivElement>(null);
   const options = useMemo(() => ({
     interactiveUnits,
@@ -206,6 +213,7 @@ export function SharedRestaurantViewerSlot({
     availabilityPending,
     selectedUnitIds,
     seatedGuestCounts,
+    viewMode,
     emptyStateText,
     onUnitClick,
   }), [
@@ -214,6 +222,7 @@ export function SharedRestaurantViewerSlot({
     availabilityPending,
     selectedUnitIds,
     seatedGuestCounts,
+    viewMode,
     emptyStateText,
     onUnitClick,
   ]);
@@ -283,6 +292,32 @@ export function SharedRestaurantViewerSlot({
         <p role="alert" className="absolute bottom-2 left-2 right-2 rounded bg-background/90 p-2 text-sm text-danger">
           Couldn&apos;t load seated guest models. {peopleError}
         </p>
+      )}
+      {enableViewModes && (
+        <div role="group" aria-label="Restaurant view mode" className="pointer-events-none absolute right-3 top-3 z-20 flex rounded-xl border border-border bg-background/90 p-1 shadow-lg backdrop-blur">
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === "top" ? "default" : "outline"}
+            aria-pressed={viewMode === "top"}
+            className="pointer-events-auto gap-1.5"
+            onClick={() => setViewMode("top")}
+          >
+            <LayoutGrid aria-hidden="true" />
+            Top View
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === "3d" ? "default" : "outline"}
+            aria-pressed={viewMode === "3d"}
+            className="pointer-events-auto gap-1.5"
+            onClick={() => setViewMode("3d")}
+          >
+            <Box aria-hidden="true" />
+            3D View
+          </Button>
+        </div>
       )}
     </div>
   );

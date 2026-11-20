@@ -12,6 +12,11 @@ import { disposeModelResources } from './disposeModelResources';
 import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
 import { seatPositions } from '@/lib/threeLib/seats';
 import { BookingPeopleLayer } from './BookingPeopleLayer';
+import {
+  configureTopViewCamera,
+  createRestaurantCameraViewController,
+  getTopViewCameraPosition,
+} from './cameraView';
 
 function installCanvasStub() {
   const context = new Proxy({
@@ -103,6 +108,77 @@ function typeFor(modelBuilder: string): ItemTypeDef {
 }
 
 const states: UnitState[] = ['available', 'reserved', 'occupied', 'too_small', 'unavailable'];
+
+describe('restaurant camera views', () => {
+  it('points the top view directly down with the room depth aligned vertically', () => {
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+    const room = createRoom('oak');
+
+    configureTopViewCamera(camera, room, [], 1);
+
+    expect(camera.position.x).toBe(0);
+    expect(camera.position.z).toBe(0);
+    expect(camera.up.toArray()).toEqual([0, 0, -1]);
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    expect(direction.x).toBeCloseTo(0);
+    expect(direction.y).toBeCloseTo(-1);
+    expect(direction.z).toBeCloseTo(0);
+  });
+
+  it('fits the layout width on portrait screens and accounts for tall objects', () => {
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+    const room = createRoom('oak');
+    const tallItem = itemFor(typeFor('roundTable'), 'tall-table', 1, 1, 5);
+    const landscape = getTopViewCameraPosition(camera, room, [], 2);
+    const portrait = getTopViewCameraPosition(camera, room, [], 0.5);
+    const withTallItem = getTopViewCameraPosition(camera, room, [tallItem], 0.5);
+
+    expect(portrait.y).toBeGreaterThan(landscape.y);
+    expect(withTallItem.y).toBeGreaterThan(portrait.y);
+  });
+
+  it('restores the previous 3D orbit pose after returning from top view', () => {
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+    camera.position.set(12, 10, 14);
+    camera.lookAt(1, 0, 2);
+    const initialPosition = camera.position.clone();
+    const initialUp = camera.up.clone();
+    const controls = {
+      target: new THREE.Vector3(1, 0, 2),
+      enableRotate: true,
+      maxPolarAngle: Math.PI / 2.05,
+      update() {
+        camera.lookAt(this.target);
+      },
+    };
+    const onChange = vi.fn();
+    const viewController = createRestaurantCameraViewController(
+      camera,
+      controls,
+      createRoom('oak'),
+      () => [],
+      controls.maxPolarAngle,
+      onChange,
+    );
+
+    viewController.setViewMode('top');
+    expect(controls.enableRotate).toBe(false);
+    expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeCloseTo(-1);
+    camera.aspect = 0.5;
+    viewController.resize();
+    const fittedTopPosition = camera.position.clone();
+
+    viewController.setViewMode('3d');
+
+    expect(camera.position.toArray()).toEqual(initialPosition.toArray());
+    expect(camera.up.toArray()).toEqual(initialUp.toArray());
+    expect(controls.target.toArray()).toEqual([1, 0, 2]);
+    expect(controls.enableRotate).toBe(true);
+    expect(controls.maxPolarAngle).toBeCloseTo(Math.PI / 2.05);
+    expect(fittedTopPosition.y).toBeGreaterThan(initialPosition.y);
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe('unified restaurant renderer', () => {
   afterEach(() => vi.unstubAllGlobals());

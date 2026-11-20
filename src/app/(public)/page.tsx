@@ -175,7 +175,7 @@ export default async function HomePage() {
             </div>
           </header>
           <div className="h-[420px] overflow-hidden rounded-2xl border border-border bg-card md:h-[560px]">
-            <SharedRestaurantViewerSlot />
+            <SharedRestaurantViewerSlot enableViewModes />
           </div>
         </div>
       </section>
