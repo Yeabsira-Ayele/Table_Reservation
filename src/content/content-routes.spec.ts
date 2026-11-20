@@ -13,6 +13,8 @@ import { ProfileController } from './profile/profile.controller.js';
 import { PublicContentController } from './public/public-content.controller.js';
 import { TestimonialsController } from './testimonials/testimonials.controller.js';
 import { UploadsController } from './uploads/uploads.controller.js';
+import { ContactMessagesAdminController } from './contact/contact-messages-admin.controller.js';
+import { ContactMessagesController } from './contact/contact-messages.controller.js';
 
 const VERBS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'ALL', 'OPTIONS', 'HEAD'];
 type Route = { key: string; handler: Function; method: string; path: string };
@@ -35,7 +37,7 @@ const isPublic = (h: Function, ctrl: Function) =>
   (Reflect.getMetadata('authentication:route', h)?.public ??
     Reflect.getMetadata('authentication:route', ctrl)?.public) === true;
 
-const ADMIN_CONTROLLERS = [UploadsController, FoodController, ProfileController, HoursController, ChefsController, TestimonialsController];
+const ADMIN_CONTROLLERS = [UploadsController, FoodController, ProfileController, HoursController, ChefsController, TestimonialsController, ContactMessagesAdminController];
 
 describe('content routes', () => {
   it('every admin content route requires sign-in (none is @Public)', () => {
@@ -60,6 +62,7 @@ describe('content routes', () => {
         'GET /admin/opening-hours', 'PUT /admin/opening-hours',
         'GET /admin/chefs', 'POST /admin/chefs', 'PATCH /admin/chefs/:id', 'DELETE /admin/chefs/:id', 'PATCH /admin/chefs/:id/status',
         'GET /admin/testimonials', 'POST /admin/testimonials', 'PATCH /admin/testimonials/:id', 'DELETE /admin/testimonials/:id', 'PATCH /admin/testimonials/:id/publish',
+        'GET /admin/contact-messages', 'PATCH /admin/contact-messages/:id/status',
       ].sort(),
     );
   });
@@ -72,10 +75,25 @@ describe('content routes', () => {
     for (const r of routes) expect(isPublic(r.handler, PublicContentController), r.key).toBe(true);
   });
 
+  it('allows only public message submission and keeps admin message routes protected', () => {
+    const publicRoutes = routesOf(ContactMessagesController);
+    expect(publicRoutes.map((r) => r.key)).toEqual(['POST /contact-messages']);
+    expect(isPublic(publicRoutes[0].handler, ContactMessagesController)).toBe(true);
+
+    const adminRoutes = routesOf(ContactMessagesAdminController);
+    expect(adminRoutes.map((r) => r.key).sort()).toEqual([
+      'GET /admin/contact-messages',
+      'PATCH /admin/contact-messages/:id/status',
+    ]);
+    for (const route of adminRoutes) {
+      expect(isPublic(route.handler, ContactMessagesAdminController)).toBe(false);
+    }
+  });
+
   it('does not duplicate any route already served by the app', () => {
     const all = [
       AdminController, AuthController, HealthController, LayoutController, ReservationsController,
-      SceneController, TablesController, ...ADMIN_CONTROLLERS, PublicContentController,
+      SceneController, TablesController, ...ADMIN_CONTROLLERS, PublicContentController, ContactMessagesController,
     ].flatMap(routesOf).map((r) => r.key);
     const dupes = all.filter((k, i) => all.indexOf(k) !== i);
     expect(dupes).toEqual([]);

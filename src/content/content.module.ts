@@ -5,6 +5,9 @@ import { CloudinaryService } from './cloudinary/cloudinary.service.js';
 import { ImageCleanupService } from './cloudinary/image-cleanup.service.js';
 import { ChefsController } from './chefs/chefs.controller.js';
 import { ChefsService } from './chefs/chefs.service.js';
+import { ContactMessagesAdminController } from './contact/contact-messages-admin.controller.js';
+import { ContactMessagesController } from './contact/contact-messages.controller.js';
+import { ContactMessagesService } from './contact/contact-messages.service.js';
 import { ContentAccessService } from './content-access.service.js';
 import { FoodController } from './food/food.controller.js';
 import { FoodService } from './food/food.service.js';
@@ -28,6 +31,8 @@ import { UploadsController } from './uploads/uploads.controller.js';
     ChefsController,
     TestimonialsController,
     PublicContentController,
+    ContactMessagesController,
+    ContactMessagesAdminController,
   ],
   providers: [
     CloudinaryService,
@@ -38,6 +43,7 @@ import { UploadsController } from './uploads/uploads.controller.js';
     HoursService,
     ChefsService,
     TestimonialsService,
+    ContactMessagesService,
   ],
 })
 export class ContentModule {}
