@@ -63,8 +63,7 @@ export function HotelBookingConfirmation() {
     );
   }
 
-  const { booking, guestName, roomType, adults, children } = parsed.confirmation;
-  const isConfirmed = booking.status === "confirmed";
+  const { booking, guestName, guestPhone, guestEmail, roomType, adults, children } = parsed.confirmation;
   const nights = hotelStayNights({ checkIn: booking.checkInDate, checkOut: booking.checkOutDate });
   const referenceHref = `/rooms/find?reference=${encodeURIComponent(booking.bookingReference)}`;
 
@@ -83,11 +82,9 @@ export function HotelBookingConfirmation() {
         <div className="mb-4 grid size-12 place-items-center rounded-full border border-hotel-border bg-[#dbb65f] text-[#120d0a]">
           <Check aria-hidden="true" className="size-6" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">
-          {isConfirmed ? "Booking confirmed" : "Booking request received"}
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Booking confirmed</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
-          Your stay is <span className="italic text-hotel-accent">{booking.status}</span>
+          Your stay is <span className="italic text-hotel-accent">confirmed</span>
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-hotel-muted">
           Save this reference and the phone number you used. You’ll need both to find or manage your booking.
@@ -119,7 +116,8 @@ export function HotelBookingConfirmation() {
               <HotelBookingStatusBadge status={booking.status} />
             </div>
             <p className="text-sm text-hotel-muted">{fmtDate(booking.checkInDate)} – {fmtDate(booking.checkOutDate)} · {nights} {nights === 1 ? "night" : "nights"}</p>
-            <p className="text-sm text-hotel-muted">{adults} {adults === 1 ? "adult" : "adults"} · {children} {children === 1 ? "child" : "children"} · {guestName}</p>
+            <p className="text-sm text-hotel-muted">{adults} {adults === 1 ? "adult" : "adults"} · {children} {children === 1 ? "child" : "children"}</p>
+            <p className="text-sm text-hotel-muted">{guestName} · {guestPhone}{guestEmail ? ` · ${guestEmail}` : ""}</p>
             <p className="text-sm text-hotel-muted">{formatHotelMoney(booking.rooms[0]?.nightlyRate)} per room per night</p>
             <p className="font-semibold text-hotel-accent">Total for stay: {formatHotelMoney(booking.totalAmount)}</p>
           </div>

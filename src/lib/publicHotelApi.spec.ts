@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
-import { publicHotelApi } from "./publicHotelApi";
+import { isPublicHotelBookingResult, publicHotelApi } from "./publicHotelApi";
 
 describe("public hotel booking API", () => {
   beforeEach(() => {
@@ -80,5 +80,25 @@ describe("public hotel booking API", () => {
       method: "POST",
       body: JSON.stringify(identity),
     });
+  });
+
+  it("accepts only complete confirmed booking responses", () => {
+    const confirmed = {
+      bookingReference: "HTL-123",
+      checkInDate: "2026-11-20",
+      checkOutDate: "2026-11-22",
+      status: "confirmed",
+      adults: 2,
+      children: 0,
+      customer: { name: "Guest", phone: "+251911000000", email: null },
+      roomType: { name: "Standard" },
+      roomCount: 1,
+      totalAmount: "500.00",
+      rooms: [{ roomType: { name: "Standard" }, nightlyRate: "250.00" }],
+    };
+
+    expect(isPublicHotelBookingResult(confirmed)).toBe(true);
+    expect(isPublicHotelBookingResult({ ...confirmed, status: "pending" })).toBe(false);
+    expect(isPublicHotelBookingResult({ ...confirmed, bookingReference: "" })).toBe(false);
   });
 });

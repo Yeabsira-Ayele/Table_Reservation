@@ -12,7 +12,7 @@ import { fmtDate } from "@/lib/bookingTime";
 import { isValidEmail, isValidPhoneNumber } from "@/lib/bookingValidation";
 import { saveHotelBookingConfirmation } from "@/lib/hotelBookingConfirmation";
 import { formatHotelMoney } from "@/lib/hotelFormat";
-import { publicHotelApi, type PublicHotelBookingResult, type PublicHotelRoomType } from "@/lib/publicHotelApi";
+import { isPublicHotelBookingResult, publicHotelApi, type PublicHotelBookingResult, type PublicHotelRoomType } from "@/lib/publicHotelApi";
 import { hotelStayHref, hotelStayNights, MAX_PUBLIC_HOTEL_ROOMS, type HotelPublicStay } from "@/lib/hotelPublicUtils";
 import {
   hotelCardClass,
@@ -130,7 +130,7 @@ export function HotelCheckoutForm({
     submitLock.current = true;
     setBusy(true);
     try {
-      const result = await publicHotelApi.createBooking({
+      const response = await publicHotelApi.createBooking({
         roomTypeId: roomType.id,
         roomCount,
         checkInDate: stay.checkIn,
@@ -140,12 +140,19 @@ export function HotelCheckoutForm({
         customer: { name: name.trim(), phone: phone.trim(), email: email.trim() || null },
         specialRequests: requests.trim() || null,
       });
+      if (!isPublicHotelBookingResult(response)) {
+        setFormError("The booking could not be verified as confirmed. Please contact the hotel before trying again.");
+        return;
+      }
+      const result = response;
       try {
         saveHotelBookingConfirmation({
           booking: result,
-          adults: stay.adults,
-          children: stay.children,
-          guestName: name.trim(),
+          adults: result.adults,
+          children: result.children,
+          guestName: result.customer.name,
+          guestPhone: result.customer.phone,
+          guestEmail: result.customer.email,
           roomType: {
             id: roomType.id,
             name: roomType.name,
@@ -175,11 +182,15 @@ export function HotelCheckoutForm({
   if (booking) return (
     <div className={`${hotelPageClass} min-h-[65vh] px-4 py-10 sm:px-6 sm:py-14`}>
       <div className={`${hotelCardClass} mx-auto max-w-2xl p-6 sm:p-8`}>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">
-          {booking.status === "confirmed" ? "Booking confirmed" : "Booking request received"}
-        </p>
-        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-hotel-accent">{booking.status}</span></h2>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-hotel-accent">Booking confirmed</p>
+        <h2 className="mt-2 font-serif text-3xl font-semibold">Your stay is <span className="italic text-hotel-accent">confirmed</span></h2>
         <p className="mt-3 text-sm leading-relaxed text-hotel-muted">{formError}</p>
+        <p className="mt-4 text-sm text-hotel-muted">
+          {booking.roomType.name} · {booking.roomCount} {booking.roomCount === 1 ? "room" : "rooms"} · {fmtDate(booking.checkInDate)} – {fmtDate(booking.checkOutDate)}
+        </p>
+        <p className="mt-2 text-sm text-hotel-muted">
+          {booking.adults} {booking.adults === 1 ? "adult" : "adults"} · {booking.children} {booking.children === 1 ? "child" : "children"} · {booking.customer.name} · {booking.customer.phone}
+        </p>
         <div className="mt-6 rounded-2xl border border-hotel-border bg-hotel-background p-4">
           <p className="text-sm text-hotel-muted">Booking reference</p>
           <output aria-label="Booking reference" className="mt-1 block select-all break-all font-serif text-2xl font-semibold tracking-wider text-hotel-accent">{booking.bookingReference}</output>

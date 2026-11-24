@@ -59,11 +59,47 @@ export interface PublicHotelBookingResult {
   bookingReference: string;
   checkInDate: string;
   checkOutDate: string;
-  status: "pending" | "confirmed";
+  status: "confirmed";
+  adults: number;
+  children: number;
+  customer: { name: string; phone: string; email: string | null };
   roomType: { name: string };
   roomCount: number;
   totalAmount: string | null;
   rooms: Array<{ roomType: { name: string }; nightlyRate: string }>;
+}
+
+export function isPublicHotelBookingResult(value: unknown): value is PublicHotelBookingResult {
+  if (!value || typeof value !== "object") return false;
+  const booking = value as Partial<PublicHotelBookingResult>;
+  return (
+    typeof booking.bookingReference === "string" &&
+    booking.bookingReference.trim().length > 0 &&
+    typeof booking.checkInDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(booking.checkInDate) &&
+    typeof booking.checkOutDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(booking.checkOutDate) &&
+    booking.status === "confirmed" &&
+    typeof booking.adults === "number" &&
+    Number.isInteger(booking.adults) &&
+    booking.adults >= 1 &&
+    typeof booking.children === "number" &&
+    Number.isInteger(booking.children) &&
+    booking.children >= 0 &&
+    typeof booking.customer?.name === "string" &&
+    typeof booking.customer.phone === "string" &&
+    (booking.customer.email === null || typeof booking.customer.email === "string") &&
+    typeof booking.roomType?.name === "string" &&
+    typeof booking.roomCount === "number" &&
+    Number.isInteger(booking.roomCount) &&
+    booking.roomCount >= 1 &&
+    Array.isArray(booking.rooms) &&
+    booking.rooms.length === booking.roomCount &&
+    booking.rooms.every((room) =>
+      typeof room?.roomType?.name === "string" && typeof room.nightlyRate === "string",
+    ) &&
+    (booking.totalAmount === null || typeof booking.totalAmount === "string")
+  );
 }
 
 export interface PublicHotelBookingIdentityRequest {
@@ -108,7 +144,7 @@ export const publicHotelApi = {
       cache: "no-store",
     }),
   createBooking: (body: PublicHotelBookingRequest) =>
-    api<PublicHotelBookingResult>("/hotel/bookings", {
+    api<unknown>("/hotel/bookings", {
       method: "POST",
       body: JSON.stringify(body),
     }),
