@@ -180,7 +180,7 @@ export class HotelBookingsService {
       children: dto.children ?? 0,
       roomIds: dto.roomIds,
       specialRequests: dto.specialRequests,
-      status: dto.status ?? HotelReservationStatus.pending,
+      status: HotelReservationStatus.confirmed,
     });
     return this.presentReservation(reservation);
   }

@@ -77,7 +77,7 @@ describe('HotelBookingsService', () => {
     });
   });
 
-  it('creates a booking with server-calculated totals and calls availability in a serializable transaction', async () => {
+  it('auto-confirms new bookings, calculates totals, and checks availability transactionally', async () => {
     tx.hotelRoom.findMany.mockResolvedValue([
       {
         id: roomId,
@@ -102,6 +102,7 @@ describe('HotelBookingsService', () => {
       checkOutDate: '2099-12-03',
       adults: 2,
       roomIds: [roomId],
+      status: HotelReservationStatus.pending,
     });
 
     expect(availability.assertRoomsAvailable).toHaveBeenCalledWith(
@@ -113,7 +114,7 @@ describe('HotelBookingsService', () => {
     expect(tx.hotelReservation.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         totalAmount: new Prisma.Decimal('500.00'),
-        status: HotelReservationStatus.pending,
+        status: HotelReservationStatus.confirmed,
       }),
     });
     expect(tx.reservationRoom.createMany).toHaveBeenCalledWith({

@@ -21,6 +21,8 @@ services:
       # Asked for when you create the Blueprint, never stored in this file:
       - key: DATABASE_URL # your Render Postgres connection string
         sync: false
+      - key: DIRECT_URL # direct, unpooled connection for Prisma migrations
+        sync: false
       - key: CORS_ORIGINS # your frontend address, exact, no trailing slash
         sync: false
       - key: NEXT_CACHE_REVALIDATION_URL # frontend /api/internal/revalidate-public-content URL

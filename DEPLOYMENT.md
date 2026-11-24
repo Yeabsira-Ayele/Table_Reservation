@@ -5,7 +5,8 @@ Copy `.env.example` to `.env` (local) or set the same variables in your host's d
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `DATABASE_URL` | PostgreSQL connection string for application queries (required; pooled is fine) |
+| `DIRECT_URL` | Direct, unpooled PostgreSQL connection string for Prisma migrations (required; do not use a `-pooler` hostname) |
 | `NODE_ENV` | `production` on the server |
 | `PORT` | Port to listen on (host usually sets it) |
 | `CORS_ORIGINS` | Frontend URL(s), comma separated |
@@ -53,12 +54,15 @@ changing that account's password or active status.
 | Build command | `npm ci --include=dev && npm run build:render` |
 | Start command | `npm run start:render` |
 | Health check path | `/health` |
-| Env vars | `DATABASE_URL`, `NODE_ENV=production`, `NODE_VERSION=22`, `CORS_ORIGINS`, `TRUST_PROXY=true`, `COOKIE_SAMESITE` |
+| Env vars | `DATABASE_URL`, `DIRECT_URL`, `NODE_ENV=production`, `NODE_VERSION=22`, `CORS_ORIGINS`, `TRUST_PROXY=true`, `COOKIE_SAMESITE` |
 
-`start:render` applies pending migrations and then starts the API, so every
-deploy picks up new migrations. Run `npm run seed:admin` once from your own
-machine with the production `DATABASE_URL` and `ADMIN_*` values configured. Do
-not set `COOKIE_SECURE=false` in production.
+`start:render` applies pending migrations using `DIRECT_URL` and then starts the
+API. Set `DATABASE_URL` to the pooled Neon URL for application traffic and
+`DIRECT_URL` to the direct (unpooled) Neon URL. Locally, set both in `.env`;
+Render requires both as service environment variables. Run
+`npm run seed:admin` once from your own machine with the production
+`DATABASE_URL` and `ADMIN_*` values configured. Do not set
+`COOKIE_SECURE=false` in production.
 The login rate limiter keeps its counters in memory, so run a single instance.
 Set `NEXT_CACHE_REVALIDATION_URL` and `PUBLIC_CACHE_REVALIDATION_SECRET` in the
 backend deployment, and set the same secret in the frontend deployment. The
