@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   AdminRole,
@@ -607,9 +608,18 @@ export class HotelBookingsService {
     try {
       return await this.prisma.$transaction(
         (tx) => this.createInTransaction(tx, adminId, input),
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          maxWait: 10_000,
+          timeout: 20_000,
+        },
       );
     } catch (error) {
+      if (this.isPrismaError(error, 'P2028')) {
+        throw new ServiceUnavailableException(
+          'The booking service is busy; please try again',
+        );
+      }
       if (this.isPrismaError(error, 'P2034')) {
         throw new ConflictException('Booking availability changed concurrently; retry the request');
       }

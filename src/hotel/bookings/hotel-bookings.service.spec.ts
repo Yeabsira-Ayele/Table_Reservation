@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { AdminRole, HotelReservationStatus, Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -128,7 +129,11 @@ describe('HotelBookingsService', () => {
     });
     expect(prisma.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
     );
     expect(tx.reservationGuest.create).toHaveBeenCalledWith({
       data: { reservationId, guestId: customerId, isLeadGuest: true },
@@ -264,7 +269,11 @@ describe('HotelBookingsService', () => {
     });
     expect(prisma.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
     );
     expect(response).toEqual({
       bookingReference: 'HTL123',
@@ -303,6 +312,31 @@ describe('HotelBookingsService', () => {
       adults: 2,
       customer: { name: 'Guest', phone: '+1234567890' },
     })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns service unavailable when a public booking transaction times out', async () => {
+    prisma.roomType.findFirst.mockResolvedValue({
+      maxAdults: 2,
+      maxChildren: 1,
+      basePrice: new Prisma.Decimal('250.00'),
+    });
+    availability.findAvailableRooms.mockResolvedValue([
+      { id: roomId, roomType: { maxAdults: 2, maxChildren: 1 } },
+    ]);
+    prisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Transaction timed out', {
+        code: 'P2028',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(service.createPublic({
+      roomTypeId: 'type-id',
+      checkInDate: '2099-12-01',
+      checkOutDate: '2099-12-03',
+      adults: 2,
+      customer: { name: 'Guest', phone: '+1234567890' },
+    })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('creates one public booking with multiple rooms when a room type has enough capacity', async () => {
