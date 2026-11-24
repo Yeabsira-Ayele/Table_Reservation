@@ -218,7 +218,7 @@ export const hotelApi = {
   createBooking: (body: {
     customer: { phone: string; name: string; email?: string | null };
     checkInDate: string; checkOutDate: string; adults: number; children: number;
-    roomIds: string[]; specialRequests?: string | null; status?: 'pending' | 'confirmed';
+    roomIds: string[]; specialRequests?: string | null;
   }) => api<HotelReservation>('/admin/hotel/bookings', { method: 'POST', body: JSON.stringify(body) }),
   updateBooking: (id: string, body: {
     checkInDate: string; checkOutDate: string; adults: number; children: number;

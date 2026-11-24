@@ -231,7 +231,6 @@ export function HotelBookingForm({
             children,
             roomIds: selectedRoomIds,
             specialRequests: requests.trim() || null,
-            status: "pending",
           });
       onSaved(result);
     } catch (cause) {

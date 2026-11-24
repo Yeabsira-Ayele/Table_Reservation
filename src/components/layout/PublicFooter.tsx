@@ -24,13 +24,12 @@ export function PublicFooter({ restaurantName, logoUrl }: { restaurantName: stri
         {logoUrl && <Image src={logoUrl} alt="" width={32} height={32} sizes="32px" quality={90} className="size-8 rounded-full object-cover" />}
         <p>{restaurantName}</p>
       </div>
-      <div className="mt-2 flex items-center justify-center gap-4">
-        <Link href="/admin/login" className="underline-offset-4 hover:underline">Staff login</Link>
-        {hotelPath && <>
+      {hotelPath && (
+        <div className="mt-2 flex items-center justify-center gap-4">
           <Link href="/rooms/find" className="underline-offset-4 hover:underline">Find my booking</Link>
           <Link href="/#menu" onClick={handleDineWithUs} className="underline-offset-4 hover:underline">Dine with us</Link>
-        </>}
-      </div>
+        </div>
+      )}
     </footer>
   );
 }

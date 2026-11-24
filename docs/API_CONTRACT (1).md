@@ -359,7 +359,7 @@ Public Hotel endpoints do not require a customer account:
 | `POST /hotel/bookings/cancel` | `{ bookingReference, phone }`; pending bookings can be cancelled at any time and confirmed bookings more than 48 hours before check-in. Returns the updated public-safe summary. |
 
 Search and booking are date-only; check-out must be after check-in. Public bookings are rechecked transactionally and may fail if rooms are taken before submission.
-Public hotel room-type and availability reads use `no-store`; room-type, amenity, and photo updates are visible on the next request without waiting for public-content cache revalidation.
+Public hotel room-type reads use a 60-second tagged server cache and are invalidated after room-type, amenity, and photo updates. Availability reads use `no-store`. The backend must point `NEXT_CACHE_REVALIDATION_URL` at this frontend's `/api/internal/revalidate-public-content` endpoint and share `PUBLIC_CACHE_REVALIDATION_SECRET`; direct database writes bypass this invalidation and rely on the room-type cache expiration.
 
 ### Admin endpoints (available in backend source)
 

@@ -36,7 +36,7 @@ The backend must allow the frontend origin through CORS and accept its session c
 ## Data flow and ownership
 
 - `src/lib/api.ts` is the only module that calls `fetch`. It attaches cookies, uses `NEXT_PUBLIC_API_URL`, and converts non-success responses to `ApiError`.
-- Typed API modules in `src/lib/*Api.ts` own endpoint paths and request/response shapes. `contentApi.ts` caches public reads on the server for 60 seconds; public fetch failures are rendered as section-level fallbacks.
+- Typed API modules in `src/lib/*Api.ts` own endpoint paths and request/response shapes. `contentApi.ts` caches public reads on the server for 60 seconds with tags; successful admin writes ask the frontend to expire the matching tag. Set the same server-only `PUBLIC_CACHE_REVALIDATION_SECRET` in the frontend and backend, and configure the backend's `NEXT_CACHE_REVALIDATION_URL` to this frontend's `/api/internal/revalidate-public-content` endpoint. Writes made directly to the database bypass this invalidation and rely on the 60-second expiration.
 - Admin routes live in `src/app/admin/(dashboard)`. The responsive navigation links to all admin features; the server decides whether an account is permitted to perform a write.
 - The `RoomEditorProvider` mounts one `useRoomEditor` store for the floor plan. `LayoutEditor` switches between plan and 3D views of the same `{ room, items }` draft. Catalog types, dimensions, variants, and child templates come from `GET /catalog`.
 - Availability is not part of the layout draft. It changes immediately through `PATCH /admin/items/:id/availability`.
