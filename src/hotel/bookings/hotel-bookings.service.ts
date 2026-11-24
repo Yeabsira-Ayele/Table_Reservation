@@ -698,8 +698,11 @@ export class HotelBookingsService {
     bookingReference: string;
     checkInDate: Date;
     checkOutDate: Date;
+    adults: number;
+    children: number;
     status: HotelReservationStatus;
     totalAmount: Prisma.Decimal | string | null;
+    customer: { name: string; phone: string; email: string | null };
     rooms: {
       nightlyRate: Prisma.Decimal | string;
       room: { roomType: { name: string } };
@@ -710,6 +713,9 @@ export class HotelBookingsService {
       checkInDate: this.dateString(reservation.checkInDate),
       checkOutDate: this.dateString(reservation.checkOutDate),
       status: reservation.status,
+      adults: reservation.adults,
+      children: reservation.children,
+      customer: reservation.customer,
       roomType: { name: reservation.rooms[0]?.room.roomType.name },
       roomCount: reservation.rooms.length,
       totalAmount: this.formatMoney(reservation.totalAmount),

@@ -269,7 +269,7 @@ model HotelReservation {
 
   adults           Int
   children         Int                    @default(0)
-  status           HotelReservationStatus @default(pending)
+  status           HotelReservationStatus @default(confirmed)
   specialRequests  String?                @map("special_requests")
   totalAmount      Decimal?               @map("total_amount") @db.Decimal(10, 2)
 
