@@ -1,10 +1,10 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { preserveHotelSearch } from "@/lib/hotelPublicUtils";
+import { CloudinaryImage } from "@/components/ui/cloudinary-image";
 
 export function PublicFooter({ restaurantName, logoUrl }: { restaurantName: string; logoUrl: string | null }) {
   const hotelPath = usePathname().startsWith("/rooms");
@@ -21,7 +21,7 @@ export function PublicFooter({ restaurantName, logoUrl }: { restaurantName: stri
   return (
     <footer className={`border-t py-6 text-center text-sm ${hotelPath ? "border-hotel-border/60 bg-hotel-background text-hotel-muted" : "border-border bg-background text-muted-foreground"}`}>
       <div className="flex items-center justify-center gap-2">
-        {logoUrl && <Image src={logoUrl} alt="" width={32} height={32} sizes="32px" quality={90} className="size-8 rounded-full object-cover" />}
+        {logoUrl && <CloudinaryImage src={logoUrl} alt="" width={32} height={32} sizes="32px" quality={90} className="size-8 rounded-full object-cover" />}
         <p>{restaurantName}</p>
       </div>
       {hotelPath && (

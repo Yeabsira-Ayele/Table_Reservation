@@ -342,7 +342,7 @@ export function HotelImageGallery({ roomType }: { roomType: PublicHotelRoomType 
           </div>)}
         </div>
         <div className={`${hotelCardClass} relative hidden aspect-[4/3] overflow-hidden md:block`}>
-          <LoadingImage src={images[activeIndex].url} alt={`${roomType.name} photo ${activeIndex + 1}`} fill sizes="(max-width: 1280px) 60vw, 720px" priority className="object-cover" />
+          <LoadingImage src={images[activeIndex].url} alt={`${roomType.name} photo ${activeIndex + 1}`} fill sizes="(max-width: 1280px) 60vw, 720px" preload className="object-cover" />
         </div>
         {images.length > 1 && <>
           <button type="button" aria-label="Previous photo" disabled={activeIndex === 0}

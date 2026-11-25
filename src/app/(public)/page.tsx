@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { CloudinaryImage } from "@/components/ui/cloudinary-image";
 import { ArrowRight, BedDouble, CalendarDays, Clock3, MapPinned, Utensils } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -69,6 +69,7 @@ export default async function HomePage() {
   const foodItems = foodResult.data;
   const chefs = chefsResult.data;
   const hotelRoomTypes = hotelRoomTypesResult.data ?? [];
+  const heroImage = profile?.photo_url || "/images/restaurant-hero.png";
   const hotelStay = defaultHotelStay();
   const amenitiesById = new Map<string, (typeof hotelRoomTypes)[number]["amenities"][number]>();
   hotelRoomTypes.forEach((roomType) => roomType.amenities.forEach((amenity) => amenitiesById.set(amenity.id, amenity)));
@@ -77,11 +78,11 @@ export default async function HomePage() {
   return (
     <div className="landing-page">
       <section id="restaurant" className="premium-section relative isolate min-h-[calc(100svh-4rem)] scroll-mt-20 overflow-hidden border-b border-premium-border/60">
-        <Image
-          src={profile?.photo_url || "/images/restaurant-hero.png"}
+        <CloudinaryImage
+          src={heroImage}
           alt=""
           fill
-          priority
+          preload
           sizes="100vw"
           quality={90}
           className="absolute inset-0 -z-20 size-full object-cover object-[58%_center] brightness-110 dark:brightness-100"

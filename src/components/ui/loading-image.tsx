@@ -1,7 +1,8 @@
 "use client";
 
-import Image, { type ImageProps } from "next/image";
+import type { ImageProps } from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { CloudinaryImage } from "./cloudinary-image";
 
 type LoadingImageProps = ImageProps & { fill: true };
 
@@ -21,7 +22,7 @@ export function LoadingImage({ alt, onLoad, onError, quality = 90, ...props }: L
           className="pointer-events-none absolute inset-0 animate-pulse bg-soft motion-reduce:animate-none"
         />
       )}
-      <Image
+      <CloudinaryImage
         {...props}
         ref={imageRef}
         alt={alt}

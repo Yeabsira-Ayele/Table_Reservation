@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { CloudinaryImage } from "@/components/ui/cloudinary-image";
 import { preserveHotelSearch as buildHotelSearchHref } from "@/lib/hotelPublicUtils";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -106,7 +106,7 @@ export default function Navbar({ restaurantName, logoUrl }: { restaurantName: st
     <header className={`sticky top-0 z-50 border-b backdrop-blur ${hotelPath ? "border-hotel-border/70 bg-hotel-background/95 text-hotel-foreground" : "border-border bg-background/95"}`}>
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <Link href="/" className={`flex min-h-11 items-center gap-2 font-serif text-lg font-semibold ${hotelPath ? "text-hotel-foreground" : ""}`} aria-label={`${restaurantName} home`}>
-          {logoUrl && <Image src={logoUrl} alt="" width={36} height={36} sizes="36px" quality={90} className="size-9 rounded-full object-cover" />}
+          {logoUrl && <CloudinaryImage src={logoUrl} alt="" width={36} height={36} sizes="36px" quality={90} className="size-9 rounded-full object-cover" />}
           <span className="max-w-[35vw] truncate">{restaurantName}</span>
         </Link>
 

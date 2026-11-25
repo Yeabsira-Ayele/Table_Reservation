@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading";
@@ -42,7 +41,6 @@ export function HotelCheckoutForm({
   roomType: PublicHotelRoomType;
   initialStay: HotelPublicStay;
 }) {
-  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const submitLock = useRef(false);
   const [stay, setStay] = useState(initialStay);
@@ -145,6 +143,7 @@ export function HotelCheckoutForm({
         return;
       }
       const result = response;
+      setBooking(result);
       try {
         saveHotelBookingConfirmation({
           booking: result,
@@ -160,10 +159,8 @@ export function HotelCheckoutForm({
             coverImage: roomType.coverImage,
           },
         });
-        router.push("/rooms/confirmation");
       } catch {
-        setBooking(result);
-        setFormError("Your booking was confirmed, but this browser could not save the confirmation details. Keep the reference below and the phone number you used.");
+        setFormError("Your booking is confirmed, but this browser could not save it for later. Keep the reference and phone number shown below.");
       }
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -191,6 +188,10 @@ export function HotelCheckoutForm({
         <p className="mt-2 text-sm text-hotel-muted">
           {booking.adults} {booking.adults === 1 ? "adult" : "adults"} · {booking.children} {booking.children === 1 ? "child" : "children"} · {booking.customer.name} · {booking.customer.phone}
         </p>
+        {booking.customer.email && <p className="mt-2 text-sm text-hotel-muted">{booking.customer.email}</p>}
+        <p className="mt-2 text-sm text-hotel-muted">
+          {formatHotelMoney(booking.rooms[0]?.nightlyRate)} per room per night · Total {formatHotelMoney(booking.totalAmount)}
+        </p>
         <div className="mt-6 rounded-2xl border border-hotel-border bg-hotel-background p-4">
           <p className="text-sm text-hotel-muted">Booking reference</p>
           <output aria-label="Booking reference" className="mt-1 block select-all break-all font-serif text-2xl font-semibold tracking-wider text-hotel-accent">{booking.bookingReference}</output>
@@ -215,7 +216,7 @@ export function HotelCheckoutForm({
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate className={`${hotelCardClass} order-2 space-y-5 p-5 sm:p-7 lg:order-1`}>
+          <div className={`${hotelCardClass} order-2 space-y-5 p-5 sm:p-7 lg:order-1`}>
             <section>
               <h2 className="font-serif text-xl font-semibold">Stay details</h2>
               <p className="mt-1 text-sm text-hotel-muted">No account needed. Your contact details are used for this booking.</p>
@@ -239,6 +240,7 @@ export function HotelCheckoutForm({
                 roomCount={roomCount} /></div>}
             </section>
 
+            <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate className="space-y-5">
             <section className="border-t border-hotel-border pt-5">
               <h2 className="mb-4 font-serif text-xl font-semibold">Lead guest</h2>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -283,10 +285,11 @@ export function HotelCheckoutForm({
               className="h-12 w-full rounded-full bg-[#dbb65f] text-[#120d0a] hover:bg-[#f0ce7d]">
               {busy ? "Booking your stay" : "Book this stay"}
             </Button>
-            <p className="text-center text-xs leading-relaxed text-hotel-muted">
+            </form>
+            <p className="pt-1 text-center text-xs leading-relaxed text-hotel-muted">
               Availability is checked when you book. If rooms are available, your stay is confirmed immediately. Confirmed stays can be cancelled more than 48 hours before check-in.
             </p>
-          </form>
+          </div>
 
           <aside className={`${hotelCardClass} order-1 space-y-4 p-5 lg:sticky lg:top-24 lg:order-2`}>
             <h2 className="font-serif text-xl font-semibold">Stay summary</h2>
