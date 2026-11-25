@@ -1,23 +1,6 @@
-import * as THREE from 'three';
-import * as bistroSet from './models/library/bistroSet';
-import * as oakBistro from './models/library/oakBistro';
-import * as diningSet from './models/library/diningSet';
-import * as oakTable from './models/library/oakTable';
-import * as boothSofa from './models/library/boothSofa';
-import * as curvedBooth from './models/library/curvedBooth';
-import * as pumpkinChair from './models/library/pumpkinChair';
-import * as barStool from './models/library/barStool';
-import * as glassPartition from './models/library/glassPartition';
-import * as slattedDivider from './models/library/slattedDivider';
-import * as videoWall from './models/library/videoWallModel';
-import * as openKitchen from './models/library/openKitchenModel';
-import * as yarrowBouquet from './models/library/yarrowBouquetModel';
-import * as flowerVase from './models/library/flowerVaseModel';
-import * as arecaPalm from './models/library/arecaPalmModel';
-import * as braidedFicus from './models/library/braidedFicusModel';
-import * as lushFicus from './models/library/lushFicusModel';
+import type * as THREE from 'three';
 import type { BuildSpec } from './models/library/spec';
-import type { Item, ItemTypeDef } from '@/types/table';
+import type { Catalog, Item, ItemTypeDef, LayoutDocument } from '@/types/table';
 
 export const COMPONENT_IDS = [
   'bistro-set-table',
@@ -46,33 +29,94 @@ export const COMPONENT_IDS = [
 export type ComponentId = (typeof COMPONENT_IDS)[number];
 
 type ComponentBuilder = (spec: BuildSpec) => THREE.Group;
+type ComponentLoader = () => Promise<ComponentBuilder>;
 
-const COMPONENT_BUILDERS: Readonly<Record<ComponentId, ComponentBuilder>> = {
-  'bistro-set-table': bistroSet.buildTable,
-  'bistro-set-chair': bistroSet.buildChair,
-  'oak-bistro-table': oakBistro.buildTable,
-  'oak-bistro-chair': oakBistro.buildChair,
-  'dining-set-table': diningSet.buildTable,
-  'dining-set-chair': diningSet.buildChair,
-  'oak-table': oakTable.build,
-  'booth-sofa': boothSofa.build,
-  'curved-booth': curvedBooth.build,
-  'curved-booth-table': curvedBooth.buildTable,
-  'pumpkin-chair': pumpkinChair.build,
-  'bar-stool': barStool.build,
-  'glass-partition': glassPartition.build,
-  'slatted-divider': slattedDivider.build,
-  'video-wall': videoWall.build,
-  'open-kitchen': openKitchen.build,
-  'yarrow-bouquet': yarrowBouquet.build,
-  'flower-vase': flowerVase.build,
-  'areca-palm': arecaPalm.build,
-  'braided-ficus': braidedFicus.build,
-  'lush-ficus': lushFicus.build,
+const COMPONENT_ID_SET: ReadonlySet<string> = new Set(COMPONENT_IDS);
+const DETAILED_TABLE_IDS: ReadonlySet<ComponentId> = new Set([
+  'bistro-set-table',
+  'oak-bistro-table',
+  'dining-set-table',
+  'oak-table',
+]);
+const COMPONENT_LOADERS: Readonly<Record<ComponentId, ComponentLoader>> = {
+  'bistro-set-table': async () => (await import('./models/library/bistroSet')).buildTable,
+  'bistro-set-chair': async () => (await import('./models/library/bistroSet')).buildChair,
+  'oak-bistro-table': async () => (await import('./models/library/oakBistro')).buildTable,
+  'oak-bistro-chair': async () => (await import('./models/library/oakBistro')).buildChair,
+  'dining-set-table': async () => (await import('./models/library/diningSet')).buildTable,
+  'dining-set-chair': async () => (await import('./models/library/diningSet')).buildChair,
+  'oak-table': async () => (await import('./models/library/oakTable')).build,
+  'booth-sofa': async () => (await import('./models/library/boothSofa')).build,
+  'curved-booth': async () => (await import('./models/library/curvedBooth')).build,
+  'curved-booth-table': async () => (await import('./models/library/curvedBooth')).buildTable,
+  'pumpkin-chair': async () => (await import('./models/library/pumpkinChair')).build,
+  'bar-stool': async () => (await import('./models/library/barStool')).build,
+  'glass-partition': async () => (await import('./models/library/glassPartition')).build,
+  'slatted-divider': async () => (await import('./models/library/slattedDivider')).build,
+  'video-wall': async () => (await import('./models/library/videoWallModel')).build,
+  'open-kitchen': async () => (await import('./models/library/openKitchenModel')).build,
+  'yarrow-bouquet': async () => (await import('./models/library/yarrowBouquetModel')).build,
+  'flower-vase': async () => (await import('./models/library/flowerVaseModel')).build,
+  'areca-palm': async () => (await import('./models/library/arecaPalmModel')).build,
+  'braided-ficus': async () => (await import('./models/library/braidedFicusModel')).build,
+  'lush-ficus': async () => (await import('./models/library/lushFicusModel')).build,
 };
+const componentBuilders = new Map<ComponentId, ComponentBuilder>();
+const componentLoads = new Map<ComponentId, Promise<void>>();
+
+async function loadComponent(id: ComponentId): Promise<void> {
+  if (componentBuilders.has(id)) return;
+  let pending = componentLoads.get(id);
+  if (!pending) {
+    pending = COMPONENT_LOADERS[id]()
+      .then((builder) => {
+        componentBuilders.set(id, builder);
+      })
+      .catch((cause: unknown) => {
+        componentLoads.delete(id);
+        throw cause;
+      });
+    componentLoads.set(id, pending);
+  }
+  await pending;
+}
+
+export async function preloadComponents(componentIds: Iterable<unknown>): Promise<void> {
+  const required = new Set<ComponentId>();
+  for (const componentId of componentIds) {
+    if (isComponentId(componentId)) required.add(componentId);
+  }
+  await Promise.all([...required].map(loadComponent));
+}
+
+export async function preloadLayoutComponents(
+  layout: Pick<LayoutDocument, 'items'>,
+  catalog: Catalog,
+): Promise<void> {
+  const definitions = new Map(catalog.map((definition) => [definition.typeKey, definition]));
+  const required: ComponentId[] = [];
+  for (const item of layout.items) {
+    const definition = definitions.get(item.typeKey);
+    if (!definition) continue;
+    const componentId = itemComponentId(item, definition);
+    if (!componentId) continue;
+    required.push(componentId);
+    const chairCount = item.chairCount ?? definition.defaultChairs ?? 0;
+    if (DETAILED_TABLE_IDS.has(componentId) && item.category === 'SEATING' && chairCount > 0) {
+      required.push(
+        componentId === 'bistro-set-table'
+          ? 'bistro-set-chair'
+          : componentId === 'oak-bistro-table'
+            ? 'oak-bistro-chair'
+            : 'dining-set-chair',
+      );
+    }
+  }
+  await preloadComponents(required);
+}
 
 export function isComponentId(value: unknown): value is ComponentId {
-  return typeof value === 'string' && Object.hasOwn(COMPONENT_BUILDERS, value);
+  return typeof value === 'string' && COMPONENT_ID_SET.has(value);
 }
 
 export function buildDetailedComponent(
@@ -80,7 +124,9 @@ export function buildDetailedComponent(
   spec: BuildSpec,
 ): THREE.Group | null {
   if (!isComponentId(componentId)) return null;
-  return COMPONENT_BUILDERS[componentId](spec);
+  const builder = componentBuilders.get(componentId);
+  if (!builder) throw new Error(`Detailed restaurant model "${componentId}" was not preloaded.`);
+  return builder(spec);
 }
 
 export function catalogComponentId(

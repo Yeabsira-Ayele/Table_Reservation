@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Room } from '@/types/table';
-import { disposeCachedTextures } from './textureCache';
 
 const environmentMaps = new WeakMap<THREE.WebGLRenderer, THREE.WebGLRenderTarget>();
 
@@ -41,7 +40,7 @@ export function applyRestaurantLighting(
   key.position.set(room.floorWidth * 0.45, room.wallHeight * 2.4, room.floorDepth * 0.55);
   key.target.position.set(0, 0, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.near = 0.1;
   key.shadow.camera.far = Math.max(room.floorWidth, room.floorDepth, room.wallHeight) * 5;
   const shadowCamera = key.shadow.camera as THREE.OrthographicCamera;
@@ -59,6 +58,8 @@ export function applyRestaurantLighting(
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   let cleaned = false;
   return () => {
@@ -67,6 +68,5 @@ export function applyRestaurantLighting(
     environmentMaps.get(renderer)?.dispose();
     environmentMaps.delete(renderer);
     scene.environment = null;
-    disposeCachedTextures();
   };
 }

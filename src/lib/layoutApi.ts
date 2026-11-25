@@ -28,6 +28,10 @@ export const DEFAULT_ROOM: Room = {
   updatedAt: '',
 };
 
+export function layoutDocumentsEqual(left: LayoutDocument, right: LayoutDocument): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
+}
+
 function objectValue(value: unknown, message: string): Raw {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(message);
   return value as Raw;

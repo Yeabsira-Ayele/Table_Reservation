@@ -8,7 +8,7 @@ import { buildOriginalFlowerVase } from './models/library/flowerVase';
 import { buildOriginalArecaPalm } from './models/library/arecaPalm';
 import { buildOriginalBraidedFicus } from './models/library/braidedFicus';
 import { buildOriginalLushFicus } from './models/library/lushFicus';
-import { buildDetailedComponent, COMPONENT_IDS } from './componentRegistry';
+import { buildDetailedComponent, COMPONENT_IDS, preloadComponents } from './componentRegistry';
 
 function installCanvasStub() {
   const context = new Proxy({
@@ -73,8 +73,9 @@ describe('remaining detailed restaurant components', () => {
     }
   });
 
-  it('creates independent detailed instances at the requested layout dimensions', () => {
+  it('creates independent detailed instances at the requested layout dimensions', async () => {
     installCanvasStub();
+    await preloadComponents(['areca-palm']);
     const spec = { width: 1.2, depth: 0.9, height: 0.8, paint: null };
     const first = buildDetailedComponent('areca-palm', spec)!;
     const second = buildDetailedComponent('areca-palm', spec)!;

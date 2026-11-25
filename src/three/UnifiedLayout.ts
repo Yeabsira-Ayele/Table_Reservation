@@ -148,9 +148,10 @@ export function updateAvailabilityLabelSizes(
 ): void {
   if (viewportHeight <= 0) return;
   const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
+  const labelPosition = new THREE.Vector3();
   const effectiveFov = THREE.MathUtils.degToRad(camera.getEffectiveFOV());
   for (const label of labels) {
-    const distance = cameraPosition.distanceTo(label.getWorldPosition(new THREE.Vector3()));
+    const distance = cameraPosition.distanceTo(label.getWorldPosition(labelPosition));
     const worldHeight =
       (AVAILABILITY_LABEL_PIXEL_HEIGHT * 2 * distance * Math.tan(effectiveFov / 2)) /
       viewportHeight;

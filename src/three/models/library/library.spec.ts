@@ -27,7 +27,8 @@ import {
   CURVED_BOOTH_TABLE_NATIVE_SIZE,
 } from '../../components/CurvedBooth';
 import { buildOriginalPumpkinChair } from './pumpkinChair';
-import { buildDetailedComponent } from '../../componentRegistry';
+import { buildDetailedComponent, preloadComponents } from '../../componentRegistry';
+import { disposeModelResources } from '../../disposeModelResources';
 
 const canvasContext = new Proxy({}, {
   get: (_target, property) => {
@@ -213,7 +214,23 @@ describe('converted furniture library', () => {
     console.info('Converted library first-build times (ms):', firstBuildTimes);
   });
 
-  it('uses the original detailed source geometry and material maps in the catalog builders', () => {
+  it('uses the original detailed source geometry and material maps in the catalog builders', async () => {
+    await preloadComponents([
+      'booth-sofa',
+      'oak-table',
+      'bistro-set-table',
+      'bistro-set-chair',
+      'oak-bistro-table',
+      'oak-bistro-chair',
+      'dining-set-table',
+      'dining-set-chair',
+      'bar-stool',
+      'pumpkin-chair',
+      'glass-partition',
+      'slatted-divider',
+      'curved-booth',
+      'curved-booth-table',
+    ]);
     installCanvasStub();
     const bistroMaterials = createBistroSetMaterials();
     const oakBistroMaterials = createOakBistroMaterials();
@@ -249,9 +266,43 @@ describe('converted furniture library', () => {
     second.traverse((object) => { if (object instanceof THREE.Mesh) secondMeshes.push(object); });
     expect(firstMeshes).toHaveLength(secondMeshes.length);
     firstMeshes.forEach((mesh, index) => {
-      expect(mesh.geometry).not.toBe(secondMeshes[index].geometry);
+      expect(mesh.geometry).toBe(secondMeshes[index].geometry);
+      expect(mesh.material).toBe(secondMeshes[index].material);
       expect((mesh.material as THREE.MeshStandardMaterial).map).toBe((secondMeshes[index].material as THREE.MeshStandardMaterial).map);
     });
+    const sharedGeometryDispose = vi.spyOn(firstMeshes[0]!.geometry, 'dispose');
+    const sharedMaterialDispose = vi.spyOn(firstMeshes[0]!.material as THREE.Material, 'dispose');
+    disposeModelResources(first);
+    disposeModelResources(second);
+    expect(sharedGeometryDispose).not.toHaveBeenCalled();
+    expect(sharedMaterialDispose).not.toHaveBeenCalled();
     expect(visualStructure(original)).toEqual(visualStructure(first));
+
+    const redChair = buildDetailedComponent('pumpkin-chair', {
+      width: 1,
+      depth: 1,
+      height: 0.7,
+      paint: '#ff0000',
+    })!;
+    const blueChair = buildDetailedComponent('pumpkin-chair', {
+      width: 1,
+      depth: 1,
+      height: 0.7,
+      paint: '#0000ff',
+    })!;
+    const getPaintedMaterials = (model: THREE.Group) => {
+      const found: THREE.MeshStandardMaterial[] = [];
+      model.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const material = object.material as THREE.MeshStandardMaterial;
+        if (material.userData.paintable) found.push(material);
+      });
+      return found[0];
+    };
+    const redMaterial = getPaintedMaterials(redChair);
+    const blueMaterial = getPaintedMaterials(blueChair);
+    if (!redMaterial || !blueMaterial) throw new Error('Paintable chair materials were not created.');
+    expect(redMaterial).not.toBe(blueMaterial);
+    expect(redMaterial.color.getHex()).not.toBe(blueMaterial.color.getHex());
   });
 });

@@ -98,6 +98,25 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   }, [catalogError, layoutError, reload, retryCatalog]);
 
   useEffect(() => {
+    if (!catalog || !layout?.room) return;
+
+    let active = true;
+    void import("@/three/componentRegistry")
+      .then(({ preloadLayoutComponents }) => preloadLayoutComponents(layout, catalog))
+      .catch((cause: unknown) => {
+        if (!active) return;
+        console.warn(
+          "Could not preload restaurant models; they will be retried when the viewer is requested.",
+          cause,
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [catalog, layout]);
+
+  useEffect(() => {
     if (!rendererRequested || Renderer) return;
 
     let active = true;
@@ -154,6 +173,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
       {children}
       {catalog && layout && Renderer && (
         <Renderer
+          key={rendererRetryCount}
           layout={layout}
           catalog={catalog}
           canvasHost={activeSlot?.host ?? null}
@@ -166,6 +186,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
           emptyStateText={activeSlot?.options.emptyStateText ?? "No published floor plan."}
           onUnitClick={activeSlot?.options.onUnitClick}
           onBookingPeopleError={setPeopleError}
+          onRendererError={setRendererError}
           onFirstFrameRendered={markSceneRendered}
           className="hidden"
         />
@@ -275,12 +296,12 @@ export function SharedRestaurantViewerSlot({
           </div>
         </div>
       )}
-      {rendererRequested && !sceneRendered && !rendererError && !loading && layout?.room && (
-        <div className="absolute inset-0 grid place-items-center" role="status">
-          <LoadingStatus label="Loading restaurant 3D view" />
-        </div>
-      )}
-      {rendererError && (
+      <PremiumViewerLoadingOverlay
+        visible={Boolean(
+          rendererRequested && !sceneRendered && !rendererError && !loading && layout?.room,
+        )}
+      />
+      {rendererRequested && rendererError && (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-background/80 p-6 text-center">
           <div>
             <p>The restaurant viewer could not be loaded. {rendererError}</p>
@@ -319,6 +340,90 @@ export function SharedRestaurantViewerSlot({
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+function PremiumViewerLoadingOverlay({ visible }: { visible: boolean }) {
+  const [mounted, setMounted] = useState(false);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    if (visible) {
+      const timer = window.setTimeout(() => {
+        mountedRef.current = true;
+        setMounted(true);
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (!mountedRef.current) return;
+    const timer = window.setTimeout(() => {
+      mountedRef.current = false;
+      setMounted(false);
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  if (!mounted) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading 3D restaurant"
+      aria-busy={visible}
+      className={`absolute inset-0 z-10 grid place-items-center overflow-hidden bg-[#11100e]/95 px-5 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
+        visible ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(180,132,43,0.16),transparent_68%)]"
+      />
+      <div className="relative w-full max-w-md text-center">
+        <div aria-hidden="true" className="mb-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-300/35 to-amber-300/75" />
+          <span className="grid size-11 place-items-center rounded-full border border-amber-300/40 bg-amber-300/5 shadow-[0_0_24px_rgba(245,158,11,0.14)]">
+            <span className="size-5 animate-spin rounded-full border-2 border-amber-100/20 border-r-amber-300/80 border-t-amber-200 motion-reduce:animate-none" />
+          </span>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-300/35 to-amber-300/75" />
+        </div>
+
+        <p className="text-base font-medium tracking-wide text-foreground sm:text-lg">
+          Loading <span className="font-semibold text-amber-300">3D</span> Restaurant...
+        </p>
+        <p className="mt-1 text-xs tracking-wide text-muted-foreground sm:text-sm">
+          Preparing the interactive dining room
+        </p>
+
+        <div
+          role="progressbar"
+          aria-label="Loading 3D restaurant"
+          className="mt-6 h-2 overflow-hidden rounded-full border border-amber-300/30 bg-black/35 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]"
+        >
+          <div className="restaurant-progress-segment h-full w-1/3 rounded-full bg-gradient-to-r from-amber-600 via-amber-200 to-yellow-300 shadow-[0_0_16px_rgba(245,190,75,0.75)]" />
+        </div>
+      </div>
+
+      <style jsx>{`
+        @keyframes restaurant-progress-sweep {
+          from { transform: translateX(-120%); }
+          to { transform: translateX(320%); }
+        }
+
+        .restaurant-progress-segment {
+          animation: restaurant-progress-sweep 1.7s ease-in-out infinite;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .restaurant-progress-segment {
+            width: 100%;
+            animation: none;
+            opacity: 0.65;
+          }
+        }
+      `}</style>
     </div>
   );
 }

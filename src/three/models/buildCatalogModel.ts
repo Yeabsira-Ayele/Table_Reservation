@@ -76,6 +76,7 @@ export function setCatalogModelSelected(model: THREE.Group, selected: boolean): 
         let copy = copies.get(material);
         if (!copy) {
           copy = material.clone();
+          delete copy.userData.shared;
           copies.set(material, copy);
           if (copy instanceof THREE.MeshStandardMaterial) {
             selectionMaterials!.push({

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Item, ItemTypeDef, Room } from '@/types/table';
 import {
@@ -7,9 +7,13 @@ import {
   updateUnifiedLayoutInteraction,
 } from './UnifiedLayout';
 import { buildCatalogModel, MODEL_BUILDERS, type UnitState } from './models/buildCatalogModel';
-import { disposeCachedTextures } from './textureCache';
 import { disposeModelResources } from './disposeModelResources';
-import { buildDetailedComponent, catalogComponentId } from './componentRegistry';
+import {
+  buildDetailedComponent,
+  catalogComponentId,
+  COMPONENT_IDS,
+  preloadComponents,
+} from './componentRegistry';
 import { seatPositions } from '@/lib/threeLib/seats';
 import { BookingPeopleLayer } from './BookingPeopleLayer';
 import {
@@ -109,6 +113,10 @@ function typeFor(modelBuilder: string): ItemTypeDef {
 
 const states: UnitState[] = ['available', 'reserved', 'occupied', 'too_small', 'unavailable'];
 
+beforeAll(async () => {
+  await preloadComponents(COMPONENT_IDS);
+});
+
 describe('restaurant camera views', () => {
   it('points the top view directly down with the room depth aligned vertically', () => {
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
@@ -195,7 +203,7 @@ describe('unified restaurant renderer', () => {
     const firstMesh = first.children.find((child) => child instanceof THREE.Mesh) as THREE.Mesh;
     const secondMesh = second.children.find((child) => child instanceof THREE.Mesh) as THREE.Mesh;
     expect(first.children.length).toBeGreaterThan(4);
-    expect(firstMesh.geometry).not.toBe(secondMesh.geometry);
+    expect(firstMesh.geometry).toBe(secondMesh.geometry);
     expect(new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).x).toBeCloseTo(spec.width);
 
     const differentlySized = buildDetailedComponent('booth-sofa', {
@@ -288,7 +296,6 @@ describe('unified restaurant renderer', () => {
     expect(peopleLayer.group.children[0]).toBe(firstPerson);
     peopleLayer.dispose();
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('repositions only a sofa booking layer when its seated guest count changes', () => {
@@ -314,7 +321,6 @@ describe('unified restaurant renderer', () => {
 
     peopleLayer.dispose();
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('builds the rectangular decorative table without bookable chairs', () => {
@@ -376,7 +382,6 @@ describe('unified restaurant renderer', () => {
     expect(layout.userData.modelResources).toHaveLength(1);
 
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('adds unlit availability labels to bookable units in interactive layouts', () => {
@@ -457,7 +462,6 @@ describe('unified restaurant renderer', () => {
     expect(projectedHeights).toEqual([13, 13, 13]);
 
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('shows a loading label instead of unavailable while booking availability is pending', () => {
@@ -478,7 +482,6 @@ describe('unified restaurant renderer', () => {
     expect(label?.userData.interactive).toBe(false);
 
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('updates booking states and selection without replacing the item models', () => {
@@ -534,7 +537,6 @@ describe('unified restaurant renderer', () => {
     });
     expect(restoredEmissiveValues).toEqual(originalEmissiveValues);
     disposeModelResources(layout);
-    disposeCachedTextures();
   });
 
   it('keeps surrounding chair size independent from table dimensions', () => {
@@ -743,7 +745,7 @@ describe('unified restaurant renderer', () => {
     expect(nonRaycastGlassCount).toBeGreaterThan(0);
   });
 
-  it('shares floor and plaster textures across room sizes and releases cached textures', () => {
+  it('shares floor and plaster textures across room sizes and retains cached textures on scene disposal', () => {
     installCanvasStub();
     const oakSmall = buildUnifiedLayout({ room: createRoom('oak', 4, 3), items: [] }, [], {});
     const oakLarge = buildUnifiedLayout({ room: createRoom('oak', 24, 18), items: [] }, [], {});
@@ -798,7 +800,9 @@ describe('unified restaurant renderer', () => {
       markerTexture!,
     ];
     const disposeSpies = textures.map((texture) => vi.spyOn(texture, 'dispose'));
-    disposeCachedTextures();
-    for (const dispose of disposeSpies) expect(dispose).toHaveBeenCalledOnce();
+    for (const owner of [oakSmall, oakLarge, polishedSmall, polishedLarge, woodModel, markerModel]) {
+      disposeModelResources(owner);
+    }
+    for (const dispose of disposeSpies) expect(dispose).not.toHaveBeenCalled();
   });
 });

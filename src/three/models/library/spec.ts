@@ -20,6 +20,15 @@ export function cachedModel(
   let prototype = prototypes.get(cacheKey);
   if (!prototype) {
     prototype = create();
+    prototype.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.userData.shared = true;
+      const markShared = (material: THREE.Material) => {
+        material.userData.shared = true;
+      };
+      if (Array.isArray(object.material)) object.material.forEach(markShared);
+      else markShared(object.material);
+    });
     prototype.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(prototype);
     const size = bounds.getSize(new THREE.Vector3());
@@ -37,10 +46,11 @@ export function cachedModel(
   const model = prototype.clone(true);
   model.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    object.geometry = object.geometry.clone();
     const clone = (material: THREE.Material) => {
+      if (!spec.paint || !material.userData.paintable) return material;
       const instance = material.clone();
-      if (spec.paint && instance.userData.paintable && instance instanceof THREE.MeshStandardMaterial) {
+      delete instance.userData.shared;
+      if (instance instanceof THREE.MeshStandardMaterial) {
         instance.color.set(spec.paint);
       }
       return instance;

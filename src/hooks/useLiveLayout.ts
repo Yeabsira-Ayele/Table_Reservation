@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   fetchLayout,
+  layoutDocumentsEqual,
   PUBLIC_LAYOUT_UPDATED_EVENT,
   PUBLIC_LAYOUT_UPDATED_STORAGE_KEY,
 } from '@/lib/layoutApi';
@@ -23,7 +24,7 @@ export function useLiveLayout() {
       try {
         const result = await fetchLayout();
         if (!active || currentRequestId !== requestId) return;
-        setLayout(result);
+        setLayout((current) => current && layoutDocumentsEqual(current, result) ? current : result);
         setError(null);
       } catch (cause: unknown) {
         if (!active || currentRequestId !== requestId) return;

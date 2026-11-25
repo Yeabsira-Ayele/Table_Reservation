@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROOM, normalizeItem, normalizeRoom } from './layoutApi';
+import {
+  DEFAULT_ROOM,
+  layoutDocumentsEqual,
+  normalizeItem,
+  normalizeRoom,
+} from './layoutApi';
 
 describe('normalizeItem', () => {
   const validItem = {
@@ -20,6 +25,7 @@ describe('normalizeItem', () => {
 
   it('normalizes every optional field when omitted', () => {
     const { chairCount: _, ...itemWithoutChairCount } = validItem;
+    expect(_).toBe(2);
     const item = normalizeItem(itemWithoutChairCount);
     expect(item).toMatchObject({
       variant: null,
@@ -262,6 +268,20 @@ describe('layout room normalization', () => {
       floorWidth: 20,
       floorDepth: 23,
       wallHeight: 3,
+    });
+  });
+
+  describe('layout document equality', () => {
+    it('keeps equivalent refreshes stable but detects published room changes', () => {
+      const layout = { room: normalizeRoom(DEFAULT_ROOM), items: [] };
+      const equivalent = { room: { ...layout.room }, items: [] };
+      const changed = {
+        room: { ...layout.room, floorWidth: layout.room.floorWidth + 1 },
+        items: [],
+      };
+
+      expect(layoutDocumentsEqual(layout, equivalent)).toBe(true);
+      expect(layoutDocumentsEqual(layout, changed)).toBe(false);
     });
   });
 });

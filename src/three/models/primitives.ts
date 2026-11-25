@@ -9,7 +9,6 @@ function sharedGeometry(key: string, create: () => THREE.BufferGeometry): THREE.
   if (!geometry) {
     geometry = create();
     geometry.userData.shared = true;
-    geometry.dispose = () => {};
     geometryCache.set(key, geometry);
   }
   return geometry;

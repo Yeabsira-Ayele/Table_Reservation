@@ -15,6 +15,7 @@ import {
   updateUnifiedLayoutInteraction,
   updateAvailabilityLabelSizes,
 } from '@/three/UnifiedLayout';
+import { preloadLayoutComponents } from '@/three/componentRegistry';
 import { disposeModelResources } from '@/three/disposeModelResources';
 import { applyRestaurantLighting } from '@/three/lighting';
 import {
@@ -40,6 +41,7 @@ interface UnifiedLayoutRendererProps {
   onItemClick?: (itemId: string) => void;
   onItemPositionChange?: (itemId: string, posX: number, posZ: number) => void;
   onBookingPeopleError?: (error: string | null) => void;
+  onRendererError?: (error: string | null) => void;
   onFirstFrameRendered?: () => void;
 }
 
@@ -59,6 +61,7 @@ export function UnifiedLayoutRenderer({
   onItemClick,
   onItemPositionChange,
   onBookingPeopleError,
+  onRendererError,
   onFirstFrameRendered,
 }: UnifiedLayoutRendererProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,12 +81,14 @@ export function UnifiedLayoutRenderer({
     onItemClick,
     onItemPositionChange,
     onBookingPeopleError,
+    onRendererError,
     onFirstFrameRendered,
     stateFor: interactions.stateFor,
     interactiveIds: interactions.interactiveIds,
   });
   const layoutGroupRef = useRef<THREE.Group | null>(null);
   const labelsRef = useRef<THREE.Sprite[]>([]);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const cameraViewControllerRef = useRef<RestaurantCameraViewController | null>(null);
   const scheduleRenderRef = useRef<() => void>(() => {});
   const syncBookingLayerRef = useRef<(counts: Readonly<Record<string, number>> | undefined) => void>(() => {});
@@ -102,6 +107,7 @@ export function UnifiedLayoutRenderer({
       onItemClick,
       onItemPositionChange,
       onBookingPeopleError,
+      onRendererError,
       onFirstFrameRendered,
       stateFor: interactions.stateFor,
       interactiveIds: interactions.interactiveIds,
@@ -123,13 +129,15 @@ export function UnifiedLayoutRenderer({
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+    cameraRef.current = camera;
     const maxDimension = Math.max(room.floorWidth, room.floorDepth);
     camera.position.set(maxDimension * 0.9, maxDimension * 0.85, maxDimension * 1.15);
     camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const maxPixelRatio = window.innerWidth <= 768 ? 1.5 : 1.75;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const cleanupLighting = applyRestaurantLighting(scene, renderer, room);
 
@@ -147,12 +155,16 @@ export function UnifiedLayoutRenderer({
       room,
       () => latestPropsRef.current.layout.items,
       defaultMaxPolarAngle,
-      () => scheduleRenderRef.current(),
+      () => {
+        updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
+        scheduleRenderRef.current();
+      },
     );
     cameraViewControllerRef.current = cameraViewController;
     if (current.viewMode === 'top') cameraViewController.setViewMode('top');
 
     let layoutGroup: THREE.Group | null = null;
+    let layoutBuildPending = false;
     const buildLayout = () => {
       const props = latestPropsRef.current;
       const roomValue = props.layout.room;
@@ -160,29 +172,52 @@ export function UnifiedLayoutRenderer({
       return buildUnifiedLayout({ ...props.layout, room: roomValue }, props.catalog, { renderer });
     };
     const ensureLayout = () => {
-      if (layoutGroup) return layoutGroup;
-      layoutGroup = buildLayout();
-      layoutGroupRef.current = layoutGroup;
-      scene.add(layoutGroup);
-      const props = latestPropsRef.current;
-      labelsRef.current = updateUnifiedLayoutInteraction(
-        layoutGroup,
-        (itemId) => {
-          const item = itemById.get(itemId);
-          return item ? props.stateFor(item) : 'unavailable';
-        },
-        props.interactiveIds,
-        new Set(props.selectedUnitIds),
-        props.interactiveUnits,
-      );
-      syncBookingPeople(props.seatedGuestCounts);
-      return layoutGroup;
+      if (layoutGroup || layoutBuildPending || disposed) return;
+      layoutBuildPending = true;
+      void preloadLayoutComponents(
+        latestPropsRef.current.layout,
+        latestPropsRef.current.catalog,
+      ).then(() => {
+        if (disposed || layoutGroup) return;
+        layoutGroup = buildLayout();
+        layoutGroupRef.current = layoutGroup;
+        scene.add(layoutGroup);
+        const props = latestPropsRef.current;
+        labelsRef.current = updateUnifiedLayoutInteraction(
+          layoutGroup,
+          (itemId) => {
+            const item = itemById.get(itemId);
+            return item ? props.stateFor(item) : 'unavailable';
+          },
+          props.interactiveIds,
+          new Set(props.selectedUnitIds),
+          props.interactiveUnits,
+        );
+        updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
+        syncBookingPeople(props.seatedGuestCounts);
+        updateShadowPolicy();
+        props.onRendererError?.(null);
+        scheduleRender();
+      }).catch((cause: unknown) => {
+        if (disposed) return;
+        latestPropsRef.current.onRendererError?.(
+          cause instanceof Error ? cause.message : 'Could not load the restaurant models.',
+        );
+      }).finally(() => {
+        layoutBuildPending = false;
+      });
     };
 
     let scheduleRender = () => {};
     let bookingPeopleLayer: BookingPeopleLayer | null = null;
     let bookingLayerImportPending = false;
     let disposed = false;
+    const updateShadowPolicy = () => {
+      const animated = typeof layoutGroup?.userData.updateAnimations === 'function' ||
+        Boolean(bookingPeopleLayer?.hasPeople);
+      renderer.shadowMap.autoUpdate = animated;
+      renderer.shadowMap.needsUpdate = true;
+    };
     const syncBookingPeople = (counts: Readonly<Record<string, number>> | undefined) => {
       if (counts === undefined) {
         if (bookingPeopleLayer) {
@@ -190,6 +225,7 @@ export function UnifiedLayoutRenderer({
           bookingPeopleLayer.dispose();
           bookingPeopleLayer = null;
         }
+        updateShadowPolicy();
         latestPropsRef.current.onBookingPeopleError?.(null);
         scheduleRender();
         return;
@@ -197,6 +233,7 @@ export function UnifiedLayoutRenderer({
       if (!layoutGroup) return;
       if (bookingPeopleLayer) {
         bookingPeopleLayer.update(counts);
+        updateShadowPolicy();
         scheduleRender();
         return;
       }
@@ -213,6 +250,7 @@ export function UnifiedLayoutRenderer({
           bookingPeopleLayer = new Layer(activeLayout);
           bookingPeopleLayer.update(props.seatedGuestCounts);
           scene.add(bookingPeopleLayer.group);
+          updateShadowPolicy();
           props.onBookingPeopleError?.(null);
           scheduleRender();
         })
@@ -227,10 +265,14 @@ export function UnifiedLayoutRenderer({
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
+      const maxPixelRatio = window.innerWidth <= 768 ? 1.5 : 1.75;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+      if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       cameraViewController.resize();
+      updateAvailabilityLabelSizes(labelsRef.current, camera, height);
       scheduleRender();
     };
     const observer = new ResizeObserver(resize);
@@ -256,7 +298,6 @@ export function UnifiedLayoutRenderer({
       if (typeof updateAnimations === 'function') updateAnimations(deltaSeconds);
       bookingPeopleLayer?.updateAnimations(deltaSeconds);
       controls.update();
-      updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
       renderer.render(scene, camera);
       if (!hasRenderedFrame) {
         hasRenderedFrame = true;
@@ -269,7 +310,10 @@ export function UnifiedLayoutRenderer({
       frame = requestAnimationFrame(render);
     };
     scheduleRenderRef.current = scheduleRender;
-    const onControlChange = () => scheduleRender();
+    const onControlChange = () => {
+      updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
+      scheduleRender();
+    };
     controls.addEventListener('change', onControlChange);
 
     const visibilityObserver = new IntersectionObserver(([entry]) => {
@@ -353,6 +397,7 @@ export function UnifiedLayoutRenderer({
       if (!point) return;
       drag.group.position.x = point.x + drag.offsetX;
       drag.group.position.z = point.z + drag.offsetZ;
+      renderer.shadowMap.needsUpdate = true;
       scheduleRender();
     };
     const finishDrag = (event: PointerEvent, commit: boolean) => {
@@ -398,6 +443,7 @@ export function UnifiedLayoutRenderer({
       canvas.removeEventListener('pointercancel', onPointerCancel);
       controls.enabled = true;
       controls.dispose();
+      cameraRef.current = null;
       cameraViewControllerRef.current = null;
       layoutGroupRef.current = null;
       labelsRef.current = [];
@@ -447,6 +493,11 @@ export function UnifiedLayoutRenderer({
       new Set(current.selectedUnitIds),
       current.interactiveUnits,
     );
+    const activeCamera = cameraRef.current;
+    const activeCanvas = canvasRef.current;
+    if (activeCamera && activeCanvas) {
+      updateAvailabilityLabelSizes(labelsRef.current, activeCamera, activeCanvas.clientHeight);
+    }
     scheduleRenderRef.current();
   }, [interactiveUnits, interactions.interactiveIds, interactions.stateFor, itemById, selectedUnitIds]);
 

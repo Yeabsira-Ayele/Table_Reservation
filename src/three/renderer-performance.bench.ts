@@ -1,8 +1,8 @@
-import { afterAll, bench, describe, vi } from 'vitest';
+import { afterAll, beforeAll, bench, describe, vi } from 'vitest';
 import type { Catalog, Item, ItemTypeDef, LayoutDocument, Room } from '@/types/table';
 import { buildUnifiedLayout, updateUnifiedLayoutInteraction } from './UnifiedLayout';
-import { disposeCachedTextures } from './textureCache';
 import { disposeModelResources } from './disposeModelResources';
+import { preloadLayoutComponents } from './componentRegistry';
 
 const canvasContext = new Proxy({
   createRadialGradient: () => ({ addColorStop: () => {} }),
@@ -84,13 +84,17 @@ function buildScene(selectedIndex: number) {
 }
 
 describe('booking scene update CPU baseline (12 tables, Node without WebGL)', () => {
-  const scene = buildScene(0);
+  let scene: ReturnType<typeof buildScene>;
   let selectedIndex = 0;
+
+  beforeAll(async () => {
+    await preloadLayoutComponents(layout, catalog);
+    scene = buildScene(0);
+  });
 
   bench('rebuild full Three.js scene for a selection change', () => {
     const scene = buildScene(0);
     disposeModelResources(scene);
-    disposeCachedTextures();
   });
 
   bench('update availability labels and selection in the existing scene', () => {
@@ -105,7 +109,6 @@ describe('booking scene update CPU baseline (12 tables, Node without WebGL)', ()
   });
 
   afterAll(() => {
-    disposeModelResources(scene);
-    disposeCachedTextures();
+    if (scene) disposeModelResources(scene);
   });
 });
