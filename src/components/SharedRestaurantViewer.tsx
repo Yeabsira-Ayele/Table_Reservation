@@ -83,7 +83,11 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   const unregisterSlot = useCallback((id: string) => {
     setActiveSlot((current) => current?.id === id ? null : current);
   }, []);
-  const startRenderer = useCallback(() => setRendererRequested(true), []);
+  const startRenderer = useCallback(() => {
+    setRenderedScene(null);
+    setRendererError(null);
+    setRendererRequested(true);
+  }, []);
   const retryRenderer = useCallback(() => {
     setRenderedScene(null);
     setRendererError(null);
@@ -298,7 +302,7 @@ export function SharedRestaurantViewerSlot({
       )}
       <PremiumViewerLoadingOverlay
         visible={Boolean(
-          rendererRequested && !sceneRendered && !rendererError && !loading && layout?.room,
+          rendererRequested && !sceneRendered && !rendererError && !error && layout?.room,
         )}
       />
       {rendererRequested && rendererError && (
@@ -345,35 +349,15 @@ export function SharedRestaurantViewerSlot({
 }
 
 function PremiumViewerLoadingOverlay({ visible }: { visible: boolean }) {
-  const [mounted, setMounted] = useState(false);
-  const mountedRef = useRef(false);
-
-  useEffect(() => {
-    if (visible) {
-      const timer = window.setTimeout(() => {
-        mountedRef.current = true;
-        setMounted(true);
-      }, 180);
-      return () => window.clearTimeout(timer);
-    }
-
-    if (!mountedRef.current) return;
-    const timer = window.setTimeout(() => {
-      mountedRef.current = false;
-      setMounted(false);
-    }, 240);
-    return () => window.clearTimeout(timer);
-  }, [visible]);
-
-  if (!mounted) return null;
-
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading 3D restaurant"
       aria-busy={visible}
-      className={`absolute inset-0 z-10 grid place-items-center overflow-hidden bg-[#11100e]/95 px-5 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
+      aria-hidden={!visible}
+      style={{ transitionDelay: visible ? "180ms" : "0ms" }}
+      className={`pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden bg-[#11100e]/95 px-5 backdrop-blur-sm transition-opacity duration-300 will-change-[opacity] ${
         visible ? "opacity-100" : "opacity-0"
       }`}
     >
@@ -385,7 +369,7 @@ function PremiumViewerLoadingOverlay({ visible }: { visible: boolean }) {
         <div aria-hidden="true" className="mb-5 flex items-center gap-3">
           <span className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-300/35 to-amber-300/75" />
           <span className="grid size-11 place-items-center rounded-full border border-amber-300/40 bg-amber-300/5 shadow-[0_0_24px_rgba(245,158,11,0.14)]">
-            <span className="size-5 animate-spin rounded-full border-2 border-amber-100/20 border-r-amber-300/80 border-t-amber-200 motion-reduce:animate-none" />
+            <span className={`size-5 rounded-full border-2 border-amber-100/20 border-r-amber-300/80 border-t-amber-200 motion-reduce:animate-none ${visible ? "animate-spin" : "opacity-0"}`} />
           </span>
           <span className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-300/35 to-amber-300/75" />
         </div>
@@ -402,7 +386,7 @@ function PremiumViewerLoadingOverlay({ visible }: { visible: boolean }) {
           aria-label="Loading 3D restaurant"
           className="mt-6 h-2 overflow-hidden rounded-full border border-amber-300/30 bg-black/35 shadow-[inset_0_1px_3px_rgba(0,0,0,0.7)]"
         >
-          <div className="restaurant-progress-segment h-full w-1/3 rounded-full bg-gradient-to-r from-amber-600 via-amber-200 to-yellow-300 shadow-[0_0_16px_rgba(245,190,75,0.75)]" />
+          <div className={`h-full w-1/3 rounded-full bg-gradient-to-r from-amber-600 via-amber-200 to-yellow-300 shadow-[0_0_16px_rgba(245,190,75,0.75)] ${visible ? "restaurant-progress-segment" : "opacity-0"}`} />
         </div>
       </div>
 
