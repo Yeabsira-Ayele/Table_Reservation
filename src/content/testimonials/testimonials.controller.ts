@@ -30,6 +30,9 @@ export class TestimonialsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
       this.testimonials.create(Number(user.id), dto),
+    (testimonial) => testimonial.is_published
+      ? [{ type: 'testimonial', id: testimonial.testimonial_id }]
+      : [],
     );
   }
 
@@ -42,6 +45,9 @@ export class TestimonialsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
       this.testimonials.setPublished(Number(user.id), id, dto.is_published),
+    (testimonial) => testimonial.is_published
+      ? [{ type: 'testimonial', id: testimonial.testimonial_id }]
+      : [],
     );
   }
 
@@ -54,6 +60,9 @@ export class TestimonialsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:testimonials'], response, () =>
       this.testimonials.update(Number(user.id), id, dto),
+    (testimonial) => testimonial.is_published
+      ? [{ type: 'testimonial', id: testimonial.testimonial_id }]
+      : [],
     );
   }
 

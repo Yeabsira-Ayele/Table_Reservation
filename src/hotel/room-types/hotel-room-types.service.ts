@@ -80,7 +80,7 @@ export class HotelRoomTypesService {
     };
   }
 
-  async listPublic(amenityIds: string[] = []) {
+  async listPublic(amenityIds: string[] = [], limit?: number) {
     const where = publicRoomTypeWhere(
       amenityIds.length
         ? {
@@ -95,6 +95,7 @@ export class HotelRoomTypesService {
     const rows = await this.prisma.roomType.findMany({
       where,
       orderBy: { name: 'asc' },
+      ...(limit === undefined ? {} : { take: limit }),
       select: {
         id: true,
         name: true,

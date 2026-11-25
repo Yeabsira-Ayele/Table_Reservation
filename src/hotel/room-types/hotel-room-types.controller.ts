@@ -110,6 +110,7 @@ export class HotelRoomTypesController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
       this.roomTypes.addImage(adminId(user), id, file),
+    () => [{ type: 'hotel-room-type', id }],
     );
   }
 
@@ -122,6 +123,7 @@ export class HotelRoomTypesController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
       this.roomTypes.deleteImage(adminId(user), id, imageId),
+    () => [{ type: 'hotel-room-type', id }],
     );
   }
 
@@ -134,6 +136,7 @@ export class HotelRoomTypesController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:hotel-room-types'], response, () =>
       this.roomTypes.reorderImages(adminId(user), id, dto.imageIds),
+    () => [{ type: 'hotel-room-type', id }],
     );
   }
 }

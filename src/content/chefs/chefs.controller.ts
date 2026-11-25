@@ -26,6 +26,7 @@ export class ChefsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:chefs'], response, () =>
       this.chefs.create(Number(user.id), dto),
+    (chef) => chef.is_active ? [{ type: 'chef', id: chef.chef_id }] : [],
     );
   }
 
@@ -38,6 +39,7 @@ export class ChefsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:chefs'], response, () =>
       this.chefs.setStatus(Number(user.id), id, dto.is_active),
+    (chef) => chef.is_active ? [{ type: 'chef', id: chef.chef_id }] : [],
     );
   }
 
@@ -50,6 +52,7 @@ export class ChefsController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:chefs'], response, () =>
       this.chefs.update(Number(user.id), id, dto),
+    (chef) => chef.is_active ? [{ type: 'chef', id: chef.chef_id }] : [],
     );
   }
 

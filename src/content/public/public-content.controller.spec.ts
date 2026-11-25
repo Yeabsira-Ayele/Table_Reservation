@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PublicContentController } from './public-content.controller.js';
 
@@ -28,6 +29,32 @@ describe('PublicContentController publishing filters', () => {
     expect(prisma.foodCategory.findMany.mock.calls[0][0].where).toEqual({ items: { some: { is_available: true } } });
   });
 
+  it('uses bounded, public-only lookups for pre-warming critical menu images', async () => {
+    const { ctrl, prisma } = build();
+    await ctrl.categories('1');
+    expect(prisma.foodCategory.findMany.mock.calls[0][0].take).toBe(1);
+
+    await ctrl.foodItems(undefined, '4', '3');
+    expect(prisma.foodItem.findMany.mock.calls[0][0]).toMatchObject({
+      where: { is_available: true, category_id: 4 },
+      take: 3,
+      orderBy: [{ category: { name: 'asc' } }, { sort_order: 'asc' }, { name: 'asc' }],
+    });
+
+    await ctrl.foodItems('12');
+    expect(prisma.foodItem.findMany.mock.calls[1][0]).toMatchObject({
+      where: { is_available: true, food_id: 12 },
+      take: 1,
+    });
+  });
+
+  it('rejects unbounded or ambiguous public menu lookups', async () => {
+    const { ctrl } = build();
+    expect(() => ctrl.categories('100')).toThrow(BadRequestException);
+    await expect(ctrl.foodItems(undefined, '4')).rejects.toThrow(BadRequestException);
+    await expect(ctrl.foodItems('12', undefined, '3')).rejects.toThrow(BadRequestException);
+  });
+
   it('chefs: active only, no admin columns', async () => {
     const { ctrl, prisma } = build();
     await ctrl.chefs();
@@ -35,6 +62,21 @@ describe('PublicContentController publishing filters', () => {
     expect(arg.where).toEqual({ is_active: true });
     expect(arg.select).not.toHaveProperty('is_active');
     expect(arg.select).not.toHaveProperty('created_at');
+  });
+
+  it('looks up only active or published entities for image hints', async () => {
+    const { ctrl, prisma } = build();
+    await ctrl.chefs('9');
+    expect(prisma.chef.findMany.mock.calls[0][0]).toMatchObject({
+      where: { is_active: true, chef_id: 9 },
+      take: 1,
+    });
+
+    await ctrl.testimonials('12');
+    expect(prisma.testimonial.findMany.mock.calls[0][0]).toMatchObject({
+      where: { is_published: true, testimonial_id: 12 },
+      take: 1,
+    });
   });
 
   it('testimonials: published only, no admin columns', async () => {

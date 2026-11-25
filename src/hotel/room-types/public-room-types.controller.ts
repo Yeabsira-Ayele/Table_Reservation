@@ -10,7 +10,7 @@ export class PublicRoomTypesController {
   @Public()
   @Get()
   list(@Query() query: PublicHotelRoomTypesQueryDto) {
-    return this.roomTypes.listPublic(query.amenityIds);
+    return this.roomTypes.listPublic(query.amenityIds, query.limit);
   }
 
   @Public()

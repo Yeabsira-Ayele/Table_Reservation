@@ -102,4 +102,11 @@ export class PublicHotelRoomTypesQueryDto {
   @ArrayUnique()
   @IsUUID('all', { each: true })
   amenityIds?: string[];
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  limit?: number;
 }

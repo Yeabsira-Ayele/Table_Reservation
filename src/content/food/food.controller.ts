@@ -74,6 +74,7 @@ export class FoodController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
       this.food.createItem(Number(user.id), dto),
+    (item) => item.is_available ? [{ type: 'food-item', id: item.food_id }] : [],
     );
   }
 
@@ -86,6 +87,7 @@ export class FoodController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
       this.food.setItemAvailability(Number(user.id), id, dto.is_available),
+    (item) => item.is_available ? [{ type: 'food-item', id: item.food_id }] : [],
     );
   }
 
@@ -98,6 +100,7 @@ export class FoodController {
   ) {
     return this.publicCache.afterSuccessfulWrite(['public:menu'], response, () =>
       this.food.updateItem(Number(user.id), id, dto),
+    (item) => item.is_available ? [{ type: 'food-item', id: item.food_id }] : [],
     );
   }
 

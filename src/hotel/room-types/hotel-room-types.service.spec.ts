@@ -181,6 +181,16 @@ describe('HotelRoomTypesService', () => {
     );
   });
 
+  it('caps public room type lookups used by image pre-warming', async () => {
+    prisma.roomType.findMany.mockResolvedValue([]);
+
+    await service.listPublic([], 3);
+
+    expect(prisma.roomType.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { name: 'asc' }, take: 3 }),
+    );
+  });
+
   it('loads public room type details without requiring an image', async () => {
     prisma.roomType.findFirst.mockResolvedValue({
       ...roomType,
