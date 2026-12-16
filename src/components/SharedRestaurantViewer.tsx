@@ -228,6 +228,9 @@ export function SharedRestaurantViewerSlot({
     retry,
     peopleError,
   } = context;
+  const sceneReady = sceneRendered || Boolean(
+    error || rendererError || (!loading && layout && !layout.room),
+  );
 
   const id = useId();
   const [viewMode, setViewMode] = useState<RestaurantViewMode>("3d");
@@ -283,7 +286,12 @@ export function SharedRestaurantViewerSlot({
   }, [id, options, updateSlot]);
 
   return (
-    <div ref={hostRef} className={`relative h-full w-full ${className ?? ""}`}>
+    <div
+      ref={hostRef}
+      data-page-loader-scene
+      data-page-loader-scene-ready={sceneReady ? "true" : "false"}
+      className={`relative h-full w-full ${className ?? ""}`}
+    >
       {loading && (!catalog || !layout) && (
         <div className="absolute inset-0 grid place-items-center">
           <LoadingStatus label="Loading restaurant layout" />
