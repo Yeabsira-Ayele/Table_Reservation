@@ -14,7 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BOOKABLE_CATEGORIES } from '../catalog/bookable-categories.js';
 import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto.js';
 
-const RESTAURANT_UTC_OFFSET_HOURS = 3;
+export const RESTAURANT_UTC_OFFSET_HOURS = 3;
 export const LAYOUT_ROLES: AdminRole[] = [AdminRole.owner, AdminRole.admin];
 
 export const toJson = (value: unknown) =>
@@ -75,7 +75,10 @@ export class AdminService {
       }),
       this.prisma.bookingGroup.count(),
       this.prisma.admin.count({
-        where: { is_active: true },
+        where: {
+          is_active: true,
+          role: { in: [AdminRole.owner, AdminRole.admin, AdminRole.staff] },
+        },
       }),
       this.prisma.bookingGroup.count({
         where: {

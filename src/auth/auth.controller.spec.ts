@@ -85,6 +85,7 @@ describe('AuthController.signIn credentials', () => {
       email: 'admin@example.com',
       hashed_password: hashedPassword,
       is_active: true,
+      role: 'admin',
     });
     const prisma = {
       admin: { findUnique },
@@ -109,7 +110,7 @@ describe('AuthController.signIn credentials', () => {
     });
     expect(signIn.signIn).toHaveBeenCalledWith('7', { method: 'password' });
     expect(response).toEqual({
-      admin: { id: '7', name: 'Admin', email: 'admin@example.com' },
+      admin: { id: '7', name: 'Admin', email: 'admin@example.com', role: 'admin' },
       mfaRequired: false,
     });
   });

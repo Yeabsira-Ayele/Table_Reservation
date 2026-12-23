@@ -21,7 +21,15 @@ model Admin {
   role            AdminRole    @default(admin)
   auditLogs       AuditLog[]
   layoutDrafts    LayoutDraft?
-  sessions        Session[]
+  sessions           Session[]
+  waiterOrders       Order[]              @relation("WaiterOrders")
+  removedOrderItems  OrderItem[]          @relation("RemovedOrderItems")
+  recordedPayments   OrderPayment[]       @relation("RecordedPayments")
+  reversedPayments   OrderPayment[]       @relation("ReversedPayments")
+  voidedOrders       OrderVoid[]          @relation("VoidedOrders")
+  waiterSettlements  WaiterSettlement[]   @relation("WaiterSettlements")
+  settledSettlements WaiterSettlement[]   @relation("SettledByAdmin")
+  resolvedShortages  ShortageResolution[] @relation("ResolvedShortages")
 
   @@map("ADMIN")
 }
@@ -107,6 +115,7 @@ model Item {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   bookingItems BookingItem[]
+  orders       Order[]
 
   @@index([parentId])
   @@index([category])
@@ -182,6 +191,7 @@ model BookingGroup {
   customerId       String?           @map("customer_id") @db.Uuid
   customer         Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items            BookingItem[]
+  orders           Order[]
 
   @@index([customerId])
   @@index([guestPhone])
@@ -416,6 +426,7 @@ model FoodItem {
   created_at   DateTime     @default(now()) @db.Timestamptz(3)
   updated_at   DateTime     @updatedAt @db.Timestamptz(3)
   category     FoodCategory @relation(fields: [category_id], references: [category_id])
+  orderItems   OrderItem[]
 
   @@index([category_id])
   @@index([is_available, sort_order])
@@ -459,6 +470,44 @@ enum AdminRole {
   owner
   admin
   staff
+  cashier
+  waiter
+}
+
+enum OrderStatus {
+  open
+  served
+  voided
+}
+
+enum PaymentStatus {
+  unpaid
+  partial
+  paid
+}
+
+enum PaymentMethod {
+  cash
+  card
+  transfer
+  mobile_money
+}
+
+enum PaymentCollector {
+  waiter
+  cashier
+}
+
+enum ShortageStatus {
+  none
+  open
+  resolved
+}
+
+enum ShortageResolutionType {
+  paid_back
+  salary_deduction
+  waived
 }
 
 enum ItemCategory {
@@ -507,4 +556,137 @@ enum HotelReservationStatus {
 enum ContactMessageStatus {
   unread
   read
+}
+
+// ─────────────────────────────────────────────
+// CASHIER & WAITER ORDERS / SETTLEMENTS
+// ─────────────────────────────────────────────
+
+model Order {
+  id             String         @id @default(uuid()) @db.Uuid
+  orderNumber    Int            @unique @default(autoincrement()) @map("order_number")
+  clientOrderKey String         @unique @map("client_order_key") @db.VarChar(128)
+  businessDate   DateTime       @map("business_date") @db.Date
+  waiterId       Int            @map("waiter_id")
+  waiter         Admin          @relation("WaiterOrders", fields: [waiterId], references: [admin_id])
+  tableId        String?        @map("table_id") @db.Uuid
+  table          Item?          @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  bookingGroupId String?        @map("booking_group_id") @db.Uuid
+  bookingGroup   BookingGroup?  @relation(fields: [bookingGroupId], references: [id], onDelete: SetNull)
+  notes          String?        @db.VarChar(500)
+  orderStatus    OrderStatus    @default(open) @map("order_status")
+  paymentStatus  PaymentStatus  @default(unpaid) @map("payment_status")
+  totalAmount    Decimal        @default(0) @map("total_amount") @db.Decimal(10, 2)
+  paidAmount     Decimal        @default(0) @map("paid_amount") @db.Decimal(10, 2)
+  servedAt       DateTime?      @map("served_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items          OrderItem[]
+  payments       OrderPayment[]
+  voidRecord     OrderVoid?
+
+  @@index([businessDate, waiterId])
+  @@index([orderStatus, paymentStatus])
+  @@index([waiterId, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String    @id @default(uuid()) @db.Uuid
+  orderId           String    @map("order_id") @db.Uuid
+  order             Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  foodItemId        Int?      @map("food_item_id")
+  foodItem          FoodItem? @relation(fields: [foodItemId], references: [food_id], onDelete: SetNull)
+  nameSnapshot      String    @map("name_snapshot") @db.VarChar(100)
+  unitPriceSnapshot Decimal   @map("unit_price_snapshot") @db.Decimal(10, 2)
+  quantity          Int
+  note              String?   @db.VarChar(250)
+  removedAt         DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedById       Int?      @map("removed_by_id")
+  removedBy         Admin?    @relation("RemovedOrderItems", fields: [removedById], references: [admin_id], onDelete: SetNull)
+  removalReason     String?   @map("removal_reason") @db.VarChar(300)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([orderId, removedAt])
+  @@map("order_items")
+}
+
+model OrderPayment {
+  id               String            @id @default(uuid()) @db.Uuid
+  clientPaymentKey String            @unique @map("client_payment_key") @db.VarChar(128)
+  orderId          String            @map("order_id") @db.Uuid
+  order            Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount           Decimal           @db.Decimal(10, 2)
+  method           PaymentMethod
+  collectedBy      PaymentCollector  @map("collected_by")
+  reference        String?           @db.VarChar(120)
+  recordedById     Int               @map("recorded_by_id")
+  recordedBy       Admin             @relation("RecordedPayments", fields: [recordedById], references: [admin_id])
+  recordedAt       DateTime          @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  settlementId     String?           @map("settlement_id") @db.Uuid
+  settlement       WaiterSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  reversedAt       DateTime?         @map("reversed_at") @db.Timestamptz(3)
+  reversedById     Int?              @map("reversed_by_id")
+  reversedBy       Admin?            @relation("ReversedPayments", fields: [reversedById], references: [admin_id], onDelete: SetNull)
+  reversalReason   String?           @map("reversal_reason") @db.VarChar(300)
+
+  @@index([orderId, reversedAt])
+  @@index([settlementId])
+  @@index([collectedBy, settlementId, reversedAt])
+  @@map("order_payments")
+}
+
+model OrderVoid {
+  id               String   @id @default(uuid()) @db.Uuid
+  orderId          String   @unique @map("order_id") @db.Uuid
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reason           String   @db.VarChar(300)
+  hadPayments      Boolean  @default(false) @map("had_payments")
+  voidedAmount     Decimal  @map("voided_amount") @db.Decimal(10, 2)
+  voidedPaidAmount Decimal  @default(0) @map("voided_paid_amount") @db.Decimal(10, 2)
+  voidedById       Int      @map("voided_by_id")
+  voidedBy         Admin    @relation("VoidedOrders", fields: [voidedById], references: [admin_id])
+  voidedAt         DateTime @default(now()) @map("voided_at") @db.Timestamptz(3)
+
+  @@map("order_voids")
+}
+
+model WaiterSettlement {
+  id                         String               @id @default(uuid()) @db.Uuid
+  businessDate               DateTime             @map("business_date") @db.Date
+  waiterId                   Int                  @map("waiter_id")
+  waiter                     Admin                @relation("WaiterSettlements", fields: [waiterId], references: [admin_id])
+  settledById                Int                  @map("settled_by_id")
+  settledBy                  Admin                @relation("SettledByAdmin", fields: [settledById], references: [admin_id])
+  expectedAmount             Decimal              @map("expected_amount") @db.Decimal(10, 2)
+  submittedAmount            Decimal              @map("submitted_amount") @db.Decimal(10, 2)
+  variance                   Decimal              @db.Decimal(10, 2)
+  shortageStatus             ShortageStatus       @default(none) @map("shortage_status")
+  resolvedAmount             Decimal              @default(0) @map("resolved_amount") @db.Decimal(10, 2)
+  acknowledgedUnpaidCount    Int                  @default(0) @map("acknowledged_unpaid_count")
+  acknowledgedUnpaidOrderIds Json?                @map("acknowledged_unpaid_order_ids")
+  note                       String?              @db.VarChar(500)
+  settledAt                  DateTime             @default(now()) @map("settled_at") @db.Timestamptz(3)
+  payments                   OrderPayment[]
+  shortageResolutions        ShortageResolution[]
+
+  @@index([businessDate, waiterId])
+  @@index([waiterId, shortageStatus])
+  @@map("waiter_settlements")
+}
+
+model ShortageResolution {
+  id             String                 @id @default(uuid()) @db.Uuid
+  settlementId   String                 @map("settlement_id") @db.Uuid
+  settlement     WaiterSettlement       @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  resolutionType ShortageResolutionType @map("resolution_type")
+  amount         Decimal                @db.Decimal(10, 2)
+  note           String                 @db.VarChar(500)
+  resolvedById   Int                    @map("resolved_by_id")
+  resolvedBy     Admin                  @relation("ResolvedShortages", fields: [resolvedById], references: [admin_id])
+  resolvedAt     DateTime               @default(now()) @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([settlementId])
+  @@map("shortage_resolutions")
 }

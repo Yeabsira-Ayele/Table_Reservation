@@ -11,7 +11,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { AdminRole } from '@prisma/client';
+import { AdminRole } from '@prisma/client';
+import { AllowedRoles } from './roles.decorator.js';
 import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
 import { AdminLoginDto } from './admin-login.dto.js';
 import { CredentialsService } from './credentials.service.js';
@@ -67,6 +68,13 @@ export class AuthController {
   }
 
   
+  @AllowedRoles(
+    AdminRole.owner,
+    AdminRole.admin,
+    AdminRole.staff,
+    AdminRole.cashier,
+    AdminRole.waiter,
+  )
   @Post('sign-out')
   @HttpCode(200)
   async signOut() {
@@ -75,6 +83,13 @@ export class AuthController {
   }
 
 
+  @AllowedRoles(
+    AdminRole.owner,
+    AdminRole.admin,
+    AdminRole.staff,
+    AdminRole.cashier,
+    AdminRole.waiter,
+  )
   @Get('me')
   me(@CurrentUser() user: { id: string; name: string; email: string; role: AdminRole }) {
     return { id: user.id, name: user.name, email: user.email, role: user.role };

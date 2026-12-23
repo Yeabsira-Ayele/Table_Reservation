@@ -28,6 +28,7 @@ export class CredentialsService {
       id: String(admin.admin_id),
       name: admin.name,
       email: admin.email,
+      role: admin.role,
     };
   }
 }
