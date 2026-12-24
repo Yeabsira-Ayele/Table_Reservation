@@ -27,6 +27,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
     api<AuthUser>("/auth/me")
       .then((user) => {
         if (!live) return;
+        if (user.role === "waiter") {
+          router.replace("/waiter");
+          return;
+        }
+        if (user.role === "cashier") {
+          router.replace("/cashier");
+          return;
+        }
         setRole(user.role ?? null);
         setStatus("ok");
       })

@@ -21,6 +21,10 @@ const RESTAURANT_LINKS: Array<{ href: string; label: string; privileged?: boolea
   { href: "/admin/contact-messages", label: "Contact messages", privileged: true },
   { href: "/admin/profile", label: "Restaurant profile" },
   { href: "/admin/settings", label: "Settings" },
+  { href: "/cashier", label: "Cashier orders", privileged: true },
+  { href: "/cashier/settlements", label: "Daily settlements", privileged: true },
+  { href: "/admin/staff", label: "Waiter & cashier staff", privileged: true },
+  { href: "/admin/reports", label: "Reports", privileged: true },
 ];
 
 const HOTEL_LINKS = [

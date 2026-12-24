@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { api, ApiError, humanizeApiError } from "@/lib/api";
+import { homePathForRole, type AuthUser } from "@/lib/authApi";
 
 export function LoginForm() {
   const router = useRouter();
@@ -37,9 +38,9 @@ export function LoginForm() {
   setError("");
   setBusy(true);
   try {
-    await api("/auth/sign-in", { method: "POST", body: JSON.stringify({ email, password }) });
+    const res = await api<{ admin?: AuthUser }>("/auth/sign-in", { method: "POST", body: JSON.stringify({ email, password }) });
     setPassword("");
-    router.push("/admin");
+    router.push(homePathForRole(res?.admin?.role));
   } catch (err) {
     if (err instanceof ApiError && err.status === 429) {
       const start = Date.now();
