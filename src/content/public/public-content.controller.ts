@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { money } from '../content-utils.js';
 import { HoursService } from '../hours/hours.service.js';
 import { ProfileService } from '../profile/profile.service.js';
+import { PublicFoodCacheService } from './public-food-cache.service.js';
 
 function parseBoundedInteger(value: string | undefined, field: string, maximum: number) {
   if (value === undefined) return undefined;
@@ -25,6 +26,7 @@ export class PublicContentController {
     private readonly prisma: PrismaService,
     private readonly profile: ProfileService,
     private readonly hours: HoursService,
+    private readonly publicFoodCache: PublicFoodCacheService,
   ) {}
 
   // Only categories that currently have something orderable, so the menu has no empty sections.
@@ -32,12 +34,14 @@ export class PublicContentController {
   @Get('food-categories')
   categories(@Query('limit') limitValue?: string) {
     const limit = parseBoundedInteger(limitValue, 'limit', 3);
-    return this.prisma.foodCategory.findMany({
-      where: { items: { some: { is_available: true } } },
-      select: { category_id: true, name: true },
-      orderBy: { name: 'asc' },
-      ...(limit === undefined ? {} : { take: limit }),
-    });
+    return this.publicFoodCache.getOrSet(`categories:${limitValue ?? ''}`, () =>
+      this.prisma.foodCategory.findMany({
+        where: { items: { some: { is_available: true } } },
+        select: { category_id: true, name: true },
+        orderBy: { name: 'asc' },
+        ...(limit === undefined ? {} : { take: limit }),
+      }),
+    );
   }
 
   @Public()
@@ -56,31 +60,34 @@ export class PublicContentController {
     if (categoryId !== undefined && limit === undefined) {
       throw new BadRequestException('categoryId requires a bounded limit');
     }
-    const rows = await this.prisma.foodItem.findMany({
-      where: {
-        is_available: true,
-        ...(id === undefined ? {} : { food_id: id }),
-        ...(categoryId === undefined ? {} : { category_id: categoryId }),
-      },
-      ...(id === undefined
-        ? limit === undefined
-          ? {}
-          : { take: limit }
-        : { take: 1 }),
-      select: {
-        food_id: true,
-        name: true,
-        description: true,
-        photo_url: true,
-        price: true,
-        sort_order: true,
-        category: { select: { category_id: true, name: true } },
-      },
-      orderBy: categoryId !== undefined || limit !== undefined
-        ? [{ category: { name: 'asc' } }, { sort_order: 'asc' }, { name: 'asc' }]
-        : [{ category_id: 'asc' }, { sort_order: 'asc' }, { name: 'asc' }],
+    const key = `items:${idValue ?? ''}:${categoryIdValue ?? ''}:${limitValue ?? ''}`;
+    return this.publicFoodCache.getOrSet(key, async () => {
+      const rows = await this.prisma.foodItem.findMany({
+        where: {
+          is_available: true,
+          ...(id === undefined ? {} : { food_id: id }),
+          ...(categoryId === undefined ? {} : { category_id: categoryId }),
+        },
+        ...(id === undefined
+          ? limit === undefined
+            ? {}
+            : { take: limit }
+          : { take: 1 }),
+        select: {
+          food_id: true,
+          name: true,
+          description: true,
+          photo_url: true,
+          price: true,
+          sort_order: true,
+          category: { select: { category_id: true, name: true } },
+        },
+        orderBy: categoryId !== undefined || limit !== undefined
+          ? [{ category: { name: 'asc' } }, { sort_order: 'asc' }, { name: 'asc' }]
+          : [{ category_id: 'asc' }, { sort_order: 'asc' }, { name: 'asc' }],
+      });
+      return rows.map((r) => ({ ...r, price: money(r.price) }));
     });
-    return rows.map((r) => ({ ...r, price: money(r.price) }));
   }
 
   @Public()

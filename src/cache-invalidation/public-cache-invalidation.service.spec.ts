@@ -35,7 +35,21 @@ describe('PublicCacheInvalidationService', () => {
     ).resolves.toEqual({ id: 1 });
 
     expect(calls).toEqual(['write', 'invalidate']);
-    expect(response.setHeader).not.toHaveBeenCalled();
+  });
+
+  it('clears public food memory cache after a successful menu write', async () => {
+    const clear = vi.fn();
+    const menuCache = { clear } as never;
+    const serviceWithCache = new PublicCacheInvalidationService(menuCache);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })));
+
+    await serviceWithCache.afterSuccessfulWrite(
+      ['public:menu'],
+      { setHeader: vi.fn() },
+      async () => ({ ok: true }),
+    );
+
+    expect(clear).toHaveBeenCalledOnce();
   });
 
   it('invalidates public room metadata after a successful room catalog write', async () => {

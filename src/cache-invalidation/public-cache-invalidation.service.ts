@@ -1,5 +1,6 @@
-import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, Optional, type OnApplicationBootstrap } from '@nestjs/common';
 import type { Response } from 'express';
+import { PublicFoodCacheService } from '../content/public/public-food-cache.service.js';
 
 export type PublicContentCacheTag =
   | 'public:profile'
@@ -21,6 +22,9 @@ const STARTUP_IMAGE_PREWARM_DELAY_MS = 1000;
 @Injectable()
 export class PublicCacheInvalidationService implements OnApplicationBootstrap {
   private readonly logger = new Logger(PublicCacheInvalidationService.name);
+  constructor(
+    @Optional() private readonly publicFoodCache?: PublicFoodCacheService,
+  ) {}
 
   onApplicationBootstrap(): void {
     setTimeout(() => {
@@ -37,6 +41,7 @@ export class PublicCacheInvalidationService implements OnApplicationBootstrap {
     getImageHints?: (result: T) => readonly PublicImagePrewarmHint[],
   ): Promise<T> {
     const result = await write();
+    if (tags.includes('public:menu')) this.publicFoodCache?.clear();
     const imageHints = getImageHints?.(result) ?? [];
     if (!(await this.invalidate(tags, imageHints))) response.setHeader(INVALIDATION_HEADER, 'pending');
     return result;

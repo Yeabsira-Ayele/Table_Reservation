@@ -9,7 +9,13 @@ function build() {
     chef: { findMany: vi.fn(async () => []) },
     testimonial: { findMany: vi.fn(async () => []) },
   };
-  return { ctrl: new PublicContentController(prisma as never, {} as never, {} as never), prisma };
+  const cache = {
+    getOrSet: vi.fn(async (_key: string, loader: () => Promise<unknown>) => loader()),
+  };
+  return {
+    ctrl: new PublicContentController(prisma as never, {} as never, {} as never, cache as never),
+    prisma,
+  };
 }
 
 describe('PublicContentController publishing filters', () => {
