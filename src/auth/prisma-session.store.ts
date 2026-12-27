@@ -27,6 +27,17 @@ export class PrismaSessionStore implements SessionStore {
   async getSession(id: string): Promise<SessionRecord | undefined> {
     const row = await this.prisma.session.findUnique({
       where: { session_id: id },
+      include: {
+        admin: {
+          select: {
+            admin_id: true,
+            name: true,
+            email: true,
+            is_active: true,
+            role: true,
+          },
+        },
+      },
     });
     return row ? this.toRecord(row) : undefined;
   }
@@ -94,7 +105,28 @@ export class PrismaSessionStore implements SessionStore {
     return Number.isInteger(id) ? id : null;
   }
 
-  private toRecord(row: Session): SessionRecord {
+  private toRecord(
+    row:
+      | Session
+      | Prisma.SessionGetPayload<{
+          include: {
+            admin: {
+              select: {
+                admin_id: true;
+                name: true;
+                email: true;
+                is_active: true;
+                role: true;
+              };
+            };
+          };
+        }>,
+  ): SessionRecord {
+    const admin = 'admin' in row ? row.admin : null;
+    const existingMetadata =
+      row.metadata && typeof row.metadata === 'object'
+        ? (row.metadata as Record<string, unknown>)
+        : {};
     return {
       id: row.session_id,
       userId: String(row.admin_id),
@@ -102,8 +134,24 @@ export class PrismaSessionStore implements SessionStore {
       expiresAt: row.expires_at,
       lastActiveAt: row.last_active_at,
       ...(row.mfa ? { mfa: row.mfa as MfaState } : {}),
-      ...(row.metadata
-        ? { metadata: row.metadata as Record<string, unknown> }
+      ...(Object.keys(existingMetadata).length > 0 ||
+      admin
+        ? {
+            metadata: {
+              ...existingMetadata,
+              ...(admin
+                ? {
+                    authIdentity: {
+                      id: String(admin.admin_id),
+                      name: admin.name,
+                      email: admin.email,
+                      isActive: admin.is_active,
+                      role: admin.role,
+                    },
+                  }
+                : {}),
+            },
+          }
         : {}),
     };
   }
