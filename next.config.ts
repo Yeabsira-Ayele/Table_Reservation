@@ -3,6 +3,15 @@ import { CLOUDINARY_REMOTE_IMAGE_PATTERN } from "./src/lib/cloudinaryImageLoader
 
 const nextConfig: NextConfig = {
   /* config options here */
+  async redirects() {
+    return [
+      {
+        source: "/staff",
+        destination: "/admin/login",
+        permanent: false,
+      },
+    ];
+  },
   experimental: {
     agentFeedback: true,
     agentUpgrade: "security",
