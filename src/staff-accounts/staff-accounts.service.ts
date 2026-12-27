@@ -6,6 +6,7 @@ import {
 import { PasswordHasher } from '@nestjs/authentication';
 import { AdminRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { LiveEventsService } from '../live-events/live-events.service.js';
 import {
   CreateStaffAccountDto,
   MANAGED_STAFF_ROLES,
@@ -44,6 +45,7 @@ export class StaffAccountsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwordHasher: PasswordHasher,
+    private readonly liveEvents: LiveEventsService,
   ) {}
 
   async list(): Promise<StaffAccountView[]> {
@@ -150,6 +152,7 @@ export class StaffAccountsService {
       return account;
     });
 
+    this.liveEvents.closeUser(id);
     return toView(updated);
   }
 

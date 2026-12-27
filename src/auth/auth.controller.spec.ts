@@ -14,7 +14,12 @@ function build(adminOk = false) {
   const signIn: any = {
     signIn: vi.fn(async () => ({ session: { mfa: null } })),
   };
-  const controller = new AuthController(credentials, signIn, new LoginRateLimiter());
+  const controller = new AuthController(
+    credentials,
+    signIn,
+    new LoginRateLimiter(),
+    { closeUser: vi.fn() } as never,
+  );
   const headers: Record<string, string> = {};
   const res: any = { setHeader: (k: string, v: string) => (headers[k] = v) };
   const req: any = { ip: '10.0.0.1' };
@@ -98,6 +103,7 @@ describe('AuthController.signIn credentials', () => {
       credentials,
       signIn,
       new LoginRateLimiter(),
+      { closeUser: vi.fn() } as never,
     );
     const response = await controller.signIn(
       { email: ' Admin@Example.com ', password },

@@ -28,7 +28,7 @@ describe('SettlementsService', () => {
         }),
       ),
     };
-    const service = new SettlementsService(prisma as never);
+    const service = new SettlementsService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.createSettlement(
         {
@@ -68,7 +68,7 @@ describe('SettlementsService', () => {
         }),
       ),
     };
-    const service = new SettlementsService(prisma as never);
+    const service = new SettlementsService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.createSettlement(
         {

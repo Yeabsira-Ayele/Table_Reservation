@@ -8,6 +8,99 @@ import { describe, expect, it, vi } from 'vitest';
 import { OrdersService } from './orders.service.js';
 
 describe('OrdersService', () => {
+  it('returns the existing order for duplicate client order keys', async () => {
+    const existing = {
+      id: 'order-1',
+      orderNumber: 1,
+      clientOrderKey: 'order-key-1234',
+      businessDate: new Date('2026-01-01T00:00:00Z'),
+      waiterId: 10,
+      waiter: { admin_id: 10, name: 'Waiter', email: 'w@test', role: AdminRole.waiter },
+      table: null,
+      bookingGroupId: null,
+      notes: null,
+      orderStatus: OrderStatus.open,
+      paymentStatus: PaymentStatus.unpaid,
+      totalAmount: new Prisma.Decimal(10),
+      paidAmount: new Prisma.Decimal(0),
+      servedAt: null,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
+      items: [],
+      payments: [],
+      voidRecord: null,
+    };
+    const prisma = { order: { findUnique: vi.fn().mockResolvedValue(existing) } };
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
+    await expect(
+      service.create(
+        { clientOrderKey: 'order-key-1234', items: [] },
+        { id: 10, role: AdminRole.waiter },
+      ),
+    ).resolves.toMatchObject({ id: 'order-1', clientOrderKey: 'order-key-1234' });
+  });
+
+  it('returns the existing order for a duplicate payment key', async () => {
+    const prisma = {
+      orderPayment: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'payment-1',
+          orderId: 'order-1',
+          amount: new Prisma.Decimal(10),
+        }),
+      },
+    };
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
+    vi.spyOn(service, 'findOne').mockResolvedValue({ id: 'order-1' } as never);
+    await expect(
+      service.recordPayment(
+        'order-1',
+        { clientPaymentKey: 'payment-key-1234', amount: '10', method: 'cash', collectedBy: 'waiter' } as never,
+        { id: 10, role: AdminRole.waiter },
+      ),
+    ).resolves.toMatchObject({ id: 'order-1' });
+  });
+
+  it('rejects a reused payment key on a different order', async () => {
+    const prisma = {
+      orderPayment: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'payment-1',
+          orderId: 'order-1',
+          amount: new Prisma.Decimal(10),
+        }),
+      },
+    };
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
+    await expect(
+      service.recordPayment(
+        'order-2',
+        { clientPaymentKey: 'payment-key-1234', amount: '10', method: 'cash', collectedBy: 'waiter' } as never,
+        { id: 10, role: AdminRole.waiter },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects a reused payment key with a different amount', async () => {
+    const prisma = {
+      orderPayment: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'payment-1',
+          orderId: 'order-1',
+          amount: new Prisma.Decimal(10),
+        }),
+      },
+    };
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
+    await expect(
+      service.recordPayment(
+        'order-1',
+        { clientPaymentKey: 'payment-key-1234', amount: '11', method: 'cash', collectedBy: 'waiter' } as never,
+        { id: 10, role: AdminRole.waiter },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('rejects unavailable menu items inside the transaction when creating an order', async () => {
     const prisma = {
       order: { findUnique: vi.fn().mockResolvedValue(null) },
@@ -17,7 +110,7 @@ describe('OrdersService', () => {
         }),
       ),
     };
-    const service = new OrdersService(prisma as never);
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.create(
         {
@@ -45,7 +138,7 @@ describe('OrdersService', () => {
         }),
       ),
     };
-    const service = new OrdersService(prisma as never);
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.updateItemQuantity(
         'o1',
@@ -72,7 +165,7 @@ describe('OrdersService', () => {
         }),
       ),
     };
-    const service = new OrdersService(prisma as never);
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.voidOrder(
         'o1',
@@ -98,7 +191,7 @@ describe('OrdersService', () => {
         }),
       ),
     };
-    const service = new OrdersService(prisma as never);
+    const service = new OrdersService(prisma as never, { publish: vi.fn() } as never);
     await expect(
       service.reversePayment(
         'o1',
@@ -110,7 +203,7 @@ describe('OrdersService', () => {
   });
 
   it('forbids non-owner/admin from reversing a payment', async () => {
-    const service = new OrdersService({} as never);
+    const service = new OrdersService({} as never, { publish: vi.fn() } as never);
     await expect(
       service.reversePayment(
         'o1',

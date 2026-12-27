@@ -13,6 +13,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { LiveEventsService } from '../live-events/live-events.service.js';
 import {
   diffBusinessDays,
   formatBusinessDate,
@@ -173,7 +174,18 @@ function isCashierOrAbove(role: AdminRole): boolean {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly liveEvents: LiveEventsService,
+  ) {}
+
+  private publishOrder(order: ReturnType<typeof serializeOrder>) {
+    this.liveEvents.publish({
+      type: 'order',
+      orderId: order.id,
+      waiterId: order.waiter.id,
+    });
+  }
 
   async listTables() {
     const items = await this.prisma.item.findMany({
@@ -322,7 +334,13 @@ export class OrdersService {
         });
         return order;
       });
-      return serializeOrder(created, today);
+      const serialized = serializeOrder(created, today);
+      this.liveEvents.publish({
+        type: 'order',
+        orderId: serialized.id,
+        waiterId: serialized.waiter.id,
+      });
+      return serialized;
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
@@ -501,7 +519,9 @@ export class OrdersService {
       return recalculated;
     });
 
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated, today);
+    this.publishOrder(serialized);
+    return serialized;
   }
 
   private assertCanModifyOrderItem(
@@ -595,7 +615,9 @@ export class OrdersService {
       return recalculated;
     });
 
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated, today);
+    this.publishOrder(serialized);
+    return serialized;
   }
 
   async removeItem(
@@ -663,7 +685,9 @@ export class OrdersService {
       return recalculated;
     });
 
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated, today);
+    this.publishOrder(serialized);
+    return serialized;
   }
 
   async markServed(orderId: string, actor: OrderActor) {
@@ -698,7 +722,9 @@ export class OrdersService {
       });
       return next;
     });
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated, today);
+    this.publishOrder(serialized);
+    return serialized;
   }
 
   async recordPayment(
@@ -719,11 +745,14 @@ export class OrdersService {
 
     const existingPayment = await this.prisma.orderPayment.findUnique({
       where: { clientPaymentKey: dto.clientPaymentKey },
-      select: { id: true, orderId: true },
+      select: { id: true, orderId: true, amount: true },
     });
     if (existingPayment) {
       if (existingPayment.orderId !== orderId) {
         throw new ConflictException('Payment key already used on another order.');
+      }
+      if (!existingPayment.amount.equals(amount)) {
+        throw new ConflictException('Payment key already used with a different amount.');
       }
       return this.findOne(orderId, actor);
     }
@@ -787,14 +816,34 @@ export class OrdersService {
             },
           },
         });
-        return recalculated;
+        return { order: recalculated, paymentId: payment.id };
+      }, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });
-      return serializeOrder(updated, today);
+      const serialized = serializeOrder(updated.order, today);
+      this.liveEvents.publish({
+        type: 'payment',
+        orderId: serialized.id,
+        paymentId: updated.paymentId,
+        waiterId: serialized.waiter.id,
+      });
+      return serialized;
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2002'
       ) {
+        const raced = await this.prisma.orderPayment.findUnique({
+          where: { clientPaymentKey: dto.clientPaymentKey },
+          select: { id: true, orderId: true, amount: true },
+        });
+        if (!raced) throw err;
+        if (raced.orderId !== orderId) {
+          throw new ConflictException('Payment key already used on another order.');
+        }
+        if (!raced.amount.equals(amount)) {
+          throw new ConflictException('Payment key already used with a different amount.');
+        }
         return this.findOne(orderId, actor);
       }
       throw err;
@@ -857,10 +906,18 @@ export class OrdersService {
           },
         },
       });
-      return recalculated;
+      return { order: recalculated, paymentId: payment.id };
     });
 
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated.order, today);
+    this.liveEvents.publish({
+      type: 'payment',
+      orderId: serialized.id,
+      paymentId: updated.paymentId,
+      waiterId: serialized.waiter.id,
+    });
+    this.publishOrder(serialized);
+    return serialized;
   }
 
   async voidOrder(orderId: string, dto: VoidOrderDto, actor: OrderActor) {
@@ -930,6 +987,8 @@ export class OrdersService {
       return voided;
     });
 
-    return serializeOrder(updated, today);
+    const serialized = serializeOrder(updated, today);
+    this.publishOrder(serialized);
+    return serialized;
   }
 }

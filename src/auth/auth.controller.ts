@@ -17,6 +17,7 @@ import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
 import { AdminLoginDto } from './admin-login.dto.js';
 import { CredentialsService } from './credentials.service.js';
 import { LoginRateLimiter } from './login-rate-limiter.js';
+import { LiveEventsService } from '../live-events/live-events.service.js';
 
 @Controller('auth')
 export class AuthController {
@@ -24,6 +25,7 @@ export class AuthController {
     private readonly credentialsService: CredentialsService,
     private readonly signInService: SignInService,
     private readonly loginRateLimiter: LoginRateLimiter,
+    private readonly liveEvents: LiveEventsService,
   ) {}
 
   @Public()
@@ -77,8 +79,9 @@ export class AuthController {
   )
   @Post('sign-out')
   @HttpCode(200)
-  async signOut() {
+  async signOut(@CurrentUser() user: { id: string }) {
     await this.signInService.signOut();
+    this.liveEvents.closeUser(Number(user.id));
     return { success: true };
   }
 

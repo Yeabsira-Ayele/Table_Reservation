@@ -18,6 +18,7 @@ import { StaffAccountsModule } from './staff-accounts/staff-accounts.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { SettlementsModule } from './settlements/settlements.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { LiveEventsModule } from './live-events/live-events.module.js';
 
 const trustedOrigins = (process.env.CORS_ORIGINS ?? '')
   .split(',')
@@ -43,6 +44,7 @@ const crossSite = process.env.COOKIE_SAMESITE === 'none';
         }),
       },
     }),
+    LiveEventsModule,
     PrismaModule,
     AuthModule,
     TablesModule,

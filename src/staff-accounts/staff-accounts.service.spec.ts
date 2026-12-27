@@ -34,7 +34,7 @@ describe('StaffAccountsService', () => {
       ),
     };
     const hasher = { hash: vi.fn().mockResolvedValue('hashed') };
-    const service = new StaffAccountsService(prisma as never, hasher as never);
+    const service = new StaffAccountsService(prisma as never, hasher as never, { closeUser: vi.fn() } as never);
 
     const res = await service.deactivate(5, 1);
     expect(res.isActive).toBe(false);
@@ -53,7 +53,7 @@ describe('StaffAccountsService', () => {
         }),
       },
     };
-    const service = new StaffAccountsService(prisma as never, {} as never);
+    const service = new StaffAccountsService(prisma as never, {} as never, { closeUser: vi.fn() } as never);
     await expect(service.deactivate(1, 2)).rejects.toBeInstanceOf(
       NotFoundException,
     );

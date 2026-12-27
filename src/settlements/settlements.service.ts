@@ -23,6 +23,7 @@ import {
   CreateSettlementDto,
   ResolveShortageDto,
 } from './dto/settlements.dto.js';
+import { LiveEventsService } from '../live-events/live-events.service.js';
 
 const CLEAN_SETTLEMENT_INCLUDE = {
   waiter: {
@@ -89,7 +90,10 @@ function serializeSettlement(row: SettlementWithRelations) {
 
 @Injectable()
 export class SettlementsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly liveEvents: LiveEventsService,
+  ) {}
 
   async getSummary(dateStr?: string) {
     const currentDate = parseBusinessDate(getBusinessDateString());
@@ -275,7 +279,7 @@ export class SettlementsService {
             reversedAt: null,
             order: { waiterId: dto.waiterId },
           },
-          select: { id: true, amount: true },
+          select: { id: true, amount: true, orderId: true },
         }),
         tx.order.findMany({
           where: {
@@ -357,13 +361,23 @@ export class SettlementsService {
         },
       });
 
-      return tx.waiterSettlement.findUniqueOrThrow({
+      const settlementRow = await tx.waiterSettlement.findUniqueOrThrow({
         where: { id: settlement.id },
         include: CLEAN_SETTLEMENT_INCLUDE,
       });
+      return { settlement: settlementRow, unsettledPayments };
     });
 
-    return serializeSettlement(created);
+    const serialized = serializeSettlement(created.settlement);
+    for (const payment of created.unsettledPayments) {
+      this.liveEvents.publish({
+        type: 'payment',
+        orderId: payment.orderId,
+        paymentId: payment.id,
+        waiterId: dto.waiterId,
+      });
+    }
+    return serialized;
   }
 
   async resolveShortage(
