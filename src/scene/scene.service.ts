@@ -12,6 +12,26 @@ export class SceneService {
       this.prisma.item.findMany({
         where: { retiredAt: null },
         orderBy: [{ parentId: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          typeKey: true,
+          category: true,
+          name: true,
+          parentId: true,
+          posX: true,
+          posZ: true,
+          elevation: true,
+          rotation: true,
+          width: true,
+          depth: true,
+          height: true,
+          variant: true,
+          color: true,
+          props: true,
+          chairCount: true,
+          shape: true,
+          status: true,
+        },
       }),
     ]);
     return {
