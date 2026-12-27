@@ -38,7 +38,10 @@ export function WaiterOrderForm({
   const [categories, setCategories] = useState<OrderMenuCategory[]>([]);
   const [menuItems, setMenuItems] = useState<OrderMenuItem[]>([]);
   const [tables, setTables] = useState<OrderTableOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [menuLoading, setMenuLoading] = useState(true);
+  const [tablesLoading, setTablesLoading] = useState(mode === "create");
+  const [tablesReady, setTablesReady] = useState(mode !== "create");
+  const [tablesError, setTablesError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [menuNotice, setMenuNotice] = useState("");
@@ -46,7 +49,7 @@ export function WaiterOrderForm({
 
   const [activeCategory, setActiveCategory] = useState<number | "all">("all");
   const [search, setSearch] = useState("");
-  const [tableId, setTableId] = useState("");
+  const [tableChoice, setTableChoice] = useState("");
   const [notes, setNotes] = useState("");
   const [draft, setDraft] = useState<DraftItem[]>([]);
 
@@ -102,22 +105,42 @@ export function WaiterOrderForm({
 
   useEffect(() => {
     let live = true;
-    Promise.all([
-      listMenuCategories(),
-      listMenuItems(),
-      mode === "create" ? listOrderTables() : Promise.resolve([]),
-    ])
-      .then(([cats, items, tableRows]) => {
+    Promise.all([listMenuCategories(), listMenuItems()])
+      .then(([cats, items]) => {
         if (!live) return;
         setCategories(cats);
         setMenuItems(items);
-        setTables(tableRows);
       })
       .catch((err) => {
         if (live) setError(humanizeApiError(err));
       })
       .finally(() => {
-        if (live) setLoading(false);
+        if (live) setMenuLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "create") return;
+    let live = true;
+    setTablesLoading(true);
+    setTablesError("");
+    setTablesReady(false);
+    listOrderTables()
+      .then((tableRows) => {
+        if (!live) return;
+        setTables(tableRows);
+        setTablesReady(true);
+      })
+      .catch((err) => {
+        if (!live) return;
+        setTables([]);
+        setTablesError(humanizeApiError(err));
+      })
+      .finally(() => {
+        if (live) setTablesLoading(false);
       });
     return () => {
       live = false;
@@ -177,10 +200,30 @@ export function WaiterOrderForm({
     );
   }
 
+  async function retryTables() {
+    setTablesLoading(true);
+    setTablesError("");
+    setTablesReady(false);
+    try {
+      const tableRows = await listOrderTables();
+      setTables(tableRows);
+      setTablesReady(true);
+    } catch (err) {
+      setTables([]);
+      setTablesError(humanizeApiError(err));
+    } finally {
+      setTablesLoading(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (draft.length === 0) {
       setError("Add at least one menu item.");
+      return;
+    }
+    if (mode === "create" && (!tablesReady || !tableChoice)) {
+      setError("Choose a table or takeaway after table choices finish loading.");
       return;
     }
     setError("");
@@ -199,7 +242,7 @@ export function WaiterOrderForm({
       } else {
         const created = await createOrder({
           clientOrderKey: clientOrderKeyRef.current,
-          ...(tableId ? { tableId } : {}),
+          ...(tableChoice !== "takeaway" ? { tableId: tableChoice } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
           items: payloadItems,
         });
@@ -212,37 +255,40 @@ export function WaiterOrderForm({
     }
   }
 
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading menu…</p>;
-  }
-
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {mode === "create" && (
-        <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
-          <Field label="Table (optional for takeaway)" htmlFor="order-table">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <Field label="Table or takeaway" htmlFor="order-table">
             <Select
               id="order-table"
-              value={tableId}
-              onChange={(e) => setTableId(e.target.value)}
+              value={tableChoice}
+              disabled={!tablesReady}
+              onChange={(e) => setTableChoice(e.target.value)}
             >
-              <option value="">Takeaway / No table</option>
+              <option value="" disabled>
+                {tablesLoading
+                  ? "Loading table choices…"
+                  : tablesError
+                    ? "Table choices unavailable"
+                    : "Choose a table or takeaway"}
+              </option>
               {tables.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
+              {tablesReady && <option value="takeaway">Takeaway / No table</option>}
             </Select>
           </Field>
-          <Field label="Order note (optional)" htmlFor="order-notes">
-            <Input
-              id="order-notes"
-              maxLength={500}
-              placeholder="e.g. No onions, serve drinks first"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </Field>
+          {tablesError && (
+            <div className="mt-3 flex items-center gap-3">
+              <p role="alert" className="text-xs text-danger">{tablesError}</p>
+              <Button type="button" size="sm" variant="outline" loading={tablesLoading} onClick={() => void retryTables()}>
+                Retry
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -296,8 +342,11 @@ export function WaiterOrderForm({
           ))}
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredMenu.map((item) => {
+        {menuLoading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Loading menu…</p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredMenu.map((item) => {
             const inDraft = draft.find((d) => d.foodItemId === item.food_id);
             return (
               <button
@@ -318,13 +367,14 @@ export function WaiterOrderForm({
                 </div>
               </button>
             );
-          })}
-          {filteredMenu.length === 0 && (
-            <p className="col-span-full py-6 text-center text-sm text-muted-foreground">
-              No matching menu items found.
-            </p>
-          )}
-        </div>
+            })}
+            {filteredMenu.length === 0 && (
+              <p className="col-span-full py-6 text-center text-sm text-muted-foreground">
+                No matching menu items found.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -335,11 +385,13 @@ export function WaiterOrderForm({
           <p className="text-base font-semibold">{formatMoney(draftTotal)} ETB</p>
         </div>
 
-        {draft.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Tap any menu item above to add it.</p>
-        ) : (
-          <div className="space-y-3">
-            {draft.map((item) => (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="order-2 space-y-3 lg:order-1">
+            {draft.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Tap any menu item above to add it.</p>
+            ) : (
+              <div className="space-y-3">
+                {draft.map((item) => (
               <div
                 key={item.foodItemId}
                 className="space-y-2 rounded-lg border border-border bg-background p-3"
@@ -381,9 +433,24 @@ export function WaiterOrderForm({
                   className="h-9 text-sm"
                 />
               </div>
-            ))}
+                ))}
+              </div>
+            )}
           </div>
-        )}
+          {mode === "create" && (
+            <div className="order-1 lg:order-2">
+              <Field label="Order note (optional)" htmlFor="order-notes">
+                <Input
+                  id="order-notes"
+                  maxLength={500}
+                  placeholder="e.g. No onions, serve drinks first"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+        </div>
 
         {error && (
           <p role="alert" className="text-sm text-danger">
@@ -396,7 +463,10 @@ export function WaiterOrderForm({
           size="lg"
           full
           loading={busy}
-          disabled={draft.length === 0}
+          disabled={
+            draft.length === 0 ||
+            (mode === "create" && (!tablesReady || !tableChoice))
+          }
         >
           {mode === "append" ? "Add items to order" : "Submit order"}
         </Button>

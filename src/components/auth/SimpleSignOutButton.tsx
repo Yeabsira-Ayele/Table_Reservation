@@ -4,18 +4,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/authApi";
+import {
+  INITIAL_SIMPLE_SIGN_OUT_BUSY,
+  runSimpleSignOut,
+} from "./simpleSignOutAction";
 
 export function SimpleSignOutButton() {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(INITIAL_SIMPLE_SIGN_OUT_BUSY);
 
   async function handleSignOut() {
-    setBusy(true);
-    try {
-      await signOut();
-    } finally {
-      router.replace("/admin/login");
-    }
+    await runSimpleSignOut(signOut, setBusy, () => router.replace("/admin/login"));
   }
 
   return (

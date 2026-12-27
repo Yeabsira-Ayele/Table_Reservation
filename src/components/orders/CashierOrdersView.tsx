@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/orders/OrderStatusBadges";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { StateMessage } from "@/components/ui/state-message";
 import { humanizeApiError } from "@/lib/api";
 import { formatMoney, listCashierOrders } from "@/lib/ordersApi";
 import type { OrderRecord } from "@/types/orders";
+import { useOrderLiveUpdates } from "@/hooks/useOrderLiveUpdates";
 
 export function CashierOrdersView() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -19,9 +20,12 @@ export function CashierOrdersView() {
   const [paymentStatus, setPaymentStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestId = useRef(0);
+  const hasLoaded = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    const currentRequest = ++requestId.current;
+    if (!quiet && !hasLoaded.current) setLoading(true);
     setError("");
     try {
       const res = await listCashierOrders({
@@ -30,15 +34,25 @@ export function CashierOrdersView() {
         ...(paymentStatus ? { paymentStatus } : {}),
         ...(showCarryoverOnly ? { unpaidCarryover: true } : {}),
       });
-      setOrders(res.orders);
-      setCarryoverCount(res.carryoverUnpaidCount);
-      if (!businessDate) setBusinessDate(res.currentBusinessDate);
+      if (currentRequest === requestId.current) {
+        setOrders(res.orders);
+        setCarryoverCount(res.carryoverUnpaidCount);
+        if (!businessDate) setBusinessDate(res.currentBusinessDate);
+        if (!hasLoaded.current) {
+          hasLoaded.current = true;
+          setLoading(false);
+        }
+      }
     } catch (err) {
-      setError(humanizeApiError(err));
+      if (currentRequest === requestId.current) {
+        setError(humanizeApiError(err));
+        if (!hasLoaded.current) setLoading(false);
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current && hasLoaded.current) setLoading(false);
     }
   }, [businessDate, showCarryoverOnly, orderStatus, paymentStatus]);
+  const liveStatus = useOrderLiveUpdates(load);
 
   useEffect(() => {
     void load();
@@ -49,12 +63,13 @@ export function CashierOrdersView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-semibold">Orders queue</h1>
+          <p className="text-xs text-muted-foreground">{liveStatus}</p>
           <p className="text-xs text-muted-foreground">
             Business day rolls over at 4:00 AM (UTC+3).
           </p>
         </div>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={load}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
             Refresh
           </Button>
           <Link

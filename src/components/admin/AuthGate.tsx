@@ -28,7 +28,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .then((user) => {
         if (!live) return;
         if (user.role === "waiter") {
-          router.replace("/waiter");
+          router.replace("/waiter/new");
           return;
         }
         if (user.role === "cashier") {

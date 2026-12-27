@@ -136,6 +136,7 @@ export function OrderDetailPanel({
 
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
+    if (busyAction === "pay") return;
     setBusyAction("pay");
     setError("");
     setNotice("");
@@ -513,7 +514,7 @@ export function OrderDetailPanel({
                 />
               </Field>
               <div className="sm:col-span-2">
-                <Button type="submit" loading={busyAction === "pay"}>
+                <Button type="submit" loading={busyAction === "pay"} disabled={busyAction === "pay"}>
                   Record payment
                 </Button>
               </div>

@@ -10,7 +10,7 @@ export interface AuthUser {
 }
 
 export function homePathForRole(role?: string | null): string {
-  if (role === 'waiter') return '/waiter';
+  if (role === 'waiter') return '/waiter/new';
   if (role === 'cashier') return '/cashier';
   return '/admin';
 }

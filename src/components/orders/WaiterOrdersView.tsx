@@ -1,43 +1,58 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/orders/OrderStatusBadges";
 import { Button } from "@/components/ui/button";
 import { StateMessage } from "@/components/ui/state-message";
 import { humanizeApiError } from "@/lib/api";
 import { formatMoney, listMyOrders } from "@/lib/ordersApi";
 import type { OrderRecord } from "@/types/orders";
+import { useOrderLiveUpdates } from "@/hooks/useOrderLiveUpdates";
 
 export function WaiterOrdersView() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [businessDate, setBusinessDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestId = useRef(0);
+  const hasLoaded = useRef(false);
 
-  async function load() {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    const currentRequest = ++requestId.current;
+    if (!quiet && !hasLoaded.current) setLoading(true);
     setError("");
     try {
       const res = await listMyOrders({ includeUnpaid: true });
-      setOrders(res.orders);
-      setBusinessDate(res.currentBusinessDate);
+      if (currentRequest === requestId.current) {
+        setOrders(res.orders);
+        setBusinessDate(res.currentBusinessDate);
+        if (!hasLoaded.current) {
+          hasLoaded.current = true;
+          setLoading(false);
+        }
+      }
     } catch (err) {
-      setError(humanizeApiError(err));
+      if (currentRequest === requestId.current) {
+        setError(humanizeApiError(err));
+        if (!hasLoaded.current) setLoading(false);
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current && hasLoaded.current) setLoading(false);
     }
-  }
+  }, []);
+  const liveStatus = useOrderLiveUpdates(load);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-semibold">My orders</h1>
+          <p className="text-xs text-muted-foreground">{liveStatus}</p>
           {businessDate && (
             <p className="text-xs text-muted-foreground">
               Business day: {businessDate} (rolls over at 4:00 AM)
@@ -45,7 +60,7 @@ export function WaiterOrdersView() {
           )}
         </div>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={load}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
             Refresh
           </Button>
           <Link

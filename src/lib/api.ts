@@ -1,7 +1,7 @@
 import type { LayoutProblem } from '@/types/layout';
 import { PUBLIC_CACHE_INVALIDATION_PENDING_EVENT } from './publicCacheTags';
 
-const BASE = (process.env.NEXT_PUBLIC_API_URL ??
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ??
   (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : '')).replace(/\/+$/, '');
 
 export interface ApiErrorData {
@@ -171,10 +171,10 @@ function parseErrorBody(value: unknown): ErrorBody | undefined {
 }
 
 export function apiUrl(path: string): string {
-  if (!BASE) {
+  if (!API_BASE) {
     throw new ApiError(0, 'NEXT_PUBLIC_API_URL must be configured before calling the API.');
   }
-  return `${BASE}${path}`;
+  return `${API_BASE}${path}`;
 }
 
 export async function api<T>(path: string, options: ApiRequestInit = {}): Promise<T> {
