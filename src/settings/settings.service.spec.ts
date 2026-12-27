@@ -21,16 +21,32 @@ function build() {
     admin: {
       findUnique: vi.fn(async () => ({ role: AdminRole.admin, is_active: true })),
     },
-    $transaction: async (callback: (client: any) => unknown) => callback(tx),
+    setting: {
+      findMany: vi.fn(async () => [...saved].map(([key, value]) => ({ key, value }))),
+    },
+    $transaction: vi.fn(async (callback: (client: any) => unknown) => callback(tx)),
   };
   return { service: new SettingsService(prisma), tx, saved, prisma };
 }
 
 describe('SettingsService', () => {
-  it('seeds defaults when settings are read', async () => {
-    const { service } = build();
+  it('fills missing settings with defaults on read without writes or transactions', async () => {
+    const { service, prisma, tx } = build();
     await expect(service.get()).resolves.toEqual({
       maxItemsPerGroup: 10,
+      maxGuestsPerGroup: 30,
+      bookingProtectionEnabled: false,
+    });
+    expect(prisma.setting.findMany).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.setting.upsert).not.toHaveBeenCalled();
+  });
+
+  it('uses stored settings and defaults missing keys', async () => {
+    const { service, saved } = build();
+    saved.set('maxItemsPerGroup', 7);
+    await expect(service.get()).resolves.toEqual({
+      maxItemsPerGroup: 7,
       maxGuestsPerGroup: 30,
       bookingProtectionEnabled: false,
     });

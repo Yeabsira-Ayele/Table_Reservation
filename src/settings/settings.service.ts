@@ -66,17 +66,16 @@ export class SettingsService {
 
   async get(adminId?: number): Promise<AppSettings> {
     if (adminId !== undefined) await this.assertCanManage(adminId);
-    const rows = await this.prisma.$transaction(async (tx) => {
-      for (const key of SETTING_KEYS) {
-        await tx.setting.upsert({
-          where: { key },
-          create: { key, value: DEFAULT_SETTINGS[key] },
-          update: {},
-        });
-      }
-      return tx.setting.findMany({ where: { key: { in: SETTING_KEYS } } });
+    const rows = await this.prisma.setting.findMany({
+      where: { key: { in: SETTING_KEYS } },
     });
-    return this.parse(rows);
+    const stored = new Map(rows.map(({ key, value }) => [key, value]));
+    return this.parse(
+      SETTING_KEYS.map((key) => ({
+        key,
+        value: stored.get(key) ?? DEFAULT_SETTINGS[key],
+      })) as Setting[],
+    );
   }
 
   async update(adminId: number, dto: UpdateSettingsDto): Promise<AppSettings> {
