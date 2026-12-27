@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { LoadingStatus } from "@/components/ui/loading";
@@ -49,27 +50,19 @@ export function BookingTablePicker({
   onAvailabilityErrorChange,
   onSelect,
 }: BookingTablePickerProps) {
+  const pathname = usePathname();
+  const routeActive = pathname === "/book";
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
-  const [requestStatus, setRequestStatus] = useState<{ key: string; error: string | null } | null>(null);
   const seatedGuests = useSeatedGuestCounts(query.date);
   const availableStates = useMemo(() => Object.fromEntries(
     (availability ?? []).map((item) => [item.id, item.state as AvailabilityState]),
   ) as UnitStates, [availability]);
   const rangeValid = Boolean(query.date && query.start_time && query.end_time);
-  const requestKey = JSON.stringify([
-    query.date,
-    query.start_time,
-    query.end_time,
-    query.party_size ?? null,
-    availabilityRetry,
-  ]);
-  const currentRequestStatus = requestStatus?.key === requestKey ? requestStatus : null;
-  const availabilityLoading = rangeValid && currentRequestStatus === null;
-  const availabilityError = rangeValid
-    ? currentRequestStatus?.error ?? externalError
-    : null;
+  const availabilityLoading = routeActive && rangeValid && !availability && !externalError;
+  const availabilityError = routeActive && rangeValid ? externalError : null;
 
   useEffect(() => {
+    if (!routeActive) return;
     if (!rangeValid) {
       onAvailabilityChange(null);
       onAvailabilityErrorChange(null);
@@ -83,15 +76,14 @@ export function BookingTablePicker({
       .then((result) => {
         if (!active) return;
         onAvailabilityChange(result);
-        setRequestStatus({ key: requestKey, error: null });
       })
       .catch((cause: unknown) => {
         if (!active) return;
         onAvailabilityChange(null);
-        setRequestStatus({ key: requestKey, error: humanizeApiError(cause) });
+        onAvailabilityErrorChange(humanizeApiError(cause));
       })
     return () => { active = false; };
-  }, [availabilityRetry, onAvailabilityChange, onAvailabilityErrorChange, query, rangeValid, requestKey]);
+  }, [availabilityRetry, onAvailabilityChange, onAvailabilityErrorChange, pathname, query, rangeValid, routeActive]);
 
   const selectAvailableUnit = (id: string) => {
     const unit = availability?.find((item) => item.id === id);

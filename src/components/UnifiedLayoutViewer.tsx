@@ -8,6 +8,7 @@ import { useUnitInteraction, type UnitStates } from '@/hooks/useUnitInteraction'
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useLiveLayout } from '@/hooks/useLiveLayout';
 import type { Catalog, LayoutDocument } from '@/types/table';
+import { layoutStructureKey } from '@/lib/layoutApi';
 import {
   buildUnifiedLayout,
   findInteractiveItem,
@@ -30,6 +31,7 @@ interface UnifiedLayoutRendererProps {
   catalog: Catalog;
   className?: string;
   canvasHost?: HTMLElement | null;
+  active?: boolean;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
   availabilityPending?: boolean;
@@ -50,6 +52,7 @@ export function UnifiedLayoutRenderer({
   catalog,
   className,
   canvasHost,
+  active = true,
   interactiveUnits = false,
   unitStates,
   availabilityPending = false,
@@ -72,6 +75,7 @@ export function UnifiedLayoutRenderer({
     layout,
     catalog,
     canvasHost,
+    active,
     interactiveUnits,
     availabilityPending,
     selectedUnitIds,
@@ -91,13 +95,18 @@ export function UnifiedLayoutRenderer({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const cameraViewControllerRef = useRef<RestaurantCameraViewController | null>(null);
   const scheduleRenderRef = useRef<() => void>(() => {});
+  const cancelRenderRef = useRef<() => void>(() => {});
+  const cancelInputRef = useRef<() => void>(() => {});
+  const syncInputRef = useRef<() => void>(() => {});
   const syncBookingLayerRef = useRef<(counts: Readonly<Record<string, number>> | undefined) => void>(() => {});
+  const sceneLayoutKey = useMemo(() => layoutStructureKey(layout), [layout]);
 
   useEffect(() => {
     latestPropsRef.current = {
       layout,
       catalog,
       canvasHost,
+      active,
       interactiveUnits,
       availabilityPending,
       selectedUnitIds,
@@ -142,9 +151,13 @@ export function UnifiedLayoutRenderer({
     const cleanupLighting = applyRestaurantLighting(scene, renderer, room);
 
     const controls = new OrbitControls(camera, canvas);
+    controls.enabled = false;
+    canvas.style.pointerEvents = 'none';
     controls.target.set(0, 0, 0);
     controls.enableDamping = false;
-    const onWheel = (event: WheelEvent) => event.stopImmediatePropagation();
+    const onWheel = (event: WheelEvent) => {
+      if (latestPropsRef.current.active && visible && !document.hidden) event.stopImmediatePropagation();
+    };
     canvas.addEventListener('wheel', onWheel, { capture: true, passive: true });
     const defaultMaxPolarAngle = Math.PI / 2.05;
     controls.maxPolarAngle = defaultMaxPolarAngle;
@@ -183,10 +196,11 @@ export function UnifiedLayoutRenderer({
         layoutGroupRef.current = layoutGroup;
         scene.add(layoutGroup);
         const props = latestPropsRef.current;
+        const currentItems = new Map(props.layout.items.map((item) => [item.id, item]));
         labelsRef.current = updateUnifiedLayoutInteraction(
           layoutGroup,
           (itemId) => {
-            const item = itemById.get(itemId);
+            const item = currentItems.get(itemId);
             return item ? props.stateFor(item) : 'unavailable';
           },
           props.interactiveIds,
@@ -283,6 +297,13 @@ export function UnifiedLayoutRenderer({
     let hasRenderedFrame = false;
     let previousFrameTime = performance.now();
     let visible = false;
+    const syncInputAvailability = () => {
+      const enabled = latestPropsRef.current.active && visible && !document.hidden;
+      controls.enabled = enabled;
+      canvas.style.pointerEvents = enabled ? '' : 'none';
+      if (!enabled) cancelInputRef.current();
+    };
+    syncInputRef.current = syncInputAvailability;
     const cancelFrame = () => {
       if (!frame) return;
       cancelAnimationFrame(frame);
@@ -290,7 +311,7 @@ export function UnifiedLayoutRenderer({
     };
     const render = (currentFrameTime: number) => {
       frame = 0;
-      if (!visible || document.hidden) return;
+      if (!latestPropsRef.current.active || !visible || document.hidden) return;
       const activeLayout = layoutGroupRef.current;
       const updateAnimations = activeLayout?.userData.updateAnimations;
       const deltaSeconds = Math.min((currentFrameTime - previousFrameTime) / 1000, 0.1);
@@ -306,18 +327,21 @@ export function UnifiedLayoutRenderer({
       if (typeof updateAnimations === 'function' || bookingPeopleLayer?.hasPeople) scheduleRender();
     };
     scheduleRender = () => {
-      if (frame || !visible || document.hidden) return;
+      if (frame || !latestPropsRef.current.active || !visible || document.hidden) return;
       frame = requestAnimationFrame(render);
     };
     scheduleRenderRef.current = scheduleRender;
+    cancelRenderRef.current = cancelFrame;
     const onControlChange = () => {
+      if (!latestPropsRef.current.active || !visible || document.hidden) return;
       updateAvailabilityLabelSizes(labelsRef.current, camera, canvas.clientHeight);
       scheduleRender();
     };
     controls.addEventListener('change', onControlChange);
 
     const visibilityObserver = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
+      visible = Boolean(entry?.isIntersecting) && latestPropsRef.current.active;
+      syncInputAvailability();
       if (visible) {
         previousFrameTime = performance.now();
         ensureLayout();
@@ -328,8 +352,9 @@ export function UnifiedLayoutRenderer({
     });
     visibilityObserver.observe(canvas);
     const onDocumentVisibilityChange = () => {
+      syncInputAvailability();
       if (document.hidden) cancelFrame();
-      else if (visible) {
+      else if (visible && latestPropsRef.current.active) {
         previousFrameTime = performance.now();
         scheduleRender();
       }
@@ -351,6 +376,7 @@ export function UnifiedLayoutRenderer({
     };
     const onClick = (event: MouseEvent) => {
       const props = latestPropsRef.current;
+      if (!props.active || !visible || document.hidden) return;
       if ((!props.interactiveUnits || !props.onUnitClick) && !props.onItemClick) return;
       setPointer(event);
       const activeLayout = layoutGroupRef.current;
@@ -364,6 +390,7 @@ export function UnifiedLayoutRenderer({
     };
     const onPointerDown = (event: PointerEvent) => {
       const props = latestPropsRef.current;
+      if (!props.active || !visible || document.hidden) return;
       if (!props.onItemPositionChange || event.button !== 0) return;
       setPointer(event);
       const activeLayout = layoutGroupRef.current;
@@ -391,7 +418,7 @@ export function UnifiedLayoutRenderer({
       event.preventDefault();
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!drag) return;
+      if (!latestPropsRef.current.active || !visible || document.hidden || !drag) return;
       setPointer(event);
       const point = raycaster.ray.intersectPlane(floorPlane, floorPoint);
       if (!point) return;
@@ -402,6 +429,11 @@ export function UnifiedLayoutRenderer({
     };
     const finishDrag = (event: PointerEvent, commit: boolean) => {
       if (!drag) return;
+      if (!latestPropsRef.current.active || !visible || document.hidden) {
+        cancelInputRef.current();
+        syncInputAvailability();
+        return;
+      }
       const finished = drag;
       drag = null;
       controls.enabled = true;
@@ -421,6 +453,11 @@ export function UnifiedLayoutRenderer({
     };
     const onPointerUp = (event: PointerEvent) => finishDrag(event, true);
     const onPointerCancel = (event: PointerEvent) => finishDrag(event, false);
+    cancelInputRef.current = () => {
+      if (!drag) return;
+      drag.group.position.set(drag.startX, drag.group.position.y, drag.startZ);
+      drag = null;
+    };
     canvas.addEventListener('click', onClick);
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
@@ -448,6 +485,9 @@ export function UnifiedLayoutRenderer({
       layoutGroupRef.current = null;
       labelsRef.current = [];
       scheduleRenderRef.current = () => {};
+      cancelRenderRef.current = () => {};
+      cancelInputRef.current = () => {};
+      syncInputRef.current = () => {};
       syncBookingLayerRef.current = () => {};
       disposed = true;
       if (bookingPeopleLayer) {
@@ -463,7 +503,17 @@ export function UnifiedLayoutRenderer({
       canvas.remove();
       canvasRef.current = null;
     };
-  }, [catalog, itemById, layout]);
+  }, [catalog, sceneLayoutKey]);
+
+  useEffect(() => {
+    syncInputRef.current();
+    if (active) {
+      scheduleRenderRef.current();
+    } else {
+      cancelRenderRef.current();
+      cancelInputRef.current();
+    }
+  }, [active]);
 
   useEffect(() => {
     cameraViewControllerRef.current?.setViewMode(viewMode);
@@ -477,7 +527,7 @@ export function UnifiedLayoutRenderer({
     return () => {
       if (canvas.parentElement === host) host.removeChild(canvas);
     };
-  }, [canvasHost, catalog, layout]);
+  }, [canvasHost, catalog, sceneLayoutKey]);
 
   useEffect(() => {
     const activeLayout = layoutGroupRef.current;
@@ -515,6 +565,7 @@ export function UnifiedLayoutRenderer({
 interface UnifiedLayoutViewerProps {
   className?: string;
   canvasHost?: HTMLElement | null;
+  active?: boolean;
   interactiveUnits?: boolean;
   unitStates?: UnitStates;
   availabilityPending?: boolean;
@@ -541,6 +592,7 @@ export default function UnifiedLayoutViewer(props: UnifiedLayoutViewerProps) {
           layout={layout}
           catalog={catalog}
           canvasHost={props.canvasHost}
+          active={props.active}
           interactiveUnits={props.interactiveUnits}
           unitStates={props.unitStates}
           availabilityPending={props.availabilityPending}

@@ -11,11 +11,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { Box, LayoutGrid } from "lucide-react";
 import { LoadingStatus } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { useLiveLayout } from "@/hooks/useLiveLayout";
 import { useCatalog } from "@/providers/CatalogProvider";
+import { layoutStructureKey, layoutStructuresEqual } from "@/lib/layoutApi";
 import type { UnitStates } from "@/hooks/useUnitInteraction";
 import type { Catalog, LayoutDocument } from "@/types/table";
 import type { RestaurantViewMode } from "@/three/cameraView";
@@ -37,10 +39,16 @@ interface ActiveSlot {
   id: string;
   host: HTMLDivElement;
   options: SharedRestaurantViewerOptions;
+  pathname: string;
 }
 
 interface SharedViewerContextValue {
-  registerSlot: (id: string, host: HTMLDivElement, options: SharedRestaurantViewerOptions) => void;
+  registerSlot: (
+    id: string,
+    host: HTMLDivElement,
+    options: SharedRestaurantViewerOptions,
+    pathname: string,
+  ) => void;
   updateSlot: (id: string, options: SharedRestaurantViewerOptions) => void;
   unregisterSlot: (id: string) => void;
   startRenderer: () => void;
@@ -59,30 +67,58 @@ interface SharedViewerContextValue {
 const SharedViewerContext = createContext<SharedViewerContextValue | null>(null);
 
 export function SharedRestaurantViewerProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { catalog, error: catalogError, loading: catalogLoading, retry: retryCatalog } = useCatalog();
-  const { layout, error: layoutError, loading: layoutLoading, reload } = useLiveLayout();
-  const [activeSlot, setActiveSlot] = useState<ActiveSlot | null>(null);
+  const { layout, error: layoutError, loading: layoutLoading, reload, refresh } = useLiveLayout();
+  const [slots, setSlots] = useState<Map<string, ActiveSlot>>(() => new Map());
   const [peopleError, setPeopleError] = useState<string | null>(null);
   const [rendererRequested, setRendererRequested] = useState(false);
   const [rendererRetryCount, setRendererRetryCount] = useState(0);
   const [renderedScene, setRenderedScene] = useState<{ catalog: Catalog; layout: LayoutDocument } | null>(null);
   const [Renderer, setRenderer] = useState<LayoutRenderer | null>(null);
   const [rendererError, setRendererError] = useState<string | null>(null);
+  const sceneLayoutKey = useMemo(() => layout ? layoutStructureKey(layout) : null, [layout]);
+  const layoutRef = useRef(layout);
+  useEffect(() => {
+    layoutRef.current = layout;
+  }, [layout]);
   const sceneRendered = Boolean(
-    renderedScene && renderedScene.catalog === catalog && renderedScene.layout === layout,
+    renderedScene &&
+    renderedScene.catalog === catalog &&
+    layout &&
+    layoutStructuresEqual(renderedScene.layout, layout),
   );
+  const hasActivatedSlotRef = useRef(false);
 
   const registerSlot = useCallback((
     id: string,
     host: HTMLDivElement,
     options: SharedRestaurantViewerOptions,
-  ) => setActiveSlot({ id, host, options }), []);
+    slotPathname: string,
+  ) => setSlots((current) => {
+    const next = new Map(current);
+    next.set(id, { id, host, options, pathname: slotPathname });
+    return next;
+  }), []);
   const updateSlot = useCallback((id: string, options: SharedRestaurantViewerOptions) => {
-    setActiveSlot((current) => current?.id === id ? { ...current, options } : current);
+    setSlots((current) => {
+      const slot = current.get(id);
+      if (!slot || slot.options === options) return current;
+      const next = new Map(current);
+      next.set(id, { ...slot, options });
+      return next;
+    });
   }, []);
   const unregisterSlot = useCallback((id: string) => {
-    setActiveSlot((current) => current?.id === id ? null : current);
+    setSlots((current) => {
+      if (!current.has(id)) return current;
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
   }, []);
+  const activeSlot = [...slots.values()].find((slot) => slot.pathname === pathname) ?? null;
+  const activeSlotId = activeSlot?.id;
   const startRenderer = useCallback(() => {
     setRenderedScene(null);
     setRendererError(null);
@@ -102,11 +138,18 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
   }, [catalogError, layoutError, reload, retryCatalog]);
 
   useEffect(() => {
-    if (!catalog || !layout?.room) return;
+    if (!activeSlotId) return;
+    if (hasActivatedSlotRef.current) void refresh();
+    hasActivatedSlotRef.current = true;
+  }, [activeSlotId, refresh]);
+
+  useEffect(() => {
+    const sceneLayout = layoutRef.current;
+    if (!catalog || !sceneLayout?.room) return;
 
     let active = true;
     void import("@/three/componentRegistry")
-      .then(({ preloadLayoutComponents }) => preloadLayoutComponents(layout, catalog))
+      .then(({ preloadLayoutComponents }) => preloadLayoutComponents(sceneLayout, catalog))
       .catch((cause: unknown) => {
         if (!active) return;
         console.warn(
@@ -118,7 +161,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
     return () => {
       active = false;
     };
-  }, [catalog, layout]);
+  }, [catalog, sceneLayoutKey]);
 
   useEffect(() => {
     if (!rendererRequested || Renderer) return;
@@ -181,6 +224,7 @@ export function SharedRestaurantViewerProvider({ children }: { children: ReactNo
           layout={layout}
           catalog={catalog}
           canvasHost={activeSlot?.host ?? null}
+          active={Boolean(activeSlot)}
           interactiveUnits={activeSlot?.options.interactiveUnits}
           unitStates={activeSlot?.options.unitStates}
           availabilityPending={activeSlot?.options.availabilityPending}
@@ -233,8 +277,10 @@ export function SharedRestaurantViewerSlot({
   );
 
   const id = useId();
+  const pathname = usePathname();
   const [viewMode, setViewMode] = useState<RestaurantViewMode>("3d");
   const hostRef = useRef<HTMLDivElement>(null);
+  const slotPathnameRef = useRef(pathname);
   const options = useMemo(() => ({
     interactiveUnits,
     unitStates,
@@ -259,7 +305,7 @@ export function SharedRestaurantViewerSlot({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    registerSlot(id, host, latestOptionsRef.current);
+    registerSlot(id, host, latestOptionsRef.current, slotPathnameRef.current);
     return () => unregisterSlot(id);
   }, [registerSlot, unregisterSlot, id]);
 
@@ -301,11 +347,14 @@ export function SharedRestaurantViewerSlot({
         <div className="absolute inset-0 grid place-items-center" role="status">{emptyStateText}</div>
       )}
       {error && (
-        <div role="alert" className="absolute inset-0 grid place-items-center bg-background/80 p-6 text-center">
-          <div>
-            <p>{error}</p>
-            <button type="button" className="mt-3 underline" onClick={retry}>Try again</button>
-          </div>
+        <div
+          role="alert"
+          className={sceneRendered
+            ? "absolute bottom-2 left-2 right-2 z-30 rounded bg-background/90 p-2 text-center text-sm"
+            : "absolute inset-0 grid place-items-center bg-background/80 p-6 text-center"}
+        >
+          <p>{error}</p>
+          <button type="button" className="mt-3 underline" onClick={retry}>Try again</button>
         </div>
       )}
       <PremiumViewerLoadingOverlay

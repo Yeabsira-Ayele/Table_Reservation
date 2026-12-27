@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ROOM,
   layoutDocumentsEqual,
+  layoutStructureKey,
+  layoutStructuresEqual,
   normalizeItem,
   normalizeRoom,
 } from './layoutApi';
@@ -282,6 +284,58 @@ describe('layout room normalization', () => {
 
       expect(layoutDocumentsEqual(layout, equivalent)).toBe(true);
       expect(layoutDocumentsEqual(layout, changed)).toBe(false);
+    });
+  });
+
+  describe('layout scene structure equality', () => {
+    const layout = {
+      room: normalizeRoom(DEFAULT_ROOM),
+      items: [normalizeItem({
+        id: 'table-1',
+        typeKey: 'table',
+        category: 'SEATING',
+        name: 'Table 1',
+        parentId: null,
+        posX: 1,
+        posZ: 2,
+        elevation: 0,
+        rotation: 0,
+        width: 1.2,
+        depth: 0.8,
+        height: 0.75,
+        status: 'AVAILABLE',
+      })],
+    };
+
+    it('ignores availability and timestamps but detects physical layout changes', () => {
+      const availabilityChanged = {
+        room: { ...layout.room, updatedAt: 'later' },
+        items: [{ ...layout.items[0]!, status: 'UNAVAILABLE' as const, updatedAt: 'later' }],
+      };
+      const positionChanged = {
+        ...layout,
+        items: [{ ...layout.items[0]!, posX: 3 }],
+      };
+
+      expect(layoutStructuresEqual(layout, availabilityChanged)).toBe(true);
+      expect(layoutStructuresEqual(layout, positionChanged)).toBe(false);
+    });
+
+    it('treats waiter availability as structural because it changes scene visibility', () => {
+      const waiter = {
+        ...layout,
+        items: [{ ...layout.items[0]!, typeKey: 'waiter', status: 'AVAILABLE' as const }],
+      };
+
+      expect(layoutStructuresEqual(waiter, {
+        ...waiter,
+        items: [{ ...waiter.items[0]!, status: 'UNAVAILABLE' as const }],
+      })).toBe(false);
+    });
+
+    it('produces the same scene key when item order changes', () => {
+      const reordered = { ...layout, items: [...layout.items].reverse() };
+      expect(layoutStructureKey(layout)).toBe(layoutStructureKey(reordered));
     });
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchLayout,
   layoutDocumentsEqual,
@@ -14,40 +14,59 @@ export function useLiveLayout() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const activeRef = useRef(false);
+  const requestIdRef = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const currentRequestId = ++requestIdRef.current;
+    try {
+      const result = await fetchLayout();
+      if (!activeRef.current || currentRequestId !== requestIdRef.current) return;
+      setLayout((current) => current && layoutDocumentsEqual(current, result) ? current : result);
+      setError(null);
+    } catch (cause: unknown) {
+      if (!activeRef.current || currentRequestId !== requestIdRef.current) return;
+      setError(cause instanceof Error ? cause.message : 'Could not load the published layout.');
+    } finally {
+      if (activeRef.current && currentRequestId === requestIdRef.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    let requestId = 0;
-    const refresh = async (showLoading: boolean) => {
-      const currentRequestId = ++requestId;
-      if (showLoading) setLoading(true);
-      try {
-        const result = await fetchLayout();
-        if (!active || currentRequestId !== requestId) return;
+    activeRef.current = true;
+    const currentRequestId = ++requestIdRef.current;
+    void fetchLayout()
+      .then((result) => {
+        if (!activeRef.current || currentRequestId !== requestIdRef.current) return;
         setLayout((current) => current && layoutDocumentsEqual(current, result) ? current : result);
         setError(null);
-      } catch (cause: unknown) {
-        if (!active || currentRequestId !== requestId) return;
+      })
+      .catch((cause: unknown) => {
+        if (!activeRef.current || currentRequestId !== requestIdRef.current) return;
         setError(cause instanceof Error ? cause.message : 'Could not load the published layout.');
-      } finally {
-        if (active && currentRequestId === requestId) setLoading(false);
-      }
-    };
-    const onLayoutUpdated = () => void refresh(false);
+      })
+      .finally(() => {
+        if (activeRef.current && currentRequestId === requestIdRef.current) setLoading(false);
+      });
+    const onLayoutUpdated = () => void refresh();
     const onStorage = (event: StorageEvent) => {
       if (event.key === PUBLIC_LAYOUT_UPDATED_STORAGE_KEY) onLayoutUpdated();
     };
 
-    void refresh(true);
     window.addEventListener(PUBLIC_LAYOUT_UPDATED_EVENT, onLayoutUpdated);
     window.addEventListener('storage', onStorage);
     return () => {
-      active = false;
+      activeRef.current = false;
+      requestIdRef.current += 1;
       window.removeEventListener(PUBLIC_LAYOUT_UPDATED_EVENT, onLayoutUpdated);
       window.removeEventListener('storage', onStorage);
     };
-  }, [attempt]);
+  }, [attempt, refresh]);
 
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { layout, error, loading, reload };
+  const reload = useCallback(() => {
+    requestIdRef.current += 1;
+    setLoading(true);
+    setAttempt((value) => value + 1);
+  }, []);
+  return { layout, error, loading, reload, refresh };
 }

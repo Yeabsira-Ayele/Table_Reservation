@@ -32,6 +32,22 @@ export function layoutDocumentsEqual(left: LayoutDocument, right: LayoutDocument
   return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
+export function layoutStructureKey(layout: LayoutDocument): string {
+  const room = layout.room ? { ...layout.room, updatedAt: undefined } : null;
+  const items = [...layout.items]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((item) => {
+      const signature = { ...item, createdAt: undefined, updatedAt: undefined };
+      if (item.typeKey !== 'waiter') signature.status = undefined;
+      return signature;
+    });
+  return JSON.stringify({ room, items });
+}
+
+export function layoutStructuresEqual(left: LayoutDocument, right: LayoutDocument): boolean {
+  return left === right || layoutStructureKey(left) === layoutStructureKey(right);
+}
+
 function objectValue(value: unknown, message: string): Raw {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(message);
   return value as Raw;
